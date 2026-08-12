@@ -33,12 +33,18 @@ def test_cpd_requires_identity_and_scope():
 
 
 def test_price_is_scoped_not_scalar():
-    p = Price(price_group="grp_default", currency="USD", list_price=100.0, sale_price=80.0)
-    assert p.discount_pct == 20.0
+    p = Price(price_group="grp_default", currency="USD", list_price=99.0, sale_price=79.0)
+    assert p.discount_pct == 20.2
 
 
 def test_discount_is_zero_when_no_sale_price():
     p = Price(price_group="grp_default", currency="USD", list_price=99.0)
+    assert p.discount_pct == 0.0
+
+
+def test_discount_is_zero_when_list_price_is_zero():
+    """Guard against divide-by-zero on free or misconfigured items."""
+    p = Price(price_group="grp_default", currency="USD", list_price=0.0, sale_price=0.0)
     assert p.discount_pct == 0.0
 
 
