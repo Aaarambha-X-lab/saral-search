@@ -2,12 +2,16 @@ from csearch.fragments.precedence import PrecedenceConfig
 from csearch.fragments.store import Fragment
 from csearch.model.document import (
     CPD,
+    Attribute,
     AvailabilityBlock,
     Content,
     Eligibility,
     Identity,
+    Image,
     Price,
     Scope,
+    Signals,
+    Taxonomy,
 )
 from csearch.model.enums import Availability, Domain, RecordType
 from csearch.model.hashing import compute_content_hash, compute_media_hash
@@ -45,8 +49,20 @@ class Assembler:
             content=Content(
                 title=p["title"],
                 brand=p.get("brand"),
+                manufacturer=p.get("manufacturer"),
                 short_desc=p.get("short_desc", {}),
                 long_desc=p.get("long_desc", {}),
+                features=p.get("features", []),
+            ),
+            # Attributes and taxonomy come off the CATALOG payload and were
+            # dropped here until 2026-08-12. Nothing errored: documents indexed
+            # cleanly and every attr_s_* and category facet returned an empty
+            # list, on all 4,998 products.
+            attributes=[Attribute(**a) for a in p.get("attributes", [])],
+            taxonomy=Taxonomy(
+                primary_category=p.get("primary_category"),
+                category_paths=p.get("category_paths", []),
+                position_in_category=p.get("position_in_category", {}),
             ),
         )
         provenance = {Domain.CATALOG.value: catalog.source_id}
@@ -72,6 +88,38 @@ class Assembler:
                 entitlement_tokens=ent_frag.payload.get("entitlement_tokens", ["public"])
             )
             provenance[Domain.ENTITLEMENT.value] = ent_frag.source_id
+
+        content_frag = self._precedence.winner(Domain.CONTENT, frags)
+        if content_frag:
+            cp = content_frag.payload
+            # Enriches, never renames. The title is the CATALOG's claim; a
+            # content source overwriting it would let marketing copy silently
+            # rename a product, and precedence could not express the difference
+            # because both would be claiming the same field.
+            doc.content.long_desc = cp.get("long_desc", doc.content.long_desc)
+            doc.content.short_desc = cp.get("short_desc", doc.content.short_desc)
+            doc.content.features = cp.get("features", doc.content.features)
+            provenance[Domain.CONTENT.value] = content_frag.source_id
+
+        reviews_frag = self._precedence.winner(Domain.REVIEWS, frags)
+        if reviews_frag:
+            # rating_bayes_f is what the Endeca `static` sort module sorts on.
+            # Unassembled, it was 0 for every document and the module ranked
+            # nothing while appearing to work.
+            rp = reviews_frag.payload
+            doc.signals = Signals(
+                rating_avg=rp.get("rating_avg"),
+                rating_bayesian=rp.get("rating_bayesian", rp.get("rating_avg")),
+                rating_count=rp.get("rating_count", 0),
+                views_30d=rp.get("views_30d", 0),
+                purchases_30d=rp.get("purchases_30d", 0),
+            )
+            provenance[Domain.REVIEWS.value] = reviews_frag.source_id
+
+        media_frag = self._precedence.winner(Domain.MEDIA, frags)
+        if media_frag:
+            doc.images = [Image(**i) for i in media_frag.payload.get("images", [])]
+            provenance[Domain.MEDIA.value] = media_frag.source_id
 
         doc.meta.provenance = provenance
         doc.meta.content_hash = compute_content_hash(doc)

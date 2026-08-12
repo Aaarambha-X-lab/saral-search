@@ -27,6 +27,14 @@ class QueryInput(BaseModel):
     # The Endeca ranking stack rides the LEXICAL branch only (spec 3.5).
     sort_stack: list[SortClause] = Field(default_factory=list)
     fusion: Fusion = Field(default_factory=Fusion)
+    # Which dimensions to facet. Defaults to the standard navigation set; an
+    # empty list turns faceting OFF, because faceting is not free and an
+    # autocomplete call has no refinement panel to fill.
+    facet_fields: list[str] = Field(
+        default_factory=lambda: ["brand_exact", "primary_category", "attr_s_color"]
+    )
+    rows: int = 24
+    start: int = 0
 
 
 class QueryDerived(BaseModel):

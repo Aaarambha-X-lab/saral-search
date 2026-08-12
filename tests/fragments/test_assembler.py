@@ -103,17 +103,20 @@ def test_malformed_price_payload_fails_the_whole_document():
         Assembler(PRECEDENCE).assemble("acme", "GTIN:001", [_catalog("atg", "Shoe"), bad_price])
 
 
-def test_assembler_consumes_domains_explicitly():
-    """Assembler reads 4 of the 7 Domain values. REVIEWS, CONTENT and MEDIA are
-    DEFERRED to a later plan, not forgotten.
+def test_assembler_consumes_every_domain():
+    """CLOSED 2026-08-12. This test previously pinned a KNOWN GAP: the assembler
+    read 4 of the 7 Domain values, and REVIEWS, CONTENT and MEDIA were stored in
+    Postgres correctly while producing no downstream effect, no error and
+    nothing in diagnostics.
 
-    This test exists because the gap is otherwise invisible: a connector writing
-    MEDIA fragments would have them stored correctly in Postgres and produce no
-    downstream effect, no error and nothing in diagnostics — the hardest kind of
-    incident to debug. Update this test deliberately when a domain is implemented.
+    The gap was real and it was found the way the old docstring predicted -- by
+    asking "do facets work?" of real data. attr_s_color and primary_category
+    were empty on all 4,998 ingested products, rating_bayes_f was 0 for every
+    document (so the Endeca `static` sort module ranked nothing while appearing
+    to work), and every API response carried "image": null.
 
-    Consequence today: doc.images is never populated, so compute_media_hash()
-    always hashes an empty list and the image-enrichment cost control is inert.
+    Keep this assertion exact. If a Domain is ever added, this fails and forces
+    a deliberate decision instead of a silent omission.
     """
     import inspect
 
@@ -121,6 +124,4 @@ def test_assembler_consumes_domains_explicitly():
 
     source = inspect.getsource(assembler_module.Assembler.assemble)
     consumed = {d for d in Domain if f"Domain.{d.name}" in source}
-    assert consumed == {Domain.CATALOG, Domain.PRICE, Domain.INVENTORY, Domain.ENTITLEMENT}
-    deferred = set(Domain) - consumed
-    assert deferred == {Domain.REVIEWS, Domain.CONTENT, Domain.MEDIA}
+    assert consumed == set(Domain), f"unconsumed domains: {sorted(set(Domain) - consumed)}"

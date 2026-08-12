@@ -20,6 +20,13 @@ def _catalog(sku: str, title: str) -> dict:
 
 @pytest.fixture()
 def svc(db, solr_url):
+    """Cleans up the collections it creates.
+
+    Each reindex builds a NEW timestamped collection by design. Without this
+    teardown every test run leaked one, and a Solr node accumulated 19 orphaned
+    collections before anyone noticed -- each holding an index, an updateLog and
+    a ZooKeeper entry.
+    """
     adapter = SolrAdapter(solr_url)
     adapter.delete_by_query(LIVE, "*:*")
     s = IngestService(store=FragmentStore(db), adapter=adapter,
@@ -27,8 +34,28 @@ def svc(db, solr_url):
     s.ingest(tenant_id="acme", source_id="pim", domain=Domain.CATALOG, batch_id="seed",
              records=[{"resolution_key": f"GTIN:{i}", "source_version": 1,
                        "payload": _catalog(f"S{i}", f"Fishing Rod {i}")} for i in range(5)])
+    built: list[str] = []
+    original = s.reindex
+
+    def _tracking_reindex(*a, **k):
+        report = original(*a, **k)
+        built.append(report.collection)
+        return report
+
+    s.reindex = _tracking_reindex
     yield s
+
     adapter.delete_by_query(LIVE, "*:*")
+    for alias in {c.rsplit("_", 1)[0] for c in built}:
+        try:
+            adapter.delete_alias(alias)
+        except Exception:
+            pass
+    for collection in built:
+        try:
+            adapter.drop_collection(collection)
+        except Exception:
+            pass
 
 
 def test_the_store_can_list_every_record_for_a_tenant(db, svc):

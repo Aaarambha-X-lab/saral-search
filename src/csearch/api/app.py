@@ -94,6 +94,10 @@ def create_app() -> FastAPI:
         ctx.input.match_mode = req.match_mode
         ctx.input.sort_stack = list(req.sort_stack)
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
+        ctx.input.rows = req.rows
+        ctx.input.start = req.start
+        if req.facet_fields is not None:
+            ctx.input.facet_fields = list(req.facet_fields)
 
         # Only embed when semantic search was asked for. The embedding costs
         # ~2.4 ms, which is small but not free, and a lexical-only deployment

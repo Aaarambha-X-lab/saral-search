@@ -1,5 +1,6 @@
 from csearch.model.context import QueryContext
 from csearch.model.plan import (
+    Facet,
     Filter,
     LexicalStrategy,
     ResultSet,
@@ -60,6 +61,13 @@ class RetrieveStage:
                 Filter(field="entitlement_tokens", any=ctx.input.entitlement_tokens),
             ],
             match_mode=first_pass,
+            # REQUESTED, not merely supported. Until 2026-08-12 no Facet was
+            # ever put on the plan, so NavigateStage received an empty dict and
+            # the refinement panel was empty on every search -- while the
+            # adapter, the NavigationEngine and PresentStage all worked.
+            facets=[Facet(field=f) for f in ctx.input.facet_fields],
+            rows=ctx.input.rows,
+            start=ctx.input.start,
             # The sort stack rides the LEXICAL branch only. It owns the match
             # domain and therefore the facet counts.
             sort_stack=list(ctx.input.sort_stack),
@@ -111,6 +119,9 @@ class RetrieveStage:
                 )
             ],
             filters=list(lexical_plan.filters),
+            # No facets on the vector branch: they come from the lexical branch
+            # only (spec 3.5), so asking twice wastes the work and risks the
+            # wrong counts winning the merge.
             elevate_ids=list(lexical_plan.elevate_ids),
             exclude_ids=list(lexical_plan.exclude_ids),
             boosts=list(lexical_plan.boosts),

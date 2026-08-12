@@ -27,6 +27,8 @@ class SearchRequest(BaseModel):
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
     start: int = Field(default=0, ge=0)
     rows: int = Field(default=24, ge=1, le=200)
+    # None = the standard navigation set. [] = no faceting at all.
+    facet_fields: list[str] | None = None
 
 
 class SearchResponse(BaseModel):
