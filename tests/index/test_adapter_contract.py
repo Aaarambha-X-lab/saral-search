@@ -18,6 +18,7 @@ def test_solr_adapter_signatures_match_the_protocol():
     for name in (
         "upsert", "patch", "delete", "commit",
         "build_projection", "swap_alias", "delete_alias", "query",
+        "drop_collection", "delete_by_query",
     ):
         proto = inspect.signature(getattr(IndexAdapter, name))
         impl = inspect.signature(getattr(SolrAdapter, name))
