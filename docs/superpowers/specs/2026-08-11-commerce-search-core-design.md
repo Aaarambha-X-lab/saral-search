@@ -504,6 +504,82 @@ permissively licensed and self-hosted.
 | S5 | **Elevation vs LTR interaction** — does `forceElevation=true` survive `rq={!ltr}`? | Undocumented; two consults gave contradictory answers |
 | S6 | **Reranker latency** — `ms-marco-MiniLM-L6-v2` (22M) vs `Qwen3-Reranker-0.6B` at top-10/20 | Decides whether reranking is V1 or V2 |
 
+### 11.1 S1 finding — Querqy has no build for Solr 9.10.1 (2026-08-11)
+
+**A4 is wrong. Recommendation: revisit the rules-layer design; do not upgrade or downgrade
+Solr to chase Querqy — treat Querqy as unavailable for now.**
+
+**What was checked.** Maven Central (`https://repo1.maven.org/maven2/org/querqy/`) is
+where Querqy actually publishes; the GitHub Releases API for `querqy/querqy` returns only
+one entry (`querqy-core-4.2.0`, no JAR assets) — releases are not how this project ships
+binaries, so the repo directory listing is the source of truth, not GitHub Releases.
+
+Solr 9.10.1's installed jar is `lucene-core-9.12.3.jar`
+(`~/opt/solr-9.10.1/server/solr-webapp/webapp/WEB-INF/lib/`) — Solr 9.10.1 bundles
+**Lucene 9.12.3**.
+
+**Artifacts found.** Two relevant groups under `org.querqy`:
+
+- `querqy-solr` — the actual Solr `QParserPlugin` integration (synonyms/boost/filter
+  rules, the thing assumption A4 depends on). Full version list, newest first:
+  `5.9.lucene980.0` (published 2025-02-28), `5.8.lucene961.1`, `5.8.lucene961.0`,
+  `5.7.lucene961.0`, `5.7.lucene942.0`, `5.6.lucene900.0`, … back to `4.7.lucene720.0`.
+  **`5.9.lucene980.0` is the newest release and it targets Lucene 9.8.0** — confirmed by
+  reading its POM directly: `<solr.version>9.8.0</solr.version>`. There is no
+  `querqy-solr` build for Lucene 9.9, 9.10, 9.11, or 9.12, and none for Lucene 10 either
+  — the `querqy-solr` line stops at `5.9.lucene980.0`.
+- `querqy-lucene` (the successor name for the core Lucene rewriting engine, not the Solr
+  integration) has newer builds — `5.9.lucene101.0`, `5.9.lucene1010.0`,
+  `5.9.lucene1021.0`, `5.9.lucene1032.0`, `5.9.lucene1040.0`, up to `5.12.lucene1040.0` —
+  but these jump straight from Lucene 9.8.0 to **Lucene 10.1.0**, skipping 9.9–9.12
+  entirely, and this artifact has no `QParserPlugin`/Solr wiring on its own.
+- `querqy-unplugged-solr` (latest `0.3.0`) is a separate, much smaller project —
+  its POM describes it as "a lightweight Solr plugin that allows the usage of some
+  lucene queries via Solr JSON DSL." It is not a replacement for Querqy's rewriting
+  chain (synonym maps, boost-up/down rules, pinning, filtering authored by
+  merchandisers) — different feature surface, does not satisfy what the design needs.
+
+**Gap, precisely.** Solr 9.10.1 → Lucene 9.12.3. The newest `querqy-solr` release was
+built and tested against Lucene 9.8.0 (Solr ≈9.8.0), four Lucene minor versions behind.
+Lucene does not guarantee Java API binary compatibility across minor releases (only the
+on-disk index format is guaranteed readable forward); dropping a jar built for 9.8.0 onto
+a 9.12.3 classpath is not a "clearly compatible" install per the spike's own stop
+condition — it is a live risk of `NoSuchMethodError`/`NoClassDefFoundError` at
+class-load time, or worse, a silent behavioral difference in analysis-chain hooks.
+
+**Test outcome — baseline, no install attempted (Step 4 stop condition met).**
+`uv run pytest tests/spikes/test_spike_s1_querqy.py -v -m spike`:
+
+```
+FAILED tests/spikes/test_spike_s1_querqy.py::test_querqy_queryparser_is_registered
+AssertionError: querqy parser not available: HTTP 400 — {
+  "error":{
+    "msg":"invalid query parser 'querqy' for query 'shoe'",
+    "code":400
+  }
+}
+```
+
+This is the expected clean-install baseline (no Querqy JAR present, no `solrconfig.xml`
+declaration) and is left as the recorded, un-forced result — no install was attempted
+because no artifact clearly targets Solr 9.10.1 / Lucene 9.12.3.
+
+**Recommendation.**
+1. Do **not** downgrade Solr to 9.8.x to chase Querqy compatibility — 9.8.x is stale and
+   the design already treats the Solr version as low-confidence-but-low-cost-if-wrong
+   (A4 confidence Medium, cost Low). This finding raises the cost: revisit A4 rather than
+   overrule it silently.
+2. Track upstream: if `querqy-solr` ships a Lucene-9.12-targeted release, or if the
+   project consolidates onto `querqy-lucene` with a maintained Solr wiring layer, redo
+   this spike.
+3. In the meantime, the merchandising rules layer (synonyms, boosts, pins, filters) needs
+   a fallback design that does not depend on Querqy: candidates are Solr's native
+   `ManagedSynonymGraphFilterFactory` + payload-based boosting for synonyms/boosts, and a
+   custom `fq`/sort-rule table (already partially covered by `Merchandising` in the CPD
+   model — `manual_boost`, `pinned_for_queries`, `buried_for_queries`) evaluated in the
+   `query/` pipeline stages rather than inside Solr. This is materially less capable than
+   Querqy's rule DSL and should be flagged to stakeholders, not silently substituted.
+
 ---
 
 ## 12. Verified OSS stack — all commercially licensed
