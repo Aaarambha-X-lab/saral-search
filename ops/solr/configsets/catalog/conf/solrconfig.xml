@@ -25,12 +25,25 @@
     <documentCache class="solr.CaffeineCache" size="512" initialSize="512"/>
   </query>
 
+
+  <!-- Endeca "featured records" / pinned results. NOTE: elevateIds and
+       forceElevation silently do NOTHING unless this component is declared AND
+       attached to the handler's last-components. Verified 2026-08-12. -->
+  <searchComponent name="elevator" class="solr.QueryElevationComponent">
+    <str name="queryFieldType">string</str>
+    <str name="config-file">elevate.xml</str>
+    <bool name="forceElevation">false</bool>
+  </searchComponent>
+
   <requestHandler name="/select" class="solr.SearchHandler">
     <lst name="defaults">
       <str name="echoParams">explicit</str>
       <int name="rows">24</int>
       <str name="df">title_en</str>
     </lst>
+    <arr name="last-components">
+      <str>elevator</str>
+    </arr>
   </requestHandler>
 
   <requestHandler name="/update" class="solr.UpdateRequestHandler"/>
