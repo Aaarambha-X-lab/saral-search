@@ -293,7 +293,7 @@ degraded-mode fallback.
 Sorting by price must respect contract price, but a float field per contract is impossible
 at thousands of contracts.
 
-**Proposed:** index `price_grp_{id}_f` per **price group** (expected 5–50, sparse dynamic
+**Proposed:** index `price_grp_f_{id}` per **price group** (expected 5–50, sparse dynamic
 fields are cheap in Lucene). Map `customer → price_group` at query time, sort on that
 field. Bespoke long-tail contracts fall back to base-price sort with display prices
 corrected at hydration — small sort inaccuracy for a small population.
@@ -318,7 +318,7 @@ category_paths[]       depth-prefixed  ["0/Apparel","1/Apparel/Shoes","2/…/Run
 pos_i_{categoryId}     sparse — manual merchandising order where curated
 review_aspects_pos_* / review_aspects_neg_*                low weight
 
-price_grp_{id}_f  ┐
+price_grp_f_{id}  ┐
 inv_total_i       ├─  indexed=false stored=false docValues=true   → FAST LANE
 rating_bayes_f    │   in-place update · never re-enriched
 views_30d_i       ┘

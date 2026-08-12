@@ -1648,7 +1648,9 @@ Create `ops/solr/configsets/catalog/conf/managed-schema.xml`:
   <dynamicField name="pos_i_*"   type="pint"       indexed="true" stored="true"/>
 
   <!-- ===== FAST LANE: in-place docValues update requires all three flags ===== -->
-  <dynamicField name="price_grp_*_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
+  <!-- price_grp_f_* not price_grp_*_f: Solr allows exactly ONE wildcard, leading
+       or trailing. A middle wildcard fails CREATE. -->
+  <dynamicField name="price_grp_f_*" type="pfloat" indexed="false" stored="false" docValues="true"/>
   <field name="inv_total_i"   type="pint"   indexed="false" stored="false" docValues="true"/>
   <field name="rating_bayes_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
   <field name="views_30d_i"   type="pint"   indexed="false" stored="false" docValues="true"/>
@@ -1662,7 +1664,10 @@ Create `ops/solr/configsets/catalog/conf/managed-schema.xml`:
   <field name="display_min_s" type="string" indexed="false" stored="true"/>
   <field name="content_hash"  type="string" indexed="true"  stored="true"/>
 
-  <copyField source="title_en"    dest="brand_text"/>
+  <!-- No copyField into brand_text: the mapper populates brand_exact and brand_text
+       explicitly, and a copyField would append a second value to a single-valued
+       field, failing every write. An earlier version copied from title_en, which
+       made brand_text a duplicate of the title so brand_text:<brand> never matched. -->
 </schema>
 ```
 
@@ -1677,7 +1682,12 @@ Create `ops/solr/configsets/catalog/conf/solrconfig.xml`:
   <dataDir>${solr.data.dir:}</dataDir>
   <directoryFactory name="DirectoryFactory"
                     class="${solr.directoryFactory:solr.NRTCachingDirectoryFactory}"/>
-  <schemaFactory class="ClassicIndexSchemaFactory"/>
+  <!-- Managed, not Classic: ClassicIndexSchemaFactory looks for a file literally
+       named schema.xml and fails CREATE with "Can't find resource 'schema.xml'". -->
+  <schemaFactory class="ManagedIndexSchemaFactory">
+    <bool name="mutable">false</bool>
+    <str name="managedSchemaResourceName">managed-schema.xml</str>
+  </schemaFactory>
 
   <updateHandler class="solr.DirectUpdateHandler2">
     <updateLog><str name="dir">${solr.ulog.dir:}</str></updateLog>
@@ -1786,7 +1796,7 @@ def test_attributes_map_to_typed_dynamic_fields():
 
 
 def test_price_maps_to_price_group_field():
-    assert cpd_to_solr_doc(_doc())["price_grp_default_f"] == 100.0
+    assert cpd_to_solr_doc(_doc())["price_grp_f_default"] == 100.0
 
 
 def test_fast_lane_fields_are_present():
@@ -1888,7 +1898,7 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
         out[_attr_field(attr.key, attr.value)] = attr.value
 
     for price in doc.prices:
-        out[f"price_grp_{price.price_group}_f"] = price.sale_price or price.list_price
+        out[f"price_grp_f_{price.price_group}"] = price.sale_price or price.list_price
 
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian
@@ -2929,7 +2939,7 @@ def test_price_range_filter_latency_on_docvalues_only_field(solr_url):
         t0 = time.perf_counter()
         r = client.get(
             f"{solr_url}/{COLLECTION}/select",
-            params={"q": "*:*", "fq": "price_grp_default_f:[50 TO 150]", "rows": 24},
+            params={"q": "*:*", "fq": "price_grp_f_default:[50 TO 150]", "rows": 24},
         )
         r.raise_for_status()
         timings.append((time.perf_counter() - t0) * 1000)
