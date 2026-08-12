@@ -364,10 +364,10 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'csearch.model'`
 Create `src/csearch/model/__init__.py` (empty file) and `src/csearch/model/enums.py`:
 
 ```python
-from enum import Enum
+from enum import StrEnum
 
 
-class RecordType(str, Enum):
+class RecordType(StrEnum):
     SIMPLE = "simple"
     VARIANT = "variant"
     PARENT = "parent"
@@ -380,7 +380,7 @@ class RecordType(str, Enum):
     GIFT_CARD = "gift_card"
 
 
-class Domain(str, Enum):
+class Domain(StrEnum):
     """Fragment store partitions. One source owns one domain for one record."""
 
     CATALOG = "catalog"
@@ -392,7 +392,7 @@ class Domain(str, Enum):
     ENTITLEMENT = "entitlement"
 
 
-class Availability(str, Enum):
+class Availability(StrEnum):
     IN_STOCK = "in_stock"
     OUT_OF_STOCK = "out_of_stock"
     BACKORDER = "backorder"
@@ -444,7 +444,8 @@ def test_cpd_requires_identity_and_scope():
 
 def test_price_is_scoped_not_scalar():
     p = Price(price_group="grp_default", currency="USD", list_price=99.0, sale_price=79.0)
-    assert p.discount_pct == 20.0
+    # 1 - 79/99 = 0.20202... -> 20.2 . Odd numbers deliberately exercise round(,2)
+    assert p.discount_pct == 20.2
 
 
 def test_discount_is_zero_when_no_sale_price():
