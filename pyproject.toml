@@ -27,6 +27,7 @@ packages = ["src/csearch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers"
 markers = [
     "live: requires local Postgres and/or Solr running",
     "spike: architecture spike, not part of the regression suite",
@@ -36,8 +37,11 @@ markers = [
 line-length = 100
 src = ["src", "tests"]
 # docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
-# not maintained project code.
-extend-exclude = ["docs"]
+# not maintained project code. Scoped narrowly so future Python under docs/ is linted.
+extend-exclude = ["docs/CONSULTS/scripts"]
+# Without this, exclude/extend-exclude only apply during directory discovery —
+# a file passed to ruff directly (IDE, pre-commit, explicit path) would still be linted.
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
