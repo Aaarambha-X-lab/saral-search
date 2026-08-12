@@ -76,10 +76,13 @@ fi
 
 mkdir -p "${OUT}"
 echo "Converting ${MODEL} to ONNX (downloads torch, dev-only, ~2GB)..."
-uv run --with "optimum[exporters]" --with torch -- \
+# NOTE: the optimum[exporters] extra no longer exists -- the ONNX export CLI moved
+# to the separate optimum-onnx package, and that CLI dropped --revision. onnx and
+# onnxruntime must be present directly (not just transitively) for the exporter's
+# dynamic-axes fixup. Verified against optimum 2.3.0 on 2026-08-12.
+uv run --with "optimum-onnx" --with torch --with onnx --with onnxruntime -- \
   optimum-cli export onnx \
     --model "${MODEL}" \
-    --revision "${REVISION}" \
     --task feature-extraction \
     "${OUT}"
 
@@ -239,9 +242,29 @@ def needs_enrichment(enricher: Enricher, doc: CPD) -> bool:
     return doc.meta.enrichment.get(enricher.name) != _stamp_value(enricher, doc)
 
 
+class UnhashedDocumentError(ValueError):
+    """A document reached enrichment without a content_hash."""
+
+
 def stamp(enricher: Enricher, doc: CPD) -> None:
+    """Record that this enricher version ran on this content.
+
+    Refuses to stamp a document with no content_hash. Stamping one would write
+    the literal string "<version>:None", which collides across every unhashed
+    document AND marks them permanently enriched -- so they would be indexed
+    with no vector and silently never returned by semantic search.
+    """
+    if doc.meta.content_hash is None:
+        raise UnhashedDocumentError(
+            f"{doc.doc_id} has no content_hash; cannot stamp {enricher.name!r}. "
+            "Documents must be assembled (which computes the hash) before enrichment."
+        )
     doc.meta.enrichment[enricher.name] = _stamp_value(enricher, doc)
 ```
+
+**Do NOT add an `issubclass()` check against `Enricher` in any later task.** Python raises
+`Protocols with non-method members don't support issubclass()`. `isinstance()` works but only
+checks attribute *presence*, not type — an object with `name=123` passes.
 
 - [ ] **Step 4: Add `enrich` to the layering guard**
 
