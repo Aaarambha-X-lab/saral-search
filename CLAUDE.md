@@ -18,9 +18,17 @@ things that turned out to be false.
 
 ```bash
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
-uv run pytest                 # 237 tests
+./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
+uv run pytest                 # 265 tests
 uv run ruff check .
+uv run uvicorn csearch.api.app:app --port 8080     # the HTTP API
 ```
+
+🔴 **Run `init-db.sh` after every test run.** The `db` fixture creates its tables and **drops them
+at teardown**, so a green suite leaves the dev database with no schema at all. That is not
+hypothetical: the API served searches with HTTP 200 while `rules` and `synonyms` did not exist,
+because `PipelineRunner` records a stage exception in `diag` and keeps going. `/health` now reports
+`missing_tables` for exactly this.
 
 There is no Docker on this machine. Solr 10 runs SolrCloud by default with embedded ZooKeeper on
 `:9983`; the old `-c` flag errors out.
@@ -46,7 +54,14 @@ index/      owns Solr. THE ONLY module that knows Solr syntax exists.
 rules/      merchandiser rules + synonyms. Engine-agnostic by construction.
 nav/        guided navigation. Pure computation over facet counts, no I/O.
 query/      the pipeline. parse -> synonyms -> rules -> retrieve -> navigate -> spell -> present.
+api/        the composition root. FastAPI. The ONE module allowed to know about
+            Postgres, Solr, rules and the pipeline at once -- wiring them is its job.
 ```
+
+**Endpoints:** `GET /health` · `POST /search` · `PUT|GET|DELETE /rules/{id}` · `PUT|GET /synonyms/{id}`.
+Tenancy comes from the `X-Tenant-Id` header, **never the body** — a `tenant_id` in the body is a
+422, not a silently ignored field. ⚠️ That header is a placeholder for real auth: it must be set by
+an authenticating gateway and never accepted from the public internet.
 
 **`tests/test_layering.py` enforces these boundaries.** Adding a module means adding it to
 `FORBIDDEN`. `EXEMPT` holds `(module, import)` pairs, deliberately tiny — `rules/store.py` and
@@ -70,7 +85,11 @@ Every one of these produced green tests or a success response while being broken
 5. **`rq={!rerank}` and `sort` are mutually exclusive** — Solr keeps the rerank and silently drops
    the sort. `SolrAdapter` raises `SortRerankConflictError` rather than allow it; the pipeline
    avoids it by running two branches and fusing in the application layer.
-6. **A test fixture that cannot discriminate is not a test.** Three separate cases here:
+6. **`mm` and explicit boolean operators do not mix.** `(shoe OR sneakers)` with `mm=100%`
+   returns **zero** — edismax applies mm to the OR'd clauses and demands both. So enabling a
+   synonym silently broke the query it was meant to fix, under the DEFAULT match mode, while every
+   synonym unit test passed. Expansion now emits `+(shoe OR sneakers)` when all terms are required.
+7. **A test fixture that cannot discriminate is not a test.** Three separate cases here:
    a 2-element vector, `mm` tests whose query terms did not overlap, and a pin test that never
    asserted the baseline order. Each now carries an assertion that fails if it stops discriminating.
 

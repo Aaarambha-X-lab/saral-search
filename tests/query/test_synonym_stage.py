@@ -24,8 +24,19 @@ def _sneakers() -> SynonymSet:
 
 
 def test_stage_expands_the_corrected_query():
+    """Explicit `+` because the default match mode is `all`. Without it, Solr
+    applies mm=100% to the OR'd clauses and the expansion returns ZERO -- see
+    rules/synonyms.py."""
     ctx = SynonymStage(_StaticStore([_sneakers()])).run(_ctx("trainers"))
-    assert ctx.derived.expanded == "(sneakers OR trainers)"
+    assert ctx.derived.expanded == "+(sneakers OR trainers)"
+
+
+def test_stage_omits_explicit_operators_for_match_any():
+    """mm=1 already means "one clause is enough", so `+` would over-constrain."""
+    ctx = _ctx("trainers")
+    ctx.input.match_mode = "any"
+    out = SynonymStage(_StaticStore([_sneakers()])).run(ctx)
+    assert out.derived.expanded == "(sneakers OR trainers)"
 
 
 def test_stage_records_that_it_expanded():

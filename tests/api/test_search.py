@@ -1,0 +1,80 @@
+import pytest
+from tests.api.conftest import TENANT
+
+pytestmark = pytest.mark.live
+
+
+def test_health_reports_every_dependency(client):
+    body = client.get("/health").json()
+    assert body["postgres"] is True
+    assert body["solr"] is True
+    assert body["collection"]
+
+
+def test_search_returns_the_layout(client, seeded):
+    body = client.post("/search", json={"q": "running"}, headers=TENANT).json()
+    assert body["layout"][0]["slot"] == "main"
+    assert body["total"] >= 2
+
+
+def test_search_reports_which_rules_fired_and_what_ran(client, seeded):
+    """diag is the explainability payload, not a debug afterthought."""
+    body = client.post("/search", json={"q": "running"}, headers=TENANT).json()
+    assert "rules_fired" in body["diag"]
+    assert [s["name"] for s in body["diag"]["stages"]][:2] == ["parse", "synonyms"]
+
+
+def test_no_stage_errored(client, seeded):
+    """PipelineRunner swallows stage exceptions into diag, so a broken stage
+    still returns 200. Asserting on the response alone would miss it."""
+    body = client.post("/search", json={"q": "running"}, headers=TENANT).json()
+    assert [s for s in body["diag"]["stages"] if "error" in s] == []
+
+
+def test_match_mode_is_accepted_and_actually_applied(client, seeded):
+    strict = client.post(
+        "/search", json={"q": "running sandal", "match_mode": "all"}, headers=TENANT
+    ).json()
+    loose = client.post(
+        "/search", json={"q": "running sandal", "match_mode": "any"}, headers=TENANT
+    ).json()
+    assert strict["total"] == 0 and loose["total"] == 3
+
+
+def test_an_unknown_match_mode_is_422_not_500(client):
+    r = client.post("/search", json={"q": "x", "match_mode": "fuzzy"}, headers=TENANT)
+    assert r.status_code == 422
+
+
+def test_did_you_mean_appears_only_on_zero_results(client, seeded):
+    hit = client.post("/search", json={"q": "running"}, headers=TENANT).json()
+    assert hit["did_you_mean"] is None
+    miss = client.post("/search", json={"q": "runing"}, headers=TENANT).json()
+    assert miss["total"] == 0 and miss["did_you_mean"] == "running"
+
+
+def test_refinements_are_returned(client, seeded):
+    body = client.post("/search", json={"q": "running"}, headers=TENANT).json()
+    assert isinstance(body["refinements"], list)
+
+
+def test_health_fails_when_the_schema_is_missing(client, services):
+    """MEASURED: the real database had ZERO tables while the service answered
+    searches with HTTP 200, because PipelineRunner swallows stage errors into
+    diag. `SELECT 1` was green throughout. Health must check the SCHEMA."""
+    from csearch.fragments.schema import metadata
+
+    metadata.drop_all(services.engine)
+    try:
+        body = client.get("/health").json()
+        assert body["postgres"] is False
+        assert "rules" in body["missing_tables"]
+    finally:
+        metadata.create_all(services.engine)
+
+
+def test_health_distinguishes_missing_schema_from_a_dead_database(client):
+    """Two different problems with two different fixes: run init-db.sh, versus
+    the database is down. Collapsing them into one boolean hides which."""
+    body = client.get("/health").json()
+    assert body["postgres"] is True and body["missing_tables"] == []

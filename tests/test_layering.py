@@ -11,6 +11,10 @@ import pathlib
 
 SRC = pathlib.Path(__file__).parent.parent / "src" / "csearch"
 
+# NOTE: `api` is deliberately ABSENT from this map. It is the composition root
+# -- the one module whose job is to know about Postgres, Solr, rules and the
+# pipeline at once. Adding it here would forbid it from doing the only thing it
+# does. The omission is intentional; please do not "fix" it.
 FORBIDDEN = {
     "model": ("csearch.index", "csearch.fragments", "csearch.query", "csearch.enrich",
               "sqlalchemy", "httpx"),

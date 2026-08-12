@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Create the application schema.
+#
+# WHY THIS EXISTS: the test suite creates its tables via the `db` fixture
+# (metadata.create_all) and drops them afterwards, so a green suite says nothing
+# about whether a real database has a schema. It did not: csearch_test had ZERO
+# tables while the service answered searches with HTTP 200, because
+# PipelineRunner records a stage exception in diag and keeps going. Merchandising
+# silently did nothing.
+#
+# Both schema modules must be imported before create_all: rules/schema.py adds
+# its tables to fragments/schema.py's MetaData, so importing only one creates
+# half the schema.
+
+DSN="${CSEARCH_DSN:-postgresql+psycopg://localhost/csearch_test}"
+cd "$(dirname "$0")/../.."
+
+.venv/bin/python - "$DSN" <<'PY'
+import sys
+
+from sqlalchemy import create_engine, inspect
+
+from csearch.fragments.schema import metadata
+import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `metadata`
+
+engine = create_engine(sys.argv[1], future=True)
+metadata.create_all(engine)
+
+present = set(inspect(engine).get_table_names())
+expected = set(metadata.tables)
+missing = expected - present
+if missing:
+    print(f"ERROR: still missing {sorted(missing)}")
+    raise SystemExit(1)
+print("schema ready:", ", ".join(sorted(expected)))
+PY

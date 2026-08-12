@@ -22,7 +22,13 @@ class SynonymStage:
 
     def run(self, ctx: QueryContext) -> QueryContext:
         query = ctx.derived.corrected or ctx.input.raw
-        expanded = expand_query(query, self._store.list_active(ctx.input.tenant_id))
+        expanded = expand_query(
+            query,
+            self._store.list_active(ctx.input.tenant_id),
+            # MatchAll requires explicit operators or the expansion returns
+            # zero -- see rules/synonyms.py. all_partial starts as all.
+            require_all=ctx.input.match_mode in ("all", "all_partial"),
+        )
         if expanded != query:
             ctx.derived.expanded = expanded
             ctx.diag.notes["synonyms_expanded"] = True
