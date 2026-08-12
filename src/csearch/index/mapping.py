@@ -1,9 +1,31 @@
 import json
+import re
 from typing import Any
 
 from csearch.model.document import CPD
 
 _LOCALE_SUFFIX = {"en-US": "en", "en": "en", "es-US": "es", "es": "es"}
+
+_TERM = re.compile(r"[a-z0-9]+")
+
+
+def _term_count(doc: CPD) -> int:
+    """Searchable term count, for the Endeca Nterms ranking module.
+
+    Counts the FIRST title locale plus the brand. Summing every locale would
+    make a translated product outrank a monolingual one for no editorial
+    reason, which is the opposite of what Nterms is for.
+
+    Deliberately approximate: this is a document-side proxy computed at index
+    time, not the per-query matched-term count Endeca computed. Solr cannot
+    sort on a query-dependent count without a custom value source, and an
+    approximate module that is honest about being approximate beats one that
+    silently sorts every document to zero -- which is what this field did
+    before, having been indexed and mapped but never populated.
+    """
+    title = next(iter(doc.content.title.values()), "")
+    text = f"{title} {doc.content.brand or ''}".lower()
+    return len(_TERM.findall(text))
 
 
 def _attr_field(key: str, value: Any) -> str:
@@ -69,6 +91,11 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
 
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian
+
+    # Endeca's Nterms ranking module. Written unconditionally for the same
+    # reason as the merchandising fields below: a document missing the field
+    # sorts into an undefined position rather than last.
+    out["nterms_i"] = _term_count(doc)
 
     # Merchandising is written UNCONDITIONALLY, unlike rating above. A missing
     # exclude_from_search_b would make fq=-exclude_from_search_b:true treat

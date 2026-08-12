@@ -212,8 +212,21 @@ cosine is 0–1 — so the branch with the larger scale dominates, and that scal
 corpus. RRF ranks instead of scores and is immune to this. That is an argument from mechanism, not
 from measurement, and it is labelled as such.
 
-⚠️ `SortRerankConflictError` is still raised. `fuse()` exists but is not yet wired into a
-two-branch retrieve path, so the refusal stays until it is.
+🟢 **Wired 2026-08-12.** `RetrieveStage` now runs two branches whenever the request carries
+`input.query_vector`: a lexical plan carrying the sort stack, filters and merchandising intent,
+and a vector plan carrying the kNN strategy and the same filters and merchandising intent. Neither
+branch ever holds both a vector and a sort stack — asserted directly by
+`test_neither_branch_carries_both_a_vector_and_a_sort_stack`.
+
+`SortRerankConflictError` is **deliberately still raised** by `SolrAdapter._params_for`. The
+single-query combination remains genuinely unsafe, so the adapter must keep refusing it; the
+pipeline simply never constructs it. Removing the guard because the caller above happens to behave
+would leave the trap armed for the next caller.
+
+**Default fusion mode changed to `rrf`.** Weighted adds raw scores from incomparable scales, and
+the winning branch then depends on corpus-dependent score magnitudes — a failure that surfaces in
+production and not in tests. Mechanism argument, not measurement; the judged set still cannot tell
+the two apart.
 
 ### 3.6 Cross-lingual baseline — the e5 prefix question, settled
 
@@ -265,6 +278,39 @@ these numbers, or the recall cost is unknown.
 **Path forward, not taken here:** `vectorEncoding="BYTE"` exists, but it is not automatic
 quantization — it requires the *client* to quantize embeddings to int8 before indexing and to
 handle the recall loss itself. That is a real project with its own measurement, not a schema flag.
+
+### 3.7.1 A judged set that actually discriminates — 2026-08-12
+
+The seed set (2 queries, 4 products) scored **1.000 for every configuration**, so it could not
+separate a good system from a bad one. `tools/judged_set.py` replaces it with 15 queries over 40
+products built around near misses, vocabulary mismatches and lexical traps. Run with
+`tools/eval_configs.py`:
+
+| Configuration | mean nDCG@10 |
+|---|---|
+| lexical only | 0.689 |
+| vector only | 0.895 |
+| **fusion RRF** | **0.899** |
+| fusion weighted | 0.899 |
+
+**Spread (best − worst) = 0.210.** The set now discriminates, so the ordering above means something.
+
+**Three findings, stated plainly:**
+
+1. 🟢 **The differentiator track is real and measured.** Vector beats lexical by **+0.206** nDCG@10.
+   The clearest cases are vocabulary mismatches, where lexical scores exactly zero because the
+   query words appear in no title: `"sneakers"` → lexical 0.000, vector **0.904**;
+   `"home gym equipment"` → lexical 0.000, vector 0.474.
+2. 🟡 **Fusion barely beats vector-only: +0.004.** That is well inside noise on 15 queries. On this
+   corpus, hybrid retrieval is not yet earning its extra Solr round trip — it is justified by the
+   lexical branch owning facets and the sort stack, not by relevance. Do not claim fusion improves
+   ranking without a bigger set.
+3. 🔴 **RRF vs weighted is STILL undecided** — both 0.899, on a set that separates other
+   configurations by 0.21. The `rrf` default stands on the mechanism argument (incomparable score
+   scales), not on this measurement.
+
+⚠️ Judgements are **authored, not observed**. Good for catching regressions and for ranking two
+candidates; not a production recall claim.
 
 ### 3.7 Parity baseline — nDCG@10 harness, 2026-08-12
 

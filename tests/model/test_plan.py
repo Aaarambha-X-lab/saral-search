@@ -25,9 +25,17 @@ def test_filter_supports_any_for_entitlement_tokens():
     assert f.eq is None
 
 
-def test_plan_defaults_to_lexical_only_fusion():
+def test_plan_defaults_to_lexical_only_rrf_fusion():
+    """The default fusion mode is RRF, CHANGED from weighted on 2026-08-12.
+
+    Weighted adds raw scores from two branches on incomparable scales -- lexical
+    scores are unbounded, cosine is 0-1 -- so the branch with the larger scale
+    dominates, and that scale moves with the corpus. RRF ranks instead of
+    scoring and is immune. This is a mechanism argument: the judged set scores
+    both at 0.899 and cannot separate them (spec 3.7.1).
+    """
     plan = RetrievalPlan(strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="x")])
-    assert plan.fusion.mode == "weighted"
+    assert plan.fusion.mode == "rrf"
     assert plan.rerank is None
 
 

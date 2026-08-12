@@ -33,7 +33,20 @@ class Facet(BaseModel):
 
 
 class Fusion(BaseModel):
-    mode: Literal["weighted", "rrf"] = "weighted"
+    """How the lexical and vector branches are merged in the application layer.
+
+    Default is RRF, not weighted. Weighted adds RAW scores from two branches on
+    incomparable scales -- lexical scores are unbounded, cosine similarity is
+    0-1 -- so whichever branch happens to have the larger scale dominates, and
+    that scale shifts with the corpus. The failure therefore appears in
+    production and not in tests. RRF ranks instead of scoring and is immune.
+
+    This is an argument from mechanism, not from measurement: the seed judged
+    set scored 1.000 under both and could not tell them apart (spec 3.5).
+    Revisit with a real judged set.
+    """
+
+    mode: Literal["weighted", "rrf"] = "rrf"
     lexical: float = 1.0
     vector: float = 0.4
 

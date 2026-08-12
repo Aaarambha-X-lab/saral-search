@@ -94,3 +94,37 @@ def test_exclude_from_search_defaults_to_false_not_missing():
     """A missing boolean would make fq=-exclude_from_search_b:true behave
     differently for documents indexed before and after this change."""
     assert cpd_to_solr_doc(_doc())["exclude_from_search_b"] is False
+
+
+def test_nterms_counts_the_searchable_terms():
+    """The Endeca Nterms ranking module sorts by how many query terms a document
+    matched. Solr cannot compute that at query time from a sortable field, so
+    the closest honest proxy is the document's own term count: shorter titles
+    that match are more likely to be exact-ish matches.
+
+    This field was mapped by the adapter and indexed in the schema but NOTHING
+    populated it, so sorting by module="nterms" silently sorted everything to 0.
+    """
+    doc = _doc()
+    doc.content.title = {"en-US": "Nike Air Zoom Running Shoe"}
+    doc.content.brand = "Nike"
+    out = cpd_to_solr_doc(doc)
+    # 5 title terms + 1 brand term
+    assert out["nterms_i"] == 6
+
+
+def test_nterms_is_never_missing():
+    """A document without a title must still carry the field, or it sorts into
+    an undefined position rather than last."""
+    doc = _doc()
+    doc.content.title = {}
+    doc.content.brand = None
+    assert cpd_to_solr_doc(doc)["nterms_i"] == 0
+
+
+def test_nterms_ignores_punctuation_and_case():
+    doc = _doc()
+    doc.content.title = {"en-US": "Men's  RUNNING-shoe,  size 10"}
+    doc.content.brand = None
+    # men, s, running, shoe, size, 10
+    assert cpd_to_solr_doc(doc)["nterms_i"] == 6

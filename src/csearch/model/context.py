@@ -2,7 +2,13 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from csearch.model.plan import MatchMode, ResultSet, RetrievalPlan
+from csearch.model.plan import (
+    Fusion,
+    MatchMode,
+    ResultSet,
+    RetrievalPlan,
+    SortClause,
+)
 from csearch.nav.model import Refinement
 
 
@@ -15,6 +21,12 @@ class QueryInput(BaseModel):
     channel: str = "web"
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
     match_mode: MatchMode = "all"
+    # An embedded query. Present means "also run the vector branch and fuse";
+    # absent means a single lexical branch, which is the cheap default.
+    query_vector: list[float] = Field(default_factory=list)
+    # The Endeca ranking stack rides the LEXICAL branch only (spec 3.5).
+    sort_stack: list[SortClause] = Field(default_factory=list)
+    fusion: Fusion = Field(default_factory=Fusion)
 
 
 class QueryDerived(BaseModel):
