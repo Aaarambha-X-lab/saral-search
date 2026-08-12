@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <luceneMatchVersion>9.10.1</luceneMatchVersion>
+  <dataDir>${solr.data.dir:}</dataDir>
+  <directoryFactory name="DirectoryFactory"
+                    class="${solr.directoryFactory:solr.NRTCachingDirectoryFactory}"/>
+  <!-- ClassicIndexSchemaFactory expects a file literally named "schema.xml"; our schema
+       file is "managed-schema.xml" (as required), so ManagedIndexSchemaFactory is what
+       actually resolves it. Using Classic here caused CREATE to fail with
+       "Can't find resource 'schema.xml' in classpath or '/configs/catalog'". -->
+  <schemaFactory class="ManagedIndexSchemaFactory">
+    <bool name="mutable">false</bool>
+  </schemaFactory>
+
+  <updateHandler class="solr.DirectUpdateHandler2">
+    <updateLog><str name="dir">${solr.ulog.dir:}</str></updateLog>
+    <!-- never commit per document: a commit invalidates every cache -->
+    <autoCommit><maxTime>15000</maxTime><openSearcher>false</openSearcher></autoCommit>
+    <autoSoftCommit><maxTime>10000</maxTime></autoSoftCommit>
+  </updateHandler>
+
+  <query>
+    <filterCache class="solr.CaffeineCache" size="512" initialSize="512" autowarmCount="128"/>
+    <queryResultCache class="solr.CaffeineCache" size="512" initialSize="512" autowarmCount="64"/>
+    <documentCache class="solr.CaffeineCache" size="512" initialSize="512"/>
+  </query>
+
+  <requestHandler name="/select" class="solr.SearchHandler">
+    <lst name="defaults">
+      <str name="echoParams">explicit</str>
+      <int name="rows">24</int>
+      <str name="df">title_en</str>
+    </lst>
+  </requestHandler>
+
+  <requestHandler name="/update" class="solr.UpdateRequestHandler"/>
+</config>

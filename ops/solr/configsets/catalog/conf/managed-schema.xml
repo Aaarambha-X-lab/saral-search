@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="catalog" version="1.6">
+
+  <uniqueKey>id</uniqueKey>
+
+  <!-- ===== types ===== -->
+  <fieldType name="string" class="solr.StrField" sortMissingLast="true" docValues="true"/>
+  <fieldType name="boolean" class="solr.BoolField"/>
+  <fieldType name="pint"   class="solr.IntPointField"   docValues="true"/>
+  <fieldType name="pfloat" class="solr.FloatPointField" docValues="true"/>
+  <fieldType name="plong"  class="solr.LongPointField"  docValues="true"/>
+  <fieldType name="pdate"  class="solr.DatePointField"  docValues="true"/>
+
+  <fieldType name="text_en" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.EnglishMinimalStemFilterFactory"/>
+    </analyzer>
+  </fieldType>
+
+  <!-- Spanish: light stemming only. Aggressive stemming destroys brand names. -->
+  <fieldType name="text_es" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.SpanishLightStemFilterFactory"/>
+    </analyzer>
+  </fieldType>
+
+  <!-- Unstemmed: brands and model numbers must never be stemmed -->
+  <fieldType name="text_exact" class="solr.TextField" positionIncrementGap="100">
+    <analyzer>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+
+  <fieldType name="knn_384" class="solr.DenseVectorField"
+             vectorDimension="384" similarityFunction="cosine"/>
+
+  <!-- ===== identity and scope ===== -->
+  <field name="id"        type="string" indexed="true" stored="true" required="true"/>
+  <field name="_version_" type="plong"  indexed="false" stored="false"/>
+
+  <field name="tenant_id"      type="string" indexed="true" stored="true"/>
+  <field name="site_id"        type="string" indexed="true" stored="true"/>
+  <field name="catalog_id"     type="string" indexed="true" stored="true"/>
+  <field name="channel"        type="string" indexed="true" stored="true"/>
+  <field name="market"         type="string" indexed="true" stored="true"/>
+  <field name="record_type"    type="string" indexed="true" stored="true"/>
+  <field name="product_id"     type="string" indexed="true" stored="true"/>
+  <field name="variant_id"     type="string" indexed="true" stored="true"/>
+  <field name="rollup_key"     type="string" indexed="true" stored="true"/>
+
+  <!-- alternate keys: never stemmed, never folded -->
+  <field name="sku"  type="string" indexed="true" stored="true"/>
+  <field name="gtin" type="string" indexed="true" stored="true"/>
+  <field name="upc"  type="string" indexed="true" stored="true"/>
+  <field name="mpn"  type="string" indexed="true" stored="true"/>
+
+  <field name="entitlement_tokens" type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="effective_from" type="pdate" indexed="true" stored="true"/>
+  <field name="effective_to"   type="pdate" indexed="true" stored="true"/>
+
+  <!-- ===== searchable text (independent IDF per locale) ===== -->
+  <field name="title_en"    type="text_en"    indexed="true" stored="true"/>
+  <field name="title_es"    type="text_es"    indexed="true" stored="false"/>
+  <field name="brand_exact" type="string"     indexed="true" stored="true"/>
+  <field name="brand_text"  type="text_exact" indexed="true" stored="false"/>
+
+  <field name="category_paths"   type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="primary_category" type="string" indexed="true" stored="true"/>
+
+  <!-- ===== registry-driven dynamic attributes ===== -->
+  <dynamicField name="attr_s_*"  type="string"     indexed="true" stored="true"/>
+  <dynamicField name="attr_ms_*" type="string"     indexed="true" stored="true" multiValued="true"/>
+  <dynamicField name="attr_i_*"  type="pint"       indexed="true" stored="true"/>
+  <dynamicField name="attr_f_*"  type="pfloat"     indexed="true" stored="true"/>
+  <dynamicField name="attr_b_*"  type="boolean"    indexed="true" stored="true"/>
+  <dynamicField name="attr_t_*"  type="text_en"    indexed="true" stored="false"/>
+  <dynamicField name="pos_i_*"   type="pint"       indexed="true" stored="true"/>
+
+  <!-- ===== FAST LANE: in-place docValues update requires all three flags ===== -->
+  <!-- Solr dynamic field names permit exactly one wildcard, leading or trailing, never both.
+       "price_grp_*_f" was rejected at core-create time ("should have either a leading or a
+       trailing asterisk, and no others"); moved the type marker into the prefix, matching the
+       attr_f_* convention above, with the price-group id as the free-form trailing wildcard. -->
+  <dynamicField name="price_grp_f_*" type="pfloat" indexed="false" stored="false" docValues="true"/>
+  <field name="inv_total_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
+  <field name="rating_bayes_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
+  <field name="views_30d_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
+  <field name="availability_s" type="string" indexed="true"  stored="true"/>
+
+  <!-- ===== vectors: MUST be stored, or atomic updates destroy them ===== -->
+  <field name="text_vector"  type="knn_384" indexed="true" stored="true"/>
+  <field name="image_vector" type="knn_384" indexed="true" stored="true"/>
+
+  <!-- degraded-mode display fallback -->
+  <field name="display_min_s" type="string" indexed="false" stored="true"/>
+  <field name="content_hash"  type="string" indexed="true"  stored="true"/>
+
+  <copyField source="title_en" dest="brand_text"/>
+</schema>
