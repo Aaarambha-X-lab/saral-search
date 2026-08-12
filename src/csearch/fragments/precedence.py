@@ -15,6 +15,12 @@ class PrecedenceConfig:
         return sources.index(source_id) if source_id in sources else len(sources) + 1
 
     def winner(self, domain: Domain, frags: list[Fragment]) -> Fragment | None:
+        """Highest-ranked source for this domain, or None if no fragment matches.
+
+        Ties (e.g. two unconfigured sources) resolve to the first fragment in the
+        input list. Callers must therefore supply a deterministically ordered list —
+        FragmentStore.fragments_for_record() guarantees this via ORDER BY.
+        """
         candidates = [f for f in frags if f.domain == domain]
         if not candidates:
             return None

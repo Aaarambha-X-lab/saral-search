@@ -128,6 +128,20 @@ def test_concurrent_puts_converge_on_the_highest_version(db):
         assert stored.payload["title"] == "Fresh"
 
 
+def test_fragments_for_record_is_deterministically_ordered(db):
+    """Rebuild determinism depends on this. Insert out of order, read back sorted."""
+    store = FragmentStore(db)
+    for source in ("zeta", "alpha", "middle"):
+        store.put(
+            Fragment(
+                tenant_id="acme", resolution_key="GTIN:ord", source_id=source,
+                domain=Domain.CATALOG, payload={"s": source}, source_version=1,
+            )
+        )
+    frags = store.fragments_for_record("acme", "GTIN:ord")
+    assert [f.source_id for f in frags] == ["alpha", "middle", "zeta"]
+
+
 def test_get_raises_unknown_domain_error_for_unrecognised_domain(db):
     with db.begin() as conn:
         conn.execute(

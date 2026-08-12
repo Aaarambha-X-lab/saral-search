@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from csearch.fragments.assembler import Assembler
 from csearch.fragments.precedence import PrecedenceConfig
@@ -82,3 +83,21 @@ def test_provenance_records_which_source_supplied_each_domain():
     )
     assert doc.meta.provenance["price"] == "erp"
     assert doc.meta.provenance["catalog"] == "atg"
+
+
+def test_malformed_price_payload_fails_the_whole_document():
+    """DOCUMENTED CURRENT BEHAVIOUR, not necessarily desired behaviour.
+
+    A price fragment missing a required field raises ValidationError out of
+    assemble(), losing the document entirely even though the catalog data is
+    valid. Whether ingest should skip the bad domain instead is a decision for
+    the ingest orchestrator (a later plan). This test exists so that decision
+    is made deliberately rather than discovered in production.
+    """
+    bad_price = Fragment(
+        tenant_id="acme", resolution_key="GTIN:001", source_id="erp",
+        domain=Domain.PRICE, source_version=1,
+        payload={"prices": [{"currency": "USD", "list_price": 99.0}]},  # no price_group
+    )
+    with pytest.raises(ValidationError):
+        Assembler(PRECEDENCE).assemble("acme", "GTIN:001", [_catalog("atg", "Shoe"), bad_price])
