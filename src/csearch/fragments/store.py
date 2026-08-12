@@ -1,0 +1,97 @@
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import Engine, select
+from sqlalchemy.dialects.postgresql import insert
+
+from csearch.fragments.schema import fragments
+from csearch.model.enums import Domain
+
+
+@dataclass
+class Fragment:
+    tenant_id: str
+    resolution_key: str
+    source_id: str
+    domain: Domain
+    payload: dict[str, Any]
+    source_version: int
+    content_hash: str | None = None
+
+
+class FragmentStore:
+    """Source of truth. Solr is a disposable projection of this."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def put(self, frag: Fragment) -> bool:
+        """Insert or update. Returns False if rejected by the monotonic guard."""
+        stmt = (
+            insert(fragments)
+            .values(
+                tenant_id=frag.tenant_id,
+                resolution_key=frag.resolution_key,
+                source_id=frag.source_id,
+                domain=frag.domain.value,
+                payload=frag.payload,
+                source_version=frag.source_version,
+                content_hash=frag.content_hash,
+            )
+            .on_conflict_do_update(
+                index_elements=["tenant_id", "resolution_key", "source_id", "domain"],
+                set_={
+                    "payload": frag.payload,
+                    "source_version": frag.source_version,
+                    "content_hash": frag.content_hash,
+                },
+                # THE MONOTONIC GUARD — stale events are silently dropped
+                where=fragments.c.source_version < frag.source_version,
+            )
+            # NOTE: cursor.rowcount is unusable here. SQLAlchemy's psycopg3
+            # dialect attaches an implicit RETURNING clause to this INSERT
+            # (to populate server-generated defaults, e.g. received_at), and
+            # once RETURNING is present, CursorResult.rowcount comes back -1
+            # unconditionally on this driver/dialect combo — verified against
+            # live Postgres 17 for the insert, accepted-update, and
+            # rejected-update cases alike. Checking for a returned row is the
+            # reliable substitute for "did this write take effect".
+            .returning(fragments.c.tenant_id)
+        )
+        with self._engine.begin() as conn:
+            result = conn.execute(stmt)
+            return result.first() is not None
+
+    def get(
+        self, tenant_id: str, resolution_key: str, source_id: str, domain: Domain
+    ) -> Fragment | None:
+        stmt = select(fragments).where(
+            fragments.c.tenant_id == tenant_id,
+            fragments.c.resolution_key == resolution_key,
+            fragments.c.source_id == source_id,
+            fragments.c.domain == domain.value,
+        )
+        with self._engine.connect() as conn:
+            row = conn.execute(stmt).mappings().first()
+        return self._to_fragment(row) if row else None
+
+    def fragments_for_record(self, tenant_id: str, resolution_key: str) -> list[Fragment]:
+        stmt = select(fragments).where(
+            fragments.c.tenant_id == tenant_id,
+            fragments.c.resolution_key == resolution_key,
+        )
+        with self._engine.connect() as conn:
+            rows = conn.execute(stmt).mappings().all()
+        return [self._to_fragment(r) for r in rows]
+
+    @staticmethod
+    def _to_fragment(row: Any) -> Fragment:
+        return Fragment(
+            tenant_id=row["tenant_id"],
+            resolution_key=row["resolution_key"],
+            source_id=row["source_id"],
+            domain=Domain(row["domain"]),
+            payload=row["payload"],
+            source_version=row["source_version"],
+            content_hash=row["content_hash"],
+        )
