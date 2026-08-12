@@ -17,4 +17,14 @@ rules = Table(
     Column("updated_at", DateTime(timezone=True), server_default=func.now()),
 )
 
-__all__ = ["metadata", "rules"]
+synonyms = Table(
+    "synonyms",
+    metadata,
+    Column("tenant_id", String, primary_key=True),
+    Column("set_id", String, primary_key=True),
+    Column("payload", JSONB, nullable=False),
+    Column("enabled", Boolean, nullable=False, default=True),
+    Column("updated_at", DateTime(timezone=True), server_default=func.now()),
+)
+
+__all__ = ["metadata", "rules", "synonyms"]

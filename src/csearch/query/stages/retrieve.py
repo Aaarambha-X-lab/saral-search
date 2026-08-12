@@ -44,7 +44,7 @@ class RetrieveStage:
             strategies=[
                 LexicalStrategy(
                     fields={title_field: 3.0, "brand_text": 1.5},
-                    query=ctx.derived.corrected or ctx.input.raw,
+                    query=ctx.derived.expanded or ctx.derived.corrected or ctx.input.raw,
                 )
             ],
             filters=[

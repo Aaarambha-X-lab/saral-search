@@ -337,3 +337,14 @@ def test_boost_becomes_a_multiplicative_boost_param(adapter):
         boosts=[Boost(field="brand_exact", value="Nike", factor=2.0)],
     )
     assert adapter._params_for(plan)["boost"] == 'if(query({!v="brand_exact:Nike"}),2.0,1)'
+
+
+def test_terms_returns_the_indexed_vocabulary(adapter):
+    """The speller must learn from the index, not a dictionary. A catalogue is
+    full of brand names no dictionary has."""
+    adapter.upsert([_doc("S1", "Running Shoe"), _doc("S2", "Running Sandal")], COLLECTION)
+    adapter.commit(COLLECTION)
+    terms = adapter.terms("title_en", COLLECTION)
+    assert terms.get("running") == 2
+    assert terms.get("shoe") == 1
+    assert "sandal" in terms

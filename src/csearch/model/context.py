@@ -31,6 +31,9 @@ class QueryInput(BaseModel):
 
 class QueryDerived(BaseModel):
     corrected: str | None = None
+    # Synonym-expanded form of `corrected`. Kept separate so diagnostics can
+    # still show what the shopper typed after normalisation.
+    expanded: str | None = None
     language: str | None = None
     intent: str | None = None
     entities: dict[str, str] = Field(default_factory=dict)
@@ -41,6 +44,10 @@ class QueryOutput(BaseModel):
     layout: list[dict[str, Any]] = Field(default_factory=list)
     redirect: str | None = None
     refinements: list[Refinement] = Field(default_factory=list)
+    # A suggested correction. NEVER applied automatically -- see SpellStage.
+    did_you_mean: str | None = None
+    # Named page regions merchandiser rules can place content into.
+    zones: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
 
 
 class Diagnostics(BaseModel):

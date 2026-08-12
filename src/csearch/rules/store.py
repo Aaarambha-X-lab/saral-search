@@ -1,8 +1,8 @@
 from sqlalchemy import Engine, select
 from sqlalchemy.dialects.postgresql import insert
 
-from csearch.rules.model import Rule
-from csearch.rules.schema import rules
+from csearch.rules.model import Rule, SynonymSet
+from csearch.rules.schema import rules, synonyms
 
 
 class RuleStore:
@@ -63,3 +63,42 @@ class RuleStore:
         )
         with self._engine.connect() as conn:
             return [Rule.model_validate(r[0]) for r in conn.execute(stmt)]
+
+
+class SynonymStore:
+    """Merchandiser-managed synonym sets.
+
+    Shares the store pattern with RuleStore for the same reason: a synonym edit
+    must take effect on the next query, not on the next reindex. That is the
+    whole argument for query-side expansion (see rules/synonyms.py).
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def put(self, syn: SynonymSet) -> None:
+        payload = syn.model_dump(mode="json")
+        stmt = (
+            insert(synonyms)
+            .values(
+                tenant_id=syn.tenant_id,
+                set_id=syn.set_id,
+                payload=payload,
+                enabled=syn.enabled,
+            )
+            .on_conflict_do_update(
+                index_elements=["tenant_id", "set_id"],
+                set_={"payload": payload, "enabled": syn.enabled},
+            )
+        )
+        with self._engine.begin() as conn:
+            conn.execute(stmt)
+
+    def list_active(self, tenant_id: str) -> list[SynonymSet]:
+        stmt = (
+            select(synonyms.c.payload)
+            .where(synonyms.c.tenant_id == tenant_id, synonyms.c.enabled.is_(True))
+            .order_by(synonyms.c.set_id)
+        )
+        with self._engine.connect() as conn:
+            return [SynonymSet.model_validate(r[0]) for r in conn.execute(stmt)]

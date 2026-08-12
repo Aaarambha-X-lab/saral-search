@@ -229,3 +229,25 @@ class SolrAdapter:
             facets[field] = dict(zip(flat[::2], flat[1::2], strict=False))
 
         return ResultSet(hits=hits, total=data["response"]["numFound"], facets=facets)
+
+    def terms(self, field: str, collection: str, limit: int = 10000) -> dict[str, int]:
+        """Indexed vocabulary for a field, as term -> document frequency.
+
+        Feeds the Did-You-Mean speller. Taking the vocabulary from the index
+        rather than a dictionary is the whole point: brand names, model codes
+        and material names are spelled correctly and appear in no dictionary,
+        so a dictionary-based speller "corrects" them into nonsense.
+        """
+        r = self._client.post(
+            f"{self._base}/{collection}/terms",
+            data={
+                "terms": "true",
+                "terms.fl": field,
+                "terms.limit": limit,
+                "terms.sort": "count",
+                "wt": "json",
+            },
+        )
+        r.raise_for_status()
+        flat = r.json().get("terms", {}).get(field, [])
+        return dict(zip(flat[::2], flat[1::2], strict=False))

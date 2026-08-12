@@ -11,10 +11,17 @@ class RuleEngine:
     effect -- a half-fired rule, which is unexplainable to the merchandiser who
     wrote it and invisible in `diag`.
 
-    RULE PRIORITY (spec 8, open question 4) is decided here: rules arrive
-    already ordered by the store, and effects COMPOSE in that order -- two pins
-    both apply. The one exception is `redirect`, which short-circuits, because a
-    redirect means this result set will never be shown to anyone.
+    RULE PRIORITY (spec 8, open question 4) is decided here. Rules arrive
+    already ordered by the store, and then:
+
+      - Effects COMPOSE in priority order. Two pins both apply.
+      - A rule marked `exclusive` closes its GROUP: no lower-priority rule in
+        the same group applies after it. This is how a merchandiser gets
+        exactly one banner in a zone instead of every banner that matched.
+        Exclusivity is scoped to the group precisely so a winning banner rule
+        cannot silently cancel an unrelated pin.
+      - `redirect` short-circuits everything, group or not, because no page
+        will be rendered and any further work is invisible.
     """
 
     def __init__(self, rules: list[Rule]) -> None:
@@ -48,7 +55,12 @@ class RuleEngine:
 
     def apply(self, ctx: QueryContext, matched: list[Rule]) -> QueryContext:
         """Stage two. Mutates only ctx.plan, ctx.output.redirect and ctx.diag."""
+        # Groups closed by an exclusive rule that already fired.
+        closed: set[str] = set()
+
         for rule in matched:
+            if rule.group and rule.group in closed:
+                continue
             fired = False
             for effect in rule.effects:
                 if effect.kind == "redirect":
@@ -61,6 +73,17 @@ class RuleEngine:
                     ctx.plan.exclude_ids.extend(effect.doc_ids)
                 elif effect.kind == "filter":
                     ctx.plan.filters.append(Filter(field=effect.field, eq=effect.value))
+                elif effect.kind == "content":
+                    # rule_id travels WITH the content. A merchandiser looking at
+                    # an unexpected banner must be able to find the rule that
+                    # placed it without grepping the whole rule store.
+                    ctx.output.zones.setdefault(effect.zone, []).append(
+                        {
+                            "rule_id": rule.rule_id,
+                            "style": effect.style,
+                            "payload": effect.payload,
+                        }
+                    )
                 elif effect.kind == "boost":
                     ctx.plan.boosts.append(
                         Boost(
@@ -72,4 +95,6 @@ class RuleEngine:
                 fired = True
             if fired:
                 ctx.diag.rules_fired.append(rule.rule_id)
+                if rule.exclusive and rule.group:
+                    closed.add(rule.group)
         return ctx

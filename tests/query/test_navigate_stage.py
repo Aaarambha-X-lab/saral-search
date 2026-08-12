@@ -40,3 +40,42 @@ def test_stage_is_a_no_op_without_results():
     """A failed retrieve must not make this stage explode and hide the error."""
     ctx = QueryContext.new(raw="x", tenant_id="acme", site_id="US", locale="en-US")
     assert NavigateStage().run(ctx).output.refinements == []
+
+
+# --- zones reach the layout ---
+
+def test_zone_content_is_rendered_into_the_layout():
+    from csearch.model.plan import ResultSet
+    from csearch.query.stages.present import PresentStage
+
+    ctx = QueryContext.new(raw="x", tenant_id="acme", site_id="US", locale="en-US")
+    ctx.output.results = ResultSet(total=0)
+    ctx.output.zones = {"top": [{"rule_id": "r", "style": "banner", "payload": {"t": 1}}]}
+    out = PresentStage().run(ctx)
+    banner = [s for s in out.output.layout if s["slot"] == "top"]
+    assert banner and banner[0]["type"] == "banner" and banner[0]["rule_id"] == "r"
+
+
+def test_zones_render_in_a_fixed_order_not_dict_order():
+    """Two identical requests must produce the same page."""
+    from csearch.model.plan import ResultSet
+    from csearch.query.stages.present import PresentStage
+
+    ctx = QueryContext.new(raw="x", tenant_id="acme", site_id="US", locale="en-US")
+    ctx.output.results = ResultSet(total=0)
+    ctx.output.zones = {
+        "bottom": [{"rule_id": "b", "style": "banner", "payload": {}}],
+        "top": [{"rule_id": "t", "style": "banner", "payload": {}}],
+    }
+    slots = [s["slot"] for s in PresentStage().run(ctx).output.layout if s["slot"] != "main"]
+    assert slots == ["top", "bottom"]
+
+
+def test_an_unknown_zone_still_renders_rather_than_vanishing():
+    from csearch.model.plan import ResultSet
+    from csearch.query.stages.present import PresentStage
+
+    ctx = QueryContext.new(raw="x", tenant_id="acme", site_id="US", locale="en-US")
+    ctx.output.results = ResultSet(total=0)
+    ctx.output.zones = {"invented": [{"rule_id": "r", "style": "banner", "payload": {}}]}
+    assert any(s["slot"] == "invented" for s in PresentStage().run(ctx).output.layout)

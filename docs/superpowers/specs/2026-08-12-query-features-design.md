@@ -469,6 +469,26 @@ defects this way and where no mocks are used.
 ## 8. Open questions
 
 1. ~~Q3~~ **Resolved** — reframed as a migration instrument (§3.2.1). Still useful to know which stack your deployments ran, to seed realistic parity fixtures.
-2. **Q1** — do Endeca buyers actually want the differentiator track, or "exactly what we had, but supported"?
-3. Does dimension search matter enough to build a second index, or is autocomplete sufficient?
-4. Rule priority: Endeca has explicit rule ordering. Is one winner-takes-all, or do effects compose?
+2. **Q1 — STILL OPEN, and it is a product question, not an engineering one.** Do Endeca buyers actually want the differentiator track, or "exactly what we had, but supported"? Nothing in this repo can answer it. Worth noting the differentiator now has a measured number behind it (§3.7.1: vector beats lexical by +0.206 nDCG@10, and answers vocabulary-mismatch queries lexical scores zero on), so the conversation can at least be had with evidence.
+3. ~~**Dimension search: second index or autocomplete?**~~ **ANSWERED 2026-08-12 — autocomplete over the existing index. Do not build a second index.**
+
+   Measured on the existing collection via `SolrAdapter.terms()`: **106 terms returned with a
+   mean of 0.9 ms** over 20 runs, and a prefix lookup for `"sh"` correctly returned
+   `sheet, shirt, shoe`. The index we already maintain answers dimension lookups directly.
+
+   ⚠️ **Limits of that measurement, stated:** 40 documents and 106 terms. At real catalogue scale
+   the terms endpoint returns far more and 0.9 ms will not hold. The scaling answer is
+   `facet.prefix` on the dimension fields — which still needs **no second index**. So the burden
+   of proof sits with anyone proposing one: a second index costs a second write path, a second
+   thing to fall behind, and a second thing to reindex.
+4. ~~**Rule priority: winner-takes-all or compose?**~~ **ANSWERED 2026-08-12 — compose, with scoped exclusivity.**
+
+   | Behaviour | Rule |
+   |---|---|
+   | Default | Effects **compose** in priority order. Two pins both apply. |
+   | `exclusive=True` + `group` | Closes that group: no lower-priority rule in the same group applies. This is how a merchandiser gets exactly one banner in a zone. |
+   | `exclusive=True`, no `group` | Degrades to normal composition. Exclusivity needs something to be exclusive *within*; silently blocking everything would be a trap. |
+   | `redirect` | Short-circuits **everything**, group or not — no page will be rendered, so further work is invisible. |
+
+   Exclusivity is deliberately scoped to the group so a winning banner rule cannot silently cancel
+   an unrelated pin. Implemented in `RuleEngine.apply`, covered by `tests/rules/test_priority.py`.
