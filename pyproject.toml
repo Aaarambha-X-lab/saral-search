@@ -27,7 +27,7 @@ packages = ["src/csearch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers"
+addopts = "-m 'not spike' --strict-markers"
 markers = [
     "live: requires local Postgres and/or Solr running",
     "spike: architecture spike, not part of the regression suite",
