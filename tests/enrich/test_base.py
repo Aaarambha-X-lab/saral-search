@@ -1,3 +1,5 @@
+import pytest
+
 from csearch.enrich.base import Enricher, needs_enrichment
 from csearch.model.document import CPD, Content, Identity, Scope
 from csearch.model.enums import RecordType
@@ -63,3 +65,22 @@ def test_stamp_records_version_and_hash():
     stamp(DummyEnricher(), doc)
     assert doc.meta.enrichment["dummy"] == "v1:abc"
     assert needs_enrichment(DummyEnricher(), doc) is False
+
+
+def test_stamping_an_unhashed_document_raises():
+    """Guards a silent failure: "v1:None" would collide across every unhashed
+    document AND mark them permanently enriched, so they would be indexed with
+    no vector and never returned by semantic search."""
+    from csearch.enrich.base import UnhashedDocumentError, stamp
+
+    doc = _doc()
+    assert doc.meta.content_hash is None
+    with pytest.raises(UnhashedDocumentError, match="no content_hash"):
+        stamp(DummyEnricher(), doc)
+
+
+def test_unhashed_document_always_needs_enrichment():
+    """It must never be silently considered done."""
+    doc = _doc()
+    assert doc.meta.content_hash is None
+    assert needs_enrichment(DummyEnricher(), doc) is True
