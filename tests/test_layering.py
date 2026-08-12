@@ -12,10 +12,12 @@ import pathlib
 SRC = pathlib.Path(__file__).parent.parent / "src" / "csearch"
 
 FORBIDDEN = {
-    "model": ("csearch.index", "csearch.fragments", "csearch.query", "sqlalchemy", "httpx"),
+    "model": ("csearch.index", "csearch.fragments", "csearch.query", "csearch.enrich",
+              "sqlalchemy", "httpx"),
     "fragments": ("csearch.index", "csearch.query", "httpx"),
     "index": ("csearch.fragments", "csearch.query", "sqlalchemy"),
     "query": ("csearch.fragments", "sqlalchemy"),
+    "enrich": ("csearch.fragments", "csearch.index", "csearch.query", "sqlalchemy", "httpx"),
 }
 
 
