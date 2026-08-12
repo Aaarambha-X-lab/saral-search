@@ -1,0 +1,200 @@
+You are a principal search/ML engineer advising on a real, funded product build.
+Be opinionated, specific, numeric, prioritized. No generic fluff.
+
+>>> ACCURACY RULE — CRITICAL <<<
+Do NOT invent model names, repo names, version numbers or benchmark scores.
+If you are not certain something exists, say "I am not certain this exists —
+verify". A flagged unknown is far more valuable to us than a confident
+fabrication. We have already caught two prior consults inventing Solr
+parameters and it cost us real time. Tag every factual claim:
+  [CONFIDENT] / [UNCERTAIN — VERIFY]
+
+================================================================================
+THE PRODUCT
+================================================================================
+A multimodal e-commerce site-search SaaS for the UNITED STATES market.
+Languages: ENGLISH and SPANISH only. No other market or language is relevant.
+
+The commercial wedge: US retailers' catalogs are written in ENGLISH, but a
+large share of US shoppers search in SPANISH. "zapatos para correr" must find
+"Nike Running Shoes" with zero merchant configuration. No US mid-market
+competitor (Algolia, Constructor.io, Searchspring, Klevu, Bloomreach, Coveo)
+does this well.
+
+Modalities we intend to support, all through one retrieval fabric:
+  - TEXT   (lexical BM25 + dense semantic)
+  - VOICE  (ASR -> text -> same pipeline)
+  - IMAGE  (photo -> vector -> kNN; also text->image cross-modal)
+  - NLU    (query -> structured filters: brand, color, size, price range)
+
+Scale: up to 1,000,000 SKUs. Latency: text p95 <=150ms, autocomplete <=60ms.
+Voice and image searches may take 1-2s (user-initiated, has a wait affordance).
+Hardware: modest CPU-only KVM VPS instances, NO GPU in production. A short GPU
+rental for one-time batch embedding of a catalog is acceptable.
+Team: effectively a solo technical founder working with AI coding agents.
+
+>>> ABSOLUTE HARD REQUIREMENT: EVERYTHING MUST BE COMMERCIALLY LICENSED. <<<
+Permissive only — MIT, Apache-2.0, BSD, or CC-BY. We are building a
+closed-source commercial SaaS. The following are HARD BLOCKERS and must never
+be recommended: AGPL (e.g. ultralytics/YOLO, Elasticsearch), GPL (Typesense),
+SSPL/RSALv2 (Redis), CC-BY-NC (any Jina model), and any "non-commercial
+research" license. Also treat as blocked-until-verified: custom vendor licenses
+with field-of-use, revenue-cap or acceptable-use restrictions.
+For EVERY model or project you name, state the license.
+
+================================================================================
+OUR CURRENT PICKS (challenge these)
+================================================================================
+ - Search engine: Apache Solr 9.10.1 (Apache-2.0), + Querqy (Apache-2.0) for
+   rules/query rewriting, Quepid + RRE (Apache-2.0) for relevance evaluation.
+ - Text embeddings: intfloat/multilingual-e5-small (MIT, 384-dim, ~18ms CPU).
+ - Reranker: BAAI/bge-reranker-v2-m3 (Apache-2.0) — currently deferred to V2
+   because cross-encoders looked too slow on CPU.
+ - Image embeddings: Marqo/marqo-ecommerce-embeddings-B and -L (Apache-2.0),
+   Marqo/marqo-fashionSigLIP (Apache-2.0), google/siglip2-* (Apache-2.0).
+ - Visual similarity: facebook/dinov2-base (Apache-2.0).
+ - ASR: whisper.cpp (MIT) + openai/whisper-large-v3-turbo (MIT); browser Web
+   Speech API for the free tier.
+ - NLU: catalog-derived gazetteer + numeric parsing, then GLiNER
+   (Apache-2.0 code AND Apache-2.0 checkpoints, verified).
+ - UI: React Aria (Apache-2.0) for WCAG 2.2 AA accessible components,
+   InstantSearch.js (MIT) with a Solr adapter, shadcn/Radix (MIT) for admin.
+
+================================================================================
+VERIFIED LIVE DATA — pulled from the Hugging Face API TODAY (2026-08-11)
+================================================================================
+These are ACTUAL currently-trending models with licenses we fetched from the
+API. Do not contradict this data; reason FROM it. Downloads are 30-day.
+
+TEXT EMBEDDING / RETRIEVAL
+  Qwen/Qwen3-Embedding-0.6B            apache-2.0      dl=8,119,003
+  Qwen/Qwen3-Embedding-4B              apache-2.0      dl=3,382,570
+  BAAI/bge-m3                          mit             dl=32,216,425
+  google/embeddinggemma-300m           gemma (custom)  dl=2,167,226
+  nvidia/Nemotron-3-Embed-1B-BF16      other/openmdw-1.1  dl=455,701
+  nvidia/Nemotron-3-Embed-8B-BF16      other/openmdw-1.1  dl=156,183
+  nomic-ai/nomic-embed-text-v1.5       (unchecked)     dl=14,554,274
+  intfloat/multilingual-e5-small       mit             dl=11,272,275   <-- our pick
+
+RERANKERS
+  Qwen/Qwen3-Reranker-0.6B             apache-2.0      dl=2,609,669
+  Qwen/Qwen3-Reranker-8B               apache-2.0      dl=263,802
+  Qwen/Qwen3-VL-Reranker-2B            apache-2.0      dl=764,323   (multimodal!)
+  zeroentropy/zerank-2-reranker        apache-2.0      dl=418,290
+  nvidia/llama-nemotron-rerank-1b-v2   other/nvidia-open-model-license dl=624,516
+  jinaai/jina-reranker-v3.5            cc-by-nc-4.0    dl=18,090    (BLOCKED)
+  cross-encoder/ms-marco-MiniLM-L6-v2  (unchecked)     dl=82,030,034
+  BAAI/bge-reranker-v2-m3              apache-2.0      dl=17,384,907  <-- our pick
+
+ASR / SPEECH
+  Qwen/Qwen3-ASR-1.7B                       apache-2.0   dl=3,132,192
+  nvidia/nemotron-3.5-asr-streaming-0.6b    other/openmdw-1.1 dl=1,040,841
+  nvidia/parakeet-tdt-0.6b-v3               cc-by-4.0    dl=346,640
+  openai/whisper-large-v3-turbo             mit          dl=7,534,294  <-- our pick
+  nyralabs/CrisperWhisper2.0_large   other/non-commercial-research dl=17,253 (BLOCKED)
+
+IMAGE / VISION
+  facebook/dinov3-vitl16-pretrain-lvd1689m  other/dinov3-license dl=674,433 (RESTRICTED)
+  facebook/dinov3-vitb16-pretrain-lvd1689m  other/dinov3-license dl=617,689 (RESTRICTED)
+  facebook/dinov2-base                      apache-2.0   dl=2,221,489  <-- our pick
+  google/siglip2-base-patch16-naflex        apache-2.0   dl=1,594,935
+  google/siglip2-so400m-patch14-384         apache-2.0   dl=817,316
+  google/siglip2-base-patch16-224           apache-2.0   dl=922,724
+  srpone/zooclaw-fashionsiglip2             apache-2.0   dl=4,619
+  baidu/Unlimited-OCR                       mit          dl=2,892,191
+
+NER / TOKEN CLASSIFICATION (intent-adjacent)
+  nvidia/gliner-PII                    other/nvidia-open-model-license dl=9,612
+  knowledgator/gliner-stream-pii-v1.0  (unchecked)   dl=134
+  LiquidAI/LFM2.5-Encoder-350M-Spellchecker  other/lfm1.0  dl=607
+  LiquidAI/LFM2.5-Encoder-350M-PII-Detector  other/lfm1.0  dl=1,151
+
+================================================================================
+NUMBERED QUESTIONS
+================================================================================
+
+A. UPGRADE OR HOLD — model by model
+A1. Qwen3-Embedding-0.6B (apache-2.0) vs our multilingual-e5-small (MIT, 384d).
+    Qwen3 is ~0.6B params vs e5-small's ~118M. On CPU-only inference with a
+    150ms p95 text budget, is Qwen3-Embedding realistically usable at query
+    time, or is the parameter count disqualifying? Give estimated CPU latency
+    per query for both. Critically: which is better at SPANISH-QUERY ->
+    ENGLISH-PRODUCT cross-lingual retrieval, which is our entire wedge?
+A2. Same question for BAAI/bge-m3 (MIT, 32M downloads — the most-downloaded
+    retrieval model on the list). It is multi-vector/multi-granularity. Is it
+    better than e5-small for cross-lingual e-commerce, and is it CPU-viable?
+A3. google/embeddinggemma-300m: the "gemma" license is NOT OSI-approved and
+    carries use restrictions. Given our hard commercial requirement, is it
+    usable at all? Be specific about what the Gemma terms actually restrict.
+A4. NVIDIA's "openmdw-1.1" and "nvidia-open-model-license": are these genuinely
+    safe for a closed-source commercial SaaS, or do they carry conditions
+    (attribution, field-of-use, trademark, downstream obligations)? This
+    matters for Nemotron-3-Embed and the Nemotron rerankers.
+A5. RERANKING RECONSIDERED. We deferred cross-encoders as too slow on CPU. But
+    Qwen3-Reranker-0.6B (apache-2.0) has 2.6M downloads. Reranking only the top
+    20-30 results, on CPU, within a 150ms budget — is that now feasible with a
+    0.6B reranker, or still not? What about zerank-2 (apache-2.0)? Give latency
+    numbers per document and say at what top-k it breaks the budget.
+A6. Qwen3-VL-Reranker-2B (apache-2.0) is a MULTIMODAL reranker. Is there a real
+    e-commerce use case — e.g. reranking text-query results using the product
+    IMAGE as evidence ("red floral dress" verified against the actual photo)?
+    Or is this a solution looking for a problem at our scale?
+A7. DINOv3 is licensed under a custom "dinov3-license" and is therefore blocked
+    for us, while DINOv2 is apache-2.0. How much retrieval quality do we
+    actually give up by staying on DINOv2? Is there an apache-2.0/MIT
+    alternative that matches DINOv3 for pure visual similarity?
+A8. ASR: Qwen3-ASR-1.7B (apache-2.0, 3.1M dl) vs whisper-large-v3-turbo (MIT)
+    vs nvidia/parakeet-tdt-0.6b-v3 (cc-by-4.0). For SPANISH and English voice
+    search on CPU, which wins on accuracy-per-millisecond? Note parakeet is
+    CC-BY-4.0 which we believe IS commercially usable with attribution —
+    confirm or correct. Is streaming ASR worth it for search, or is
+    record-then-transcribe fine given the user is speaking a short query?
+A9. SigLIP2 comes in several variants including "naflex" (native aspect ratio,
+    1.6M downloads). For PRODUCT PHOTOS specifically — which are usually
+    square, white-background, centered — does naflex matter, or is the plain
+    base/224 variant fine? And how do the Marqo e-commerce fine-tunes compare
+    to raw SigLIP2 for product retrieval?
+
+B. INTENT / NLU — the area we understand least
+B1. What is the current best OPEN-SOURCE, commercially-licensed approach to
+    e-commerce query intent classification? We need to distinguish: navigational
+    (brand/product name), category browse, attribute-constrained search,
+    question/support, and gibberish. Named projects/models with licenses.
+B2. Attribute extraction ("red nike running shoes size 10 under $100") into
+    structured filters. Compare: catalog-derived gazetteer, GLiNER zero-shot
+    NER, a small fine-tuned encoder, and a tiny LLM. Give latency and accuracy
+    trade-offs. How does each degrade when the query is SPANISH but the catalog
+    attributes are ENGLISH?
+B3. Is there a commercially-licensed open-source model or dataset specifically
+    for e-commerce query understanding (query->attributes, query->category)?
+    Name them or say clearly that none exists.
+B4. Spelling correction: LiquidAI ships an LFM2.5 Encoder Spellchecker but
+    under a custom "lfm1.0" license. Is there an apache-2.0/MIT alternative for
+    query spelling correction that handles BOTH English and Spanish, including
+    accent omission ("audifonos" for "audífonos")?
+
+C. WHAT ELSE IS NEW THAT WE ARE MISSING
+C1. Beyond models — what NEW open-source PROJECTS (libraries, engines, tools)
+    in the last ~12 months are genuinely relevant to building this? Consider:
+    hybrid-search frameworks, relevance evaluation, query understanding
+    pipelines, embedding servers, ANN indexes, e-commerce search toolkits,
+    accessible search UI kits. Only name things you are confident exist, with
+    licenses.
+C2. Has anything changed that would make us reconsider Apache Solr itself?
+    Be honest — is there a newer commercially-licensed engine that handles
+    multimodal + multi-vector-per-document better, which is Solr's known
+    weakness (a product has many images; Solr supports multiple vector FIELDS
+    but not multiple vectors in one field)?
+C3. Late-interaction / multi-vector retrieval (ColBERT-style) — is it now
+    practical and commercially licensed for e-commerce at 1M SKUs on CPU, or
+    still a research toy for our scale?
+C4. Agentic / conversational commerce search: what commercially-licensed open
+    source exists today for multi-turn shopping assistants? Is this a real
+    2026 capability or still demos?
+C5. What are we NOT asking about that we should be?
+
+================================================================================
+Answer every numbered question. State a license for every named model/project.
+Mark recommendations [V1] / [V2] / [SKIP] and claims [CONFIDENT] /
+[UNCERTAIN — VERIFY]. Be blunt about what is hype versus what actually helps a
+solo founder ship a better product than Algolia within 90 days.

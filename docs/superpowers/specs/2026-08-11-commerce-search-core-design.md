@@ -1,0 +1,610 @@
+# Commerce Search Platform — Core Design
+
+- **Date:** 2026-08-11
+- **Status:** DRAFT — awaiting review
+- **Working name:** `saral-search` (placeholder; product targets US enterprise, name likely to change)
+- **Author:** Ajay Agrawal, with Claude
+- **Supersedes:** nothing. First design document.
+
+---
+
+## 0. Stated assumptions
+
+These were defaulted, not decided. Each is cheap to overrule now and expensive to overrule later.
+Marked 🔴 where being wrong forces a rewrite.
+
+| # | Assumption | Confidence | Cost if wrong |
+|---|---|---|---|
+| A1 | 🔴 Deployment is **on-prem / customer VPC, single-tenant** per customer | Medium | High — multi-tenant SaaS is a different product |
+| A2 | Primary wedge is **Endeca/ATG migration**; second wave is WCS/HCL | High | Medium |
+| A3 | 🔴 Engine is **Solr only** for V1, vector layer behind `IndexAdapter` | High | Low — the adapter is the escape hatch |
+| A4 | Solr **9.10.1**, not 10, because Querqy is version-coupled | Medium | Low |
+| A5 | Catalog ceiling **1M SKUs per customer** | High | Medium |
+| A6 | Scope flattening strategy **D** (index only filter/facet/sort axes) | **Confirmed by Ajay** | High |
+| A7 | English + Spanish; Spanish cross-lingual is a differentiator, not the thesis | Medium | Low |
+| A8 | Endeca Application Analyzer is a **separate engine**, parked | **Confirmed by Ajay** | — |
+| A9 | Contract pricing resolves to a bounded set of **price groups** | **Unverified** | High — see §6.3 |
+
+---
+
+## 1. Purpose
+
+Build a commerce search platform whose core is independent of source system, ingestion
+protocol, search engine, query modality, and tenant. Land customers via Endeca/ATG
+migration; retain them on the platform.
+
+**Non-goals for V1:** conversational/agentic shopping, recommendations engine,
+learning-to-rank (requires traffic that does not exist yet), multi-location inventory,
+catalog machine translation.
+
+---
+
+## 2. Why this exists (market)
+
+Oracle ATG is in **Sustaining Support** — no patches, no security updates, no
+certifications. ATG Commerce reached EOL in 2022. Endeca has been unrefreshed for years.
+Oracle's own answer is a full replatform to Oracle Commerce Cloud — a multi-year programme
+nobody wants just to fix search.
+
+The proven entry pattern (documented publicly by Grid Dynamics) is a **strangler**:
+stand up a new search service, integrate it into the running ATG application, retire
+Endeca — in months, not years, without touching the commerce platform.
+
+A second stranded population exists on WebSphere/HCL Commerce: its Solr-based search feeds
+the index through **DataImportHandler**, which was **removed in Solr 9**. Those customers
+cannot upgrade without rebuilding ingestion.
+
+**The moat is domain expertise** (13 years of Endeca), not the search technology.
+Anyone can run Solr; almost nobody can map a live Endeca application onto a modern engine
+without breaking merchandising.
+
+---
+
+## 3. Architecture overview
+
+```mermaid
+flowchart TB
+    subgraph SRC["SOURCE SYSTEMS (plugins)"]
+        ATG[ATG / Endeca]
+        WCS[WCS / HCL Commerce]
+        PIM[PIM: Akeneo / Salsify]
+        CMS[CMS: AEM / Sitecore / headless]
+        REV[Reviews: Bazaarvoice / Yotpo]
+        ERP[ERP / POS: price + inventory]
+    end
+
+    subgraph ING["INGESTION PLANE"]
+        CONN[Connector SDK<br/>full_extract · poll_change_log<br/>ingest_file_drop · on_event]
+        FS[(Fragment Store<br/>Postgres — SOURCE OF TRUTH)]
+        ASM[Assembler<br/>precedence · monotonic guard · orphan parking]
+    end
+
+    subgraph ENR["ENRICHMENT PLANE"]
+        DAG[Enrichment Orchestrator<br/>hash-gated · batched · checkpointed]
+        E1[attribute_normalizer]
+        E2[text_embedder]
+        E3[image_embedder]
+        E4[vlm_tagger V2]
+    end
+
+    subgraph IDX["INDEX PLANE"]
+        IA[IndexAdapter]
+        SOLR[(Solr<br/>catalog · content · suggest · taxonomy)]
+    end
+
+    subgraph QRY["QUERY PLANE"]
+        QP[Query Pipeline Runner<br/>13 stages, uniform ctx]
+    end
+
+    subgraph MOD["MODALITY ADAPTERS"]
+        TXT[Text]
+        VOI[Voice → whisper.cpp]
+        IMG[Image → SigLIP2]
+    end
+
+    subgraph FB["FEEDBACK PLANE"]
+        EV[Events → ClickHouse]
+        EVAL[Quepid / RRE]
+    end
+
+    HYD[(Hydration Store<br/>display payloads)]
+
+    SRC --> CONN --> FS --> ASM --> DAG
+    DAG --> E1 & E2 & E3 & E4
+    E1 & E2 & E3 & E4 --> IA --> SOLR
+    ASM --> HYD
+    MOD --> QP
+    QP <--> IA
+    QP --> HYD
+    QP --> EV --> EVAL
+    EVAL -.relevance regression.-> QP
+```
+
+### 3.1 What is core vs plugin
+
+**Test:** does it change when the source, modality, engine, or tenant changes?
+Yes → plugin. No → core.
+
+| Core (5 modules, 3 contracts) | Plugin |
+|---|---|
+| Document Model | Connectors (ATG, WCS, CMS, PIM, ERP) |
+| Fragment Store + Assembler | Enrichers (embedders, taggers) |
+| Enrichment Orchestrator | Retrievers / engines (Solr, later Qdrant) |
+| Index Adapter | Rules (Querqy), modality adapters |
+| Query Pipeline Runner | Stages themselves |
+
+---
+
+## 4. The three contracts
+
+### 4.1 Document Model
+
+One envelope, typed body. `record_type ∈ {simple, variant, parent, bundle, kit,
+configurable, subscription, digital, service, gift_card}`. See §6 for the full 13 blocks.
+
+### 4.2 RetrievalPlan — the engine boundary
+
+Names strategies and weights; contains **no engine syntax**. This is what makes
+Solr → Solr+Qdrant a swap rather than a rewrite.
+
+```jsonc
+{
+  "strategies": [
+    { "type": "lexical", "fields": {"title_en": 3.0, "brand_text": 1.5}, "query": "..." },
+    { "type": "vector",  "field": "text_vector", "topk": 100, "weight": 0.4 }
+  ],
+  "filters":  [ {"field":"site_id","eq":"US"}, {"field":"entitlement_tokens","any":["pub","segA"]} ],
+  "facets":   [ {"field":"category_paths","type":"hierarchical","prefix":"1/"} ],
+  "collapse": "rollup_key",
+  "fusion":   {"mode":"weighted", "lexical":1.0, "vector":0.4},
+  "rerank":   null
+}
+```
+
+### 4.3 QueryContext
+
+The single object every stage receives and returns.
+
+```jsonc
+{
+  "input":   { "raw", "modality", "locale", "site_id", "channel", "customer" },
+  "derived": { "corrected", "intent", "entities", "language" },
+  "plan":    RetrievalPlan,
+  "output":  { "results", "facets", "layout", "redirect" },
+  "diag":    { "stages": [{name, ms, actions}], "rules_fired": [] }
+}
+```
+
+`diag` is not a debug afterthought — it **is** the explainability panel, and the
+structural advantage over black-box competitors.
+
+---
+
+## 5. Ingestion
+
+### 5.1 Feed patterns
+
+Enterprise commerce systems do not emit clean product JSON. A product is scattered across
+a deeply normalised schema (in WCS: `CATENTRY`, `CATENTDESC`, `CATENTREL`, `ATTRVALUE`,
+`OFFER`, `TRADEPOSCN`, `INVENTORY`, `CATGROUP`, `CATGPENREL`). This is exactly why WCS has
+a "preprocess into temp tables" step before indexing.
+
+| Pattern | Cadence | Notes |
+|---|---|---|
+| Full extract (JDBC / export utility) | nightly–weekly | millions of rows; must be resumable |
+| Change-log poll (`CACHEIVL`-style) | ~5 min | WCS's own Solr delta ran on this cadence |
+| Direct JDBC read | on demand | ⚠️ **read replica only**, never production OLTP |
+| Message queue (JMS / Kafka) | near real-time | price + inventory fast lane |
+| File drop (SFTP CSV/XML) | daily | still ubiquitous in enterprise retail |
+
+### 5.2 Connector SDK
+
+```python
+class SourceConnector(Protocol):
+    domain: str            # catalog | price | inventory | reviews | content | entitlement
+    def full_extract(self) -> Iterator[RawRecord]: ...
+    def poll_change_log(self, cursor) -> tuple[Iterator[RawRecord], Cursor]: ...
+    def ingest_file_drop(self, path) -> Iterator[RawRecord]: ...
+    def on_event(self, payload) -> Iterator[RawRecord]: ...
+    def to_fragment(self, raw: RawRecord) -> Fragment: ...
+```
+
+Everything else — queueing, batching (500 docs), retry, checkpointing, rate limiting,
+fair scheduling — is shared infrastructure written once.
+
+### 5.3 Fragment Store
+
+```sql
+CREATE TABLE fragments (
+  tenant_id       text,
+  resolution_key  text,      -- GTIN → SKU → source product_id (fallback chain)
+  source_id       text,
+  domain          text,
+  payload         jsonb,
+  source_version  bigint,    -- source's own updated_at/version
+  content_hash    text,
+  received_at     timestamptz,
+  PRIMARY KEY (tenant_id, resolution_key, source_id, domain)
+);
+```
+
+**Three guarantees:**
+1. **Monotonic guard** — reject writes whose `source_version` is older than stored.
+   Kills the silent out-of-order-event bug.
+2. **Per-domain precedence** — explicit config for who wins when ATG and the ERP both
+   claim price.
+3. **Orphan parking** — reviews arriving before the product exists are held and replayed.
+
+### 5.4 Assembler → CPD
+
+Merges fragments by `resolution_key` using precedence, emits the canonical document,
+writes display payloads to the Hydration Store, and hands indexable fields to enrichment.
+
+---
+
+## 6. Document model
+
+### 6.1 The 13 blocks
+
+| # | Block | Contents |
+|---|---|---|
+| 1 | Identity | `record_type · product_id · variant_id · sku · rollup_key` |
+| 1b | Alternate keys | `gtin · upc · ean · isbn · mpn · asin · supplier_sku · legacy_endeca_id` |
+| 2 | Scope | `site_id · catalog_id · channel · locale · currency · market · segment · effective_from/to` |
+| 3 | Content (per locale) | `title · short_desc · long_desc · brand · manufacturer · model · features[] · bullets[]` |
+| 4 | Attributes | registry-driven; split **variant axes** vs **descriptive** |
+| 5 | Taxonomy | `primary_category · category_paths[]` multi-tree · `position_in_category[catalog][cat]` |
+| 6 | Price | scoped by catalog × segment × currency × date range; `discount_pct · margin` |
+| 7 | Availability | `status · inventory[location] · atp_date · lead_time · bopis · weight · dims` |
+| 8 | Eligibility | `entitlement_tokens[] · channel_visibility[] · embargo_until · hazmat · state_restrictions[] · prop65 · country_of_origin · recall_status` |
+| 9 | Media | `images[{url, role, variant_axis_value, alt_text, hash}] · video · model_3d · ar_asset` |
+| 10 | Merchandising | `badges[] · manual_boost · pinned_for_queries[] · buried_for_queries[] · product_synonyms[] · exclude_from_search/nav` |
+| 11 | Signals & reviews | windowed `views/atc/purchases/revenue/conv/return` · `rating_bayesian · rating_distribution · aspect_ratings · review_aspects_pos/neg` |
+| 12 | Derived / quality / provenance | `text_vector · image_vector · auto_tags · completeness_score · provenance{field→source,version,ts}` |
+| 13 | Relationships | `parent · children · bundle_components · kit_of · accessories · substitutes · replaces/replaced_by · cross_sell · up_sell` |
+
+### 6.2 Scope flattening — Strategy D (CONFIRMED)
+
+> **Rule: a scope axis enters the index only if it is used to filter, facet, or sort.
+> Everything else is resolved at read time from the Hydration Store.**
+
+Rationale: filtering/faceting/sorting must happen inside the engine — you cannot sort
+240,000 results in the application. Display values only matter for the 24–48 records on
+screen; fetching those by key is 1–5 ms.
+
+Side effect: long descriptions and localized marketing copy never enter Solr, which keeps
+the index small and avoids a known Solr e-commerce failure mode.
+
+Cost: a hydration hop per request. Mitigated by `display_min_s` stored in the index as a
+degraded-mode fallback.
+
+| Axis | Filter | Facet | Sort | Decision |
+|---|---|---|---|---|
+| `site_id` / `catalog_id` / `channel` / `market` | ✅ | – | – | index |
+| `locale` | ✅ | – | – | index as field suffix (`title_en`, `title_es`) |
+| `effective_from/to` | ✅ | – | – | index, range filter |
+| `entitlement_tokens` | ✅ | – | – | index, multi-valued, early binding |
+| `currency` | rare | – | via price | index price per currency in use |
+| `segment` / `contract` | ✅ | – | ✅ | **price groups — see 6.3** |
+| display copy, long desc | – | – | – | hydrate at read |
+
+### 6.3 Contract pricing — price groups ⚠️ UNVERIFIED
+
+Sorting by price must respect contract price, but a float field per contract is impossible
+at thousands of contracts.
+
+**Proposed:** index `price_grp_{id}_f` per **price group** (expected 5–50, sparse dynamic
+fields are cheap in Lucene). Map `customer → price_group` at query time, sort on that
+field. Bespoke long-tail contracts fall back to base-price sort with display prices
+corrected at hydration — small sort inaccuracy for a small population.
+
+> 🔴 **Open question for Ajay:** is this how contract pricing actually resolved in your
+> Endeca deployments, or did customers demand true per-contract price sorting?
+> If the latter, this section needs rework and it is structural.
+
+### 6.4 Solr field layout
+
+```
+id                     {tenant}!{site}!{record_id}         composite route key
+sku, gtin, upc, mpn    string — never stemmed, never folded
+site_id, catalog_id, channel, market                       string, docValues
+entitlement_tokens     multi-valued string, docValues
+effective_from/to      pdate, docValues
+
+title_en / title_es    text per locale (independent IDF)
+brand_exact (string) + brand_text (unstemmed text)
+attr_s_* attr_i_* attr_f_* attr_b_* attr_t_* attr_ms_*     registry-driven dynamic
+category_paths[]       depth-prefixed  ["0/Apparel","1/Apparel/Shoes","2/…/Running"]
+pos_i_{categoryId}     sparse — manual merchandising order where curated
+review_aspects_pos_* / review_aspects_neg_*                low weight
+
+price_grp_{id}_f  ┐
+inv_total_i       ├─  indexed=false stored=false docValues=true   → FAST LANE
+rating_bayes_f    │   in-place update · never re-enriched
+views_30d_i       ┘
+
+text_vector, image_vector    stored=true   ← else atomic updates DESTROY them
+display_min_s                stored        ← degraded-mode fallback
+_version_, content_hash, enrichment_versions
+```
+
+**Three non-obvious rules, all derived from verified consult findings:**
+1. Vectors **must** be `stored=true`. A Lucene atomic update is delete-and-reindex from
+   stored fields; a non-stored vector is silently lost on a price update.
+2. True in-place `docValues` update requires `indexed=false stored=false docValues=true`.
+3. `brand` needs a separate unstemmed field, and `title_en`/`title_es` must be separate
+   fields so BM25 IDF is computed independently per language.
+
+---
+
+## 7. Enrichment
+
+```mermaid
+flowchart LR
+    CPD[CPD] --> AN[attribute_normalizer<br/>~1ms]
+    AN --> TE[text_embedder<br/>~15ms]
+    AN --> IE[image_embedder<br/>~50ms]
+    AN --> VT[vlm_tagger<br/>V2, offline only]
+    TE --> DOC[indexable doc]
+    IE --> DOC
+    VT --> DOC
+```
+
+```python
+class Enricher(Protocol):
+    name: str
+    version: str
+    reads:  list[str]     # ["content.title", "content.brand"]
+    writes: list[str]     # ["derived.text_vector"]
+    def run(self, batch: list[CPD]) -> list[CPD]: ...
+```
+
+**Three cost controls:**
+- **Hash-gated** — skip when `reads` fields unchanged **and** enricher version matches.
+  A price webhook changes neither `content_hash` nor `media_hash`, so it triggers **zero**
+  enrichment.
+- **Batched** — 64–256 docs per model call.
+- **Checkpointed** — a 12-hour catalog embed resumes; it never restarts.
+
+A model upgrade is a version bump plus a backfill of **one node**, not a reindex.
+
+---
+
+## 8. Index lifecycle — blue/green
+
+```mermaid
+sequenceDiagram
+    participant O as Orchestrator
+    participant FS as Fragment Store
+    participant S as Solr
+    participant A as Alias
+
+    Note over A,S: alias catalog_acme → catalog_acme_v1 (live)
+    O->>FS: replay all fragments
+    O->>S: build catalog_acme_v2 (new schema / new model)
+    O->>S: verify doc count + spot checks
+    O->>O: run RRE relevance regression suite
+    alt suite passes
+        O->>A: atomic swap → catalog_acme_v2
+        Note over A: v1 retained 24h for instant rollback
+    else suite fails
+        O->>S: drop v2, alert
+    end
+```
+
+This single mechanism delivers schema evolution, embedding-model upgrades, analyzer
+changes, and A/B testing of relevance configurations — with instant rollback.
+**Build it in week one**, not when it is needed.
+
+---
+
+## 9. Query pipeline
+
+```mermaid
+flowchart TB
+    V[🎤 Voice<br/>whisper.cpp] --> S1
+    T[⌨️ Text] --> S1
+    I[📷 Image<br/>SigLIP2] --> S5
+
+    S1[1 Parse<br/>normalize · NFKD · locale] --> S2[2 Correct<br/>SymSpell EN+ES]
+    S2 --> S3[3 Understand<br/>intent SetFit · entities GLiNER]
+    S3 --> S4[4 Rewrite<br/>Querqy rules · synonyms · ES→EN]
+    S4 --> S5[5 Plan<br/>build RetrievalPlan]
+    S5 --> S5b[5b Federate<br/>catalog + content + redirect]
+    S5b --> S6[6 Retrieve<br/>IndexAdapter.query]
+    S6 --> S7[7 Fuse]
+    S7 --> S8[8 Rerank · V2]
+    S8 --> S9[9 Decorate<br/>pins · boosts · OOS demotion]
+    S9 --> S10[10 Fallback ladder]
+    S10 --> S10b[10b Compose<br/>slots / cartridges]
+    S10b --> S11[11 Present<br/>hydrate · emit events]
+```
+
+```python
+class Stage(Protocol):
+    name: str
+    def run(self, ctx: QueryContext) -> QueryContext: ...
+```
+
+Uniform signature makes the pipeline **configuration, not code** — an ordered list of
+stage names per tenant. That single property yields: peak-load degraded mode (drop stages
+3, 8, and the vector strategy), per-tenant behaviour, and A/B testing of whole pipelines.
+
+**Stage 5 (Plan) is where the product's intelligence lives.** Navigational queries
+(`"nike air max 90"`) run lexical-heavy; descriptive Spanish queries run vector-heavy;
+image queries skip stages 1–4 entirely; category browse pages have no query at all and
+rank by bestseller/newest.
+
+### 9.1 Facet correctness under hybrid retrieval
+
+kNN's `topK` truncates the match set, which corrupts facet counts on a PLP.
+**Resolution: kNN runs as a reranker (`rq`), not a `should` clause**, so the lexical query
+defines the facet domain.
+
+> A prior consult proposed a facet domain filter of `score:[0.5 TO *]`. This is **invalid**
+> — `score` is not a field. Recorded here so it is not reintroduced.
+
+### 9.2 Layout contract — the Experience Manager replacement
+
+The response is not a list of products; it is a composed page.
+
+```jsonc
+{
+  "layout": [
+    {"slot":"hero", "type":"banner",       "content_id":"cms:promo-running"},
+    {"slot":"main", "type":"product_grid", "results":[...], "facets":{...}},
+    {"slot":"rail", "type":"content_list", "results":[...]}
+  ],
+  "redirect": null,
+  "diag": {"rules_fired":["boost:nike-q3"], "intent":"category_browse"}
+}
+```
+
+Without this, merchandisers lose the tooling they run the business with, and the
+migration fails on day one regardless of engine quality.
+
+---
+
+## 10. Deployment topology (assumption A1)
+
+```mermaid
+flowchart TB
+    subgraph CUST["CUSTOMER VPC / ON-PREM"]
+        LB[Load balancer]
+        QS[Query Service<br/>N replicas]
+        SOLR[(Solr — leader + read replicas)]
+        PG[(Postgres<br/>fragments + hydration)]
+        VK[(Valkey<br/>cache + queues)]
+        IW[Ingest Workers]
+        ML[Model Server<br/>ONNX int8 CPU]
+        ADM[Admin Console]
+        CH[(ClickHouse<br/>events)]
+    end
+    SRC[Commerce platform<br/>ATG / WCS] --> IW
+    LB --> QS
+    QS --> SOLR & PG & VK & ML
+    IW --> PG --> SOLR
+    QS --> CH
+    ADM --> PG
+```
+
+Single-tenant per customer. No cross-customer data flow. Air-gap capable — all models are
+permissively licensed and self-hosted.
+
+---
+
+## 11. Open spikes — must run before implementation
+
+| # | Spike | Why it is architecture-determining |
+|---|---|---|
+| S1 | **Querqy on Solr 9.10.1** — confirm the JAR loads | If unavailable, the rules layer must be rebuilt |
+| S2 | **Embedding CPU latency** — e5-small vs Qwen3-Embedding-0.6B, ONNX int8, real hardware | Consults disagree 3–5× (25–45 ms vs 110–150 ms), both marked confident |
+| S3 | **Price range filter on docValues-only fields** | In-place update requires `indexed=false`; range filtering then falls back to a docValues scan. Trade-off between fast inventory and fast price filtering |
+| S4 | **`rq={!rerank}` + `{!knn}` + faceting** end-to-end with a real vector literal | `{!knn}` takes a **vector literal, not text** — Solr has no query-time inference |
+| S5 | **Elevation vs LTR interaction** — does `forceElevation=true` survive `rq={!ltr}`? | Undocumented; two consults gave contradictory answers |
+| S6 | **Reranker latency** — `ms-marco-MiniLM-L6-v2` (22M) vs `Qwen3-Reranker-0.6B` at top-10/20 | Decides whether reranking is V1 or V2 |
+
+---
+
+## 12. Verified OSS stack — all commercially licensed
+
+Licenses verified against the GitHub and Hugging Face APIs on 2026-08-11.
+
+| Layer | Component | License |
+|---|---|---|
+| Engine | Apache Solr · Querqy · Quepid · RRE | Apache-2.0 |
+| Data | PostgreSQL · ClickHouse (Apache-2.0) · **Valkey** (BSD-3) | permissive |
+| Text embed | `intfloat/multilingual-e5-small` | MIT |
+| Rerank | `BAAI/bge-reranker-v2-m3` · `Qwen3-Reranker-0.6B` | Apache-2.0 |
+| Image | `Marqo/marqo-ecommerce-embeddings-*` · `google/siglip2-*` · `fashion-clip` | Apache-2.0 / MIT |
+| Visual sim | `facebook/dinov2-base` | Apache-2.0 |
+| Speech | whisper.cpp · `whisper-large-v3-turbo` | MIT |
+| NLU | GLiNER (code **and** checkpoints) · spaCy · SetFit | Apache-2.0 / MIT |
+| Spelling | SymSpell | MIT |
+| Serving | ONNX Runtime · FastEmbed · TEI | MIT / Apache-2.0 |
+| UI | React Aria · InstantSearch · Radix · shadcn/ui · TanStack | Apache-2.0 / MIT |
+| Eval data | Amazon ESCI dataset | Apache-2.0 |
+
+### 12.1 Rejected — with substitute
+
+| Rejected | License | Substitute |
+|---|---|---|
+| Elasticsearch | AGPL-3.0 | Solr |
+| Typesense | GPL-3.0 | Solr |
+| Redis (post-2024) | RSALv2/SSPL | Valkey (BSD-3) |
+| ultralytics / YOLO | AGPL-3.0 | RT-DETR / D-FINE |
+| jina-clip-v2, jina-reranker-v3.5 | CC-BY-NC-4.0 | Marqo / SigLIP2, Qwen3-Reranker |
+| BRIA RMBG-1.4 | non-commercial | BiRefNet (MIT) |
+| **Moonshine non-English models** | non-commercial | whisper.cpp — ⚠️ English models are MIT but **other languages are not**; a scanner reporting "MIT" would have shipped a violation |
+| DINOv3 | custom `dinov3-license` | DINOv2 (Apache-2.0) |
+| embeddinggemma-300m | Gemma (field-of-use) | e5-small |
+| All NVIDIA Nemotron | `openmdw-1.1` / NVIDIA Open Model | Apache-2.0 equivalents |
+
+### 12.2 Grey zone — resolve before adoption
+
+`Xenova/multilingual-e5-small`, `onnx-community/whisper-large-v3-turbo`, and
+`openai/clip-vit-large-patch14` declare **no license**. Community ONNX conversions do not
+automatically inherit the upstream license. **Convert upstream models yourself** with
+`optimum-cli export`. PostHog, GrowthBook and Meilisearch show `NOASSERTION` and need a
+license-file read.
+
+### 12.3 Compliance obligations
+
+Apache-2.0 requires a `NOTICE` file, attribution, and statement of modifications.
+Add a **CI license gate** (allowlist: MIT / Apache-2.0 / BSD-2 / BSD-3 / ISC / PostgreSQL)
+and a **model registry** pinning every model's revision hash, license, source URL, and
+verification date.
+
+---
+
+## 13. Build sequence
+
+**Core first — each step independently testable.**
+
+| # | Deliverable | Proves |
+|---|---|---|
+| 1 | Document model + Fragment Store + Assembler | Correct data, no search yet |
+| 2 | IndexAdapter (Solr) + projection build + alias swap | Rebuildability from day one |
+| 3 | Enrichment Orchestrator + one trivial enricher | DAG, hash-gating, resumability |
+| 4 | Query Pipeline Runner, 3 stages: Parse → Retrieve → Present | End-to-end query |
+| 5 | Tenant + Attribute Registries | Configuration-driven behaviour |
+| 6 | Spikes S1–S6 | Unblocks the rest |
+| 7 | Real connector #1 (ATG or WCS) | First real data |
+| 8 | Full 13-stage pipeline + Querqy | Merchandising |
+| 9 | Storefront SDK (React Aria, WCAG 2.2 AA) + Admin Console | Demo-able |
+| 10 | Semantic + cross-lingual | The differentiator |
+| 11 | Voice, then image | Multimodal |
+| — | Endeca Application Analyzer | Parked — separate engine |
+
+---
+
+## 14. Open questions for review
+
+1. **A1 — deployment.** On-prem/VPC single-tenant, or multi-tenant SaaS? Biggest fork.
+2. **§6.3 — contract pricing.** Do price groups reflect reality, or is per-contract price
+   sorting required?
+3. **§6.4 — `pos_i_{categoryId}`.** Does sparse per-category ordering express what Endeca
+   customers actually did?
+4. **§6.1 — completeness.** What is missing from the 13 blocks?
+5. **Precedence rules.** Solr has no equivalent for Endeca's control over *which
+   refinements appear when*. Proposed: reimplement in Stage 5 + a facet-visibility policy
+   engine. How much of the real-world usage does that need to cover?
+6. **Relevance parity.** Endeca's stacked ranking modules produce different result orders
+   from BM25. Is that a technical problem or a change-management problem?
+7. **Navigation-state URLs.** Do customers demand `N=` URL parity for SEO?
+
+---
+
+## 15. Provenance
+
+Design informed by four LLM consults (`docs/CONSULTS/`), all with claims independently
+verified. Notable corrections applied:
+
+- `score:[0.5 TO *]` as a facet domain filter — **invalid**, `score` is not a field
+- `disableCoord` — **removed** in Lucene 7
+- `shards.preference=local` — a replica preference, **not** shard routing (`_route_` is)
+- HNSW graph overhead — first estimate was ~20× too pessimistic; corrected formula
+  `numDocs × (dims×4 + M×8×1.1)`
+- `{!knn}` accepts a **vector literal, not text**
+- In-place `docValues` update requires `indexed=false stored=false docValues=true` —
+  a consult's own example contradicted its advice

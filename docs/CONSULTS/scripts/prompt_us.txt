@@ -1,0 +1,310 @@
+You are a principal search-relevance engineer with deep, hands-on Apache Solr,
+Lucene, Querqy and US e-commerce search experience, advising on a real product
+build. Be opinionated, specific, numeric and prioritized. NO generic fluff.
+Never say "it depends" without immediately giving your default choice.
+
+>>> ACCURACY REQUIREMENT — READ THIS FIRST <<<
+A previous consult produced confident but INVENTED Solr syntax that would have
+failed in production (a non-existent `score` field used in a facet domain
+filter, and the long-removed `disableCoord` parameter). That wasted real time.
+Therefore, for EVERY config snippet, parameter name, field attribute or query
+syntax you emit, you MUST tag it:
+   [VERIFIED]   - you are confident this exists in the named Solr version
+   [NEEDS-CHECK]- plausible but you are not certain; we will verify in docs
+If you are not sure a parameter exists, say so explicitly. A flagged unknown is
+far more useful to us than a confident fabrication. Do not invent parameters.
+
+================================================================================
+1. THE PRODUCT
+================================================================================
+An open-source-based **e-commerce site search SaaS for the UNITED STATES market**.
+A more affordable, more controllable alternative to Algolia, Constructor.io,
+Searchspring, Klevu, Bloomreach and Coveo Commerce.
+
+>>> IMPORTANT SCOPE CORRECTION: This product is for the US market ONLY.
+>>> Languages are ENGLISH and SPANISH. There is NO India dimension whatsoever —
+>>> no Hindi, no Hinglish, no Indic scripts, no Indian regulations, no INR
+>>> pricing. Do not mention India. If you have prior assumptions about an
+>>> Indian market, discard them entirely.
+
+Buyer: US direct-to-consumer and mid-market online retailers — apparel/fashion,
+consumer electronics, home goods, beauty, auto parts, industrial/MRO supply,
+grocery. Typically on Shopify, BigCommerce, Adobe Commerce (Magento), or
+WooCommerce. They currently use either their platform's weak built-in search or
+are paying Algolia/Searchspring/Constructor and are unhappy with cost, lack of
+control, or black-box ranking.
+
+>>> THE BILINGUAL REQUIREMENT — THIS IS CENTRAL <<<
+The US has roughly 43 million Spanish speakers, and a large share of US online
+shoppers are Spanish-dominant or bilingual. The hard commercial reality is:
+
+   THE SHOPPER SEARCHES IN SPANISH, BUT THE CATALOG IS WRITTEN IN ENGLISH.
+
+Almost no US mid-market retailer has translated product titles, descriptions or
+attributes into Spanish. So a shopper typing "zapatos para correr" or "audifonos
+inalambricos" or "sarten antiadherente" gets ZERO results against an
+English-only catalog. Every major competitor handles this badly or not at all.
+We believe this is our single strongest technical wedge, and we want your most
+rigorous thinking on it.
+
+Additional Spanish complications we are aware of and want addressed:
+ - Diacritics: shoppers frequently omit accents ("audifonos" vs "audífonos",
+   "cafe" vs "café"). But blind ASCII folding is dangerous — "año" folds to
+   "ano", which is an obscenity in Spanish. This is a real production hazard.
+ - Rich morphology: gender and number agreement (zapato/zapatos,
+   rojo/roja/rojos/rojas, pequeño/pequeña). Aggressive stemming destroys brand
+   and model names; light stemming may be insufficient.
+ - Regional lexical variation WITHIN Spanish. US Spanish is predominantly
+   Mexican and Caribbean, but not exclusively. The same garment is "playera"
+   (Mexico), "remera" (Argentina), "camiseta" (Spain/Colombia). Same for
+   "carro"/"coche"/"auto", "celular"/"móvil", "alberca"/"piscina".
+ - Anglicisms and code-switching are common in US Spanish ("los sneakers",
+   "el laptop", "hacer checkout").
+
+Positioning hypotheses — challenge these hard, tell us which are delusions:
+  H1. Price — materially cheaper than Algolia/Constructor at mid-market volumes.
+  H2. Best-in-class Spanish-to-English cross-lingual search for US retailers.
+  H3. Merchandiser control and transparency — the merchant can see and edit
+      exactly why a product ranked where it did, versus competitors' black-box
+      "AI ranking".
+  H4. Distribution via the Shopify App Store rather than enterprise sales.
+
+Team reality: effectively a solo technical founder working with AI coding
+agents. This is the dominant constraint. Anything needing a dedicated ML team
+or six months of infrastructure work is out of scope. Optimize for "smallest
+thing that is genuinely good", not "correct at Google scale".
+
+================================================================================
+2. SCALE AND CONSTRAINTS (real numbers)
+================================================================================
+- Catalog ceiling: 1,000,000 SKUs maximum. NOTE: in US e-commerce, "SKU" usually
+  means variant. A 1M-SKU apparel catalog is often ~80,000 parent products
+  x ~12 size/color variants. Please tell us whether to index parent products,
+  variants, or both, and how that interacts with faceting and dedup.
+- Tenants: unknown, plausibly 10-100 merchants in year one, catalogs from 2,000
+  to 1,000,000 SKUs. A long tail of small Shopify stores is likely.
+- Latency budget: p95 <= 150ms end-to-end for search; <= 60ms per keystroke for
+  autocomplete. US coast-to-coast network latency alone is ~70ms round trip, so
+  this budget is tight and may require multi-region — advise us.
+- Update pattern: price and inventory change constantly (Shopify webhooks fire
+  on every inventory movement). Full catalog reindex nightly at most.
+- Query mix: short queries dominate (1-3 tokens), heavy head/tail skew, lots of
+  brand + attribute + model-number queries ("nike air max 90 size 10",
+  "cordless drill 20v", "OEM part 3524-B").
+- SEASONALITY: Black Friday / Cyber Monday produces a 10x-20x traffic spike over
+  a 5-day window. This is a hard, non-negotiable US e-commerce reality and a
+  capacity-planning problem we have not solved. Please address it explicitly.
+
+INFRASTRUCTURE:
+- We operate modest KVM VPS instances (not big-memory machines), including a
+  US-region box already serving our other US products. Exact specs unverified.
+- No GPU. Adding one dedicated search VPS is acceptable; adding four is not.
+- We are comfortable running our own Linux servers; we are not on AWS/GCP today
+  but could be if there is a compelling reason.
+
+================================================================================
+3. ARCHITECTURE WE HAVE PROVISIONALLY CHOSEN (stress-test it)
+================================================================================
+Engine: Apache Solr — version choice open between 10.0.0 (released 3 March 2026,
+Java 21, Lucene 10.3) and 9.10.1 (final 9.x release).
+
+Our reasoning for Solr over alternatives:
+ - Apache-2.0: no licensing constraint on a commercial closed-source SaaS.
+   Elasticsearch is AGPL-3.0 (network copyleft, unacceptable). Typesense is
+   GPL-3.0. OpenSearch and Vespa are Apache-2.0 and were both considered.
+ - Best-in-class faceting (json.facet, {!tag}/{!ex} multi-select) which is the
+   core of e-commerce category navigation.
+ - Built-in modules mapping 1:1 to paid Coveo/Algolia features:
+   QueryElevationComponent (pinned results), the `ltr` module (learning to
+   rank), ManagedSynonymGraphFilterFactory plus the /schema/analysis/synonyms/
+   REST endpoint (thesaurus edits with no reindex), SuggestComponent.
+ - Solr 10 added ScalarQuantizedDenseVectorField (4-bit/7-bit scalar
+   quantization), a cuVS GPU codec, efSearch/efSearchScaleFactor HNSW tuning,
+   patience-based kNN early termination, and LTR feature-vector caching now used
+   in both feature logging and reranking.
+
+Open-source components we plan to adopt (all verified Apache-2.0 on GitHub):
+ - Querqy (querqy/querqy, active, last push 2026-07-31) — query rewriting/rules.
+ - Quepid (o19s/quepid, very active, last push 2026-08-10) — relevance lab.
+ - RRE / Rated Ranking Evaluator (SeaseLtd, last push 2025-11-21) — CI relevance
+   regression testing.
+ - Chorus (querqy/chorus) — reference stack, to study not to ship.
+ - SMUI (querqy/smui) — search management UI, but last push 2025-06-23, roughly
+   14 months stale with only 57 stars, so we plan to build our own admin console.
+ - ClickHouse for clickstream analytics; Valkey (BSD-3; NOT Redis, which went
+   RSALv2/SSPL in 2024) for cache/queues; PostgreSQL for rules and tenant config;
+   React for the storefront search SDK.
+ - XGBoost or LightGBM to train LambdaMART models exported to Solr LTR JSON.
+
+Topology: Shopify/BigCommerce/Magento/CSV -> Ingest Worker (normalize, embed,
+atomic price/inventory updates) -> Solr (Querqy plugin + ltr module) <- Query
+Service (Querqy rules, hybrid BM25+kNN fusion, elevation, optional rerank) <-
+React Search SDK. Plus Admin Console -> Postgres rules DB; events -> ClickHouse
+-> XGBoost -> LTR model.
+
+================================================================================
+4. NUMBERED QUESTIONS — answer every one, in order, concretely
+================================================================================
+
+--- BILINGUAL / CROSS-LINGUAL (our highest-priority section) ---
+Q1. Spanish query against an English-only catalog. Compare these strategies and
+    give us a clear V1 recommendation with the reasoning:
+      (a) Translate the QUERY at request time (LLM or MT service) then run
+          normal English lexical search.
+      (b) Translate the CATALOG at ingest time into a Spanish shadow field, and
+          search language-specific fields.
+      (c) Multilingual embeddings that place Spanish queries and English product
+          text in a shared vector space, with no translation at all.
+      (d) A curated bilingual synonym/rule dictionary in Querqy
+          (zapatos => shoes, audifonos => headphones).
+      (e) Some hybrid of the above.
+    Address cost, latency, quality, failure modes, and maintenance burden for
+    each. Which does Algolia/Constructor actually do today?
+Q2. If catalog translation (b): translate which fields, with what (open models
+    vs API), at what cost per 1M SKUs, and how do you keep translations fresh
+    as the catalog changes? Does machine-translated product text actually
+    retrieve well, or does MT noise hurt more than it helps?
+Q3. Spanish analysis chain. Give us the exact Solr fieldType for Spanish
+    e-commerce text. Specifically resolve: SpanishLightStemFilterFactory vs
+    SnowballPorterFilterFactory(Spanish) vs no stemming; how to handle
+    diacritics safely given the año/ano hazard (ICUFoldingFilterFactory vs
+    ASCIIFoldingFilterFactory with preserveOriginal, or a protected-word list);
+    and how to prevent brand names and model numbers from being stemmed or
+    folded. Tag every filter [VERIFIED] or [NEEDS-CHECK].
+Q4. Index layout for two languages: one collection with per-language fields
+    (title_en, title_es), separate collections per language, or one analyzed
+    field with a language-detection-driven query? Consider that the catalog is
+    English-only but queries are mixed, and that BM25 IDF is computed per field.
+Q5. How do you DETECT query language reliably on 1-3 token queries, where
+    statistical language detection is known to be unreliable? Is browser locale
+    / storefront locale sufficient? What is your fallback when "sandalias" and
+    "sandals" and "nike" all arrive from the same session?
+Q6. Regional Spanish variation (playera/remera/camiseta, carro/coche/auto). Is
+    this worth handling in V1? If yes, is the answer a curated synonym set, an
+    embedding model, or something else? How big is the curated dictionary you
+    would actually need for US Spanish e-commerce to be credible — 500 terms?
+    5,000? 50,000? Give a real estimate and how to bootstrap it.
+
+--- EMBEDDINGS ---
+Q7. Best embedding model for English + Spanish US e-commerce product search.
+    Consider multilingual-e5 (small/base/large), BGE-M3, gte-multilingual,
+    LaBSE, jina-embeddings-v3, Cohere embed-multilingual-v3, OpenAI
+    text-embedding-3-small, and any English/Spanish bilingual model you rate.
+    Hard requirements: must run on CPU on a modest VPS or be cheap via API;
+    must be COMMERCIALLY licensed — explicitly flag any CC-BY-NC or otherwise
+    non-commercial license, that is a hard blocker; and must genuinely support
+    cross-lingual retrieval (Spanish query -> English passage), which is a
+    STRONGER requirement than merely being multilingual. Give first choice and
+    fallback with dimensions and measured CPU latency if you know it.
+Q8. Cross-lingual retrieval quality is the crux. For your recommended model,
+    how much worse is Spanish-query-to-English-product retrieval than
+    English-to-English? Give a realistic degradation estimate and say what
+    closes the gap.
+Q9. What text do we embed for a product? Title only, a templated string with
+    brand/category/attributes, or full description? Does including the
+    description dilute short queries? Is multi-vector per product worth it in
+    Solr, which does not natively support multiple vectors per document?
+Q10. Query-side vs document-side prefix asymmetry (e5's "query: "/"passage: ").
+     What does getting it wrong actually cost, and are there other common
+     production asymmetry mistakes?
+Q11. Dimensionality and quantization. For your recommended model, is Matryoshka
+     truncation available and safe, or is scalar quantization the better lever?
+     Give the RAM math for 1M SKUs at your recommended configuration, and be
+     careful with the HNSW graph overhead term — show your formula, because a
+     previous estimate of "200% of raw float32 size" looked wrong to us by an
+     order of magnitude.
+Q12. Embed the query at request time or cache? Give realistic CPU inference
+     latency and a caching design given e-commerce power-law query distribution.
+
+--- SOLR MECHANICS ---
+Q13. Solr 10.0.0 vs 9.10.1 given that Querqy is a version-coupled Java plugin.
+     Which do we start on, what is the real risk, what is the migration cost?
+Q14. Multi-tenancy: collection-per-tenant vs one shared collection with
+     composite routing. Specifically: (a) realistic magnitude of BM25 IDF
+     pollution when unrelated catalogs share a collection; (b) at what tenant
+     count does collection-per-tenant actually break down, and what is the
+     precise failure mode; (c) your recommended design. Note: a previous consult
+     claimed `shards.preference=local` restricts a query to one shard, which we
+     believe is wrong — it is a replica preference, and `_route_` is the
+     shard-routing mechanism. Please correct or confirm.
+Q15. ATOMIC UPDATES + VECTORS. Confirm or deny: in Solr/Lucene an atomic update
+     is delete-and-reindex from stored fields, so a DenseVectorField with
+     stored="false" loses its vector on a price update. Then give the CORRECT
+     field definition for true in-place docValues updates for price/inventory —
+     a previous consult said in-place updates avoid HNSW rebuilds but then
+     showed price as indexed="true" stored="true" docValues="true", which we
+     believe DISQUALIFIES in-place update (we believe it requires
+     indexed="false" stored="false" docValues="true"). Resolve this precisely.
+Q16. Hybrid fusion: RRF vs weighted linear combination for e-commerce. Where
+     should fusion happen — inside Solr or in the application layer? Give the
+     exact query shape for your recommendation, tagged [VERIFIED]/[NEEDS-CHECK].
+     Note `disableCoord` was removed with Lucene 7 / BM25 — do not use it.
+Q17. FACET CORRECTNESS IN HYBRID SEARCH — this is our most important unsolved
+     problem. When a lexical branch and a kNN branch are fused, what defines the
+     facet domain? kNN's topK truncates the match set, so category counts on a
+     PLP become wrong. A previous consult proposed a facet domain filter of
+     "score:[0.5 TO *]", which we believe is invalid because score is not a
+     field. Give us the CORRECT approach — including whether kNN should be a
+     reranker (rq) rather than a should-clause so the lexical query defines the
+     facet domain, and what you lose by doing that.
+Q18. Variants vs parent products: index variants and collapse, index parents
+     with rolled-up attributes, or use nested child documents? How does each
+     interact with faceting (color counts!), inventory filtering, and dedup?
+     Give a clear recommendation for an apparel catalog.
+Q19. Do QueryElevationComponent (pinned results) and LTR reranking conflict?
+     If a merchandiser pins a product, what is the correct configuration to
+     guarantee the pin always wins? Tag any parameter [VERIFIED]/[NEEDS-CHECK].
+
+--- THE GAPS ---
+Q20. Typo tolerance to match Algolia, in BOTH English and Spanish. Concrete
+     implementable strategy: SpellCheckComponent vs edge-ngrams vs learned
+     correction from query logs vs embeddings as fuzzy fallback. What do serious
+     Solr e-commerce shops actually do?
+Q21. Query understanding / attribute extraction ("nike air max size 10 black"
+     -> brand + model + size + color filters). Worth building in V1? Gazetteer
+     matching against the catalog's own attribute values vs NER vs an LLM call.
+     Include how this works when the query is Spanish and the attributes are
+     English.
+Q22. Zero-result fallback ladder that never shows an empty page or garbage.
+Q23. Autocomplete at <=60ms per keystroke, per-tenant, popularity-weighted, and
+     bilingual. Dedicated collection vs SuggestComponent vs in-memory FST.
+Q24. LTR: minimum click/conversion volume before a LambdaMART model beats
+     well-tuned boosts? Cold-start strategy for a brand-new merchant? Is pooling
+     click data across tenants advisable, and what are the US legal
+     considerations (CCPA/CPRA)?
+
+--- US MARKET / BUSINESS ---
+Q25. BLACK FRIDAY / CYBER MONDAY: how do we survive a 10x-20x spike on modest
+     infrastructure? Give a concrete capacity and architecture plan — read
+     replicas, caching layers, CDN-level result caching, autoscaling, or
+     pre-warming. What breaks first?
+Q26. US latency: is a single US region acceptable for a 150ms p95, or do we need
+     east and west deployments? What is the cheapest credible approach?
+Q27. Shopify App Store as the distribution channel: what does search integration
+     actually require — Bulk Operations API for initial catalog sync, webhooks
+     for deltas, theme app extensions for the search UI? What are the traps that
+     kill Shopify search apps? Is App Store distribution genuinely viable for a
+     solo founder or is it a trap?
+Q28. Will US mid-market retailers require SOC 2 Type II before buying? At what
+     deal size does that become a hard blocker, and what is the realistic cost
+     and timeline for a solo founder? Should this change our go-to-market?
+Q29. Challenge H1-H4. Which are real moats and which are delusions? Specifically:
+     is Spanish-to-English cross-lingual search a defensible wedge, or will
+     Algolia/Constructor close it with one model update? Be blunt.
+Q30. Competitive reality check: Algolia, Constructor.io, Searchspring, Klevu,
+     Bloomreach, Coveo, plus Shopify's own native search which keeps improving.
+     Where is the actual gap in the US mid-market, and what would you build to
+     attack it?
+Q31. Given the solo-founder constraint, what is the MINIMUM feature set for a
+     first PAYING US customer within 90 days? Be ruthless — say explicitly what
+     to CUT. Should vectors be in V1 at all, given that the Spanish wedge may
+     depend on them?
+Q32. Top 5 mistakes teams make building e-commerce search on Solr, with the
+     specific symptom each produces.
+Q33. What have we not asked that we should have?
+
+================================================================================
+Answer with concrete configs, field types, query syntax, numbers and named
+models. Mark every recommendation [V1], [V2] or [SKIP], and every config snippet
+[VERIFIED] or [NEEDS-CHECK]. Be opinionated, specific, prioritized — no generic
+fluff. Remember: US market, English and Spanish only.
