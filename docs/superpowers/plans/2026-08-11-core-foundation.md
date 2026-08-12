@@ -1484,7 +1484,7 @@ class RetrievalPlan(BaseModel):
 Create `src/csearch/index/__init__.py` (empty) and `src/csearch/index/adapter.py`:
 
 ```python
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
 
@@ -1504,18 +1504,28 @@ class ResultSet(BaseModel):
     facets: dict[str, Any] = Field(default_factory=dict)
 
 
+@runtime_checkable
 class IndexAdapter(Protocol):
-    """The engine boundary. The only interface that knows an engine exists."""
+    """The engine boundary. The only interface that knows an engine exists.
 
-    def upsert(self, docs: list[CPD]) -> None:
+    Every method is collection-scoped: one adapter serves many collections,
+    which is what makes blue/green rebuilds possible (build catalog_v2 while
+    catalog_v1 still serves). The signatures MUST match SolrAdapter --
+    tests/index/test_adapter_contract.py enforces this, because a protocol
+    nothing checks is just a comment.
+    """
+
+    def upsert(self, docs: list[CPD], collection: str) -> None:
         """Slow lane: full document write. Triggered by content changes."""
         ...
 
-    def patch(self, doc_id: str, fields: dict[str, Any]) -> None:
+    def patch(self, doc_id: str, fields: dict[str, Any], collection: str) -> None:
         """Fast lane: in-place docValues update. Never re-enriches."""
         ...
 
-    def delete(self, doc_ids: list[str]) -> None: ...
+    def delete(self, doc_ids: list[str], collection: str) -> None: ...
+
+    def commit(self, collection: str) -> None: ...
 
     def build_projection(self, collection: str, configset: str) -> None:
         """Create a new collection for a blue/green rebuild."""
