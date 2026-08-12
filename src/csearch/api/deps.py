@@ -3,7 +3,11 @@ import pathlib
 from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
+from csearch.feed.service import IngestService
+from csearch.fragments.precedence import PrecedenceConfig
+from csearch.fragments.store import FragmentStore
 from csearch.index.solr import SolrAdapter
+from csearch.model.enums import Domain
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
 from csearch.query.stages.navigate import NavigateStage
@@ -32,6 +36,7 @@ class Services:
         self.rules = RuleStore(self.engine)
         self.synonyms = SynonymStore(self.engine)
 
+        self._ingest: IngestService | None = None
         self.embedder = None
         if self.settings.semantic:
             model_dir = pathlib.Path(self.settings.model_dir)
@@ -39,6 +44,36 @@ class Services:
                 from csearch.enrich.embedder import TextEmbedder
 
                 self.embedder = TextEmbedder(model_dir)
+
+    def ingest(self) -> IngestService:
+        """Feed ingestion, sharing this process's adapter and enrichers.
+
+        The precedence order is currently one config for every tenant. That is a
+        known simplification: precedence is genuinely per-tenant (whose PIM wins
+        against whose ERP is a customer-specific answer), and it belongs in the
+        rule store before a second tenant onboards.
+        """
+        if self._ingest is not None:
+            # Cached because batch reports live on the instance. Building a new
+            # service per request made GET /feed/status a permanent 404.
+            return self._ingest
+
+        precedence = PrecedenceConfig(
+            order={d: ["pim", "erp", "wms", "amazon", "academy"] for d in Domain}
+        )
+        enrichers = []
+        if self.embedder is not None:
+            from csearch.enrich.orchestrator import EnrichmentOrchestrator
+
+            enrichers = [EnrichmentOrchestrator([self.embedder])]
+        self._ingest = IngestService(
+            store=FragmentStore(self.engine),
+            adapter=self.adapter,
+            collection=self.settings.collection,
+            precedence=precedence,
+            enrichers=enrichers,
+        )
+        return self._ingest
 
     def vocabulary(self) -> Vocabulary:
         """Spelling vocabulary, read from the index.

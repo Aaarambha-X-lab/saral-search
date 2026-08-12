@@ -124,3 +124,20 @@ class FragmentStore:
             source_version=row["source_version"],
             content_hash=row["content_hash"],
         )
+
+    def resolution_keys(self, tenant_id: str) -> list[str]:
+        """Every record this tenant has, sorted.
+
+        Needed by reindex: without it there is no way to enumerate a catalogue,
+        which is why blue/green rebuild had no caller outside the test suite.
+        Sorted so two rebuilds visit records in the same order -- an unordered
+        walk makes a partial failure impossible to reason about.
+        """
+        stmt = (
+            select(fragments.c.resolution_key)
+            .where(fragments.c.tenant_id == tenant_id)
+            .distinct()
+            .order_by(fragments.c.resolution_key)
+        )
+        with self._engine.connect() as conn:
+            return [r[0] for r in conn.execute(stmt)]

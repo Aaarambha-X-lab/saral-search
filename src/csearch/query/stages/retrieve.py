@@ -48,7 +48,14 @@ class RetrieveStage:
                 )
             ],
             filters=[
-                # tenant and site are injected server-side, never client-supplied
+                # tenant and site are injected server-side, never client-supplied.
+                #
+                # 🔴 The tenant filter is a SECURITY boundary, not tidiness. It
+                # was missing until 2026-08-12: doc_ids are namespaced
+                # (tenant!site!sku) but the QUERY was not, so two tenants sharing
+                # a site_id saw each other's products. Caught only when a feed
+                # test wrote a rival tenant's catalogue and searched as acme.
+                Filter(field="tenant_id", eq=ctx.input.tenant_id),
                 Filter(field="site_id", eq=ctx.input.site_id),
                 Filter(field="entitlement_tokens", any=ctx.input.entitlement_tokens),
             ],

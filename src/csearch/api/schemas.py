@@ -63,6 +63,33 @@ class SynonymRequest(BaseModel):
     enabled: bool = True
 
 
+class FeedRecord(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    resolution_key: str
+    source_version: int
+    payload: dict[str, Any]
+
+
+class FeedBatch(BaseModel):
+    """Per the feed spec. `tenant_id` is absent on purpose -- it comes from the
+    authenticated caller, exactly as it does for search. A feed that can name
+    its own tenant can overwrite another tenant's catalogue."""
+
+    model_config = {"extra": "forbid"}
+
+    source_id: str
+    batch_id: str
+    records: list[FeedRecord]
+
+
+class ReindexRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    alias: str
+    configset: str = "catalog"
+
+
 class HealthResponse(BaseModel):
     postgres: bool
     solr: bool

@@ -33,6 +33,16 @@ class IngestReport(BaseModel):
     rejected: list[dict[str, str]] = Field(default_factory=list)
 
 
+class ReindexReport(BaseModel):
+    alias: str
+    collection: str
+    records: int = 0
+    projected: int = 0
+    verified: bool = False
+    swapped: bool = False
+    reason: str | None = None
+
+
 class IngestService:
     """Feed ingestion: claims in, canonical documents out.
 
@@ -219,3 +229,72 @@ class IngestService:
 
     def status(self, batch_id: str) -> IngestReport | None:
         return self._reports.get(batch_id)
+
+    # ---------- blue/green reindex ----------
+
+    def reindex(
+        self,
+        tenant_id: str,
+        alias: str,
+        configset: str = "catalog",
+        batch_size: int = 500,
+    ) -> ReindexReport:
+        """Rebuild the whole projection into a NEW collection, then swap.
+
+        The live collection keeps serving throughout. Nothing is swapped until
+        the new collection has been verified -- swapping to a build that failed
+        is an outage delivered by the tool meant to prevent one.
+
+        `build_projection` and `swap_alias` have existed and been tested since
+        the core was written and had ZERO callers outside the test suite, which
+        meant blue/green rebuild was untriggerable in practice.
+        """
+        target = f"{alias}_{self._next_generation(alias)}"
+        report = ReindexReport(alias=alias, collection=target)
+
+        keys = self._store.resolution_keys(tenant_id)
+        report.records = len(keys)
+        if not keys:
+            report.reason = "no records for this tenant; refusing to build an empty index"
+            return report
+
+        self._adapter.build_projection(target, configset)
+
+        for start in range(0, len(keys), batch_size):
+            chunk = keys[start : start + batch_size]
+            docs = [d for k in chunk if (d := self.assemble_one(tenant_id, k)) is not None]
+            if not docs:
+                continue
+            for enricher in self._enrichers:
+                enricher.run(docs)
+            self._adapter.upsert(docs, target)
+            report.projected += len(docs)
+        self._adapter.commit(target)
+
+        report.verified = self._verify(target, report.projected)
+        if not report.verified:
+            report.reason = (
+                f"verification failed: {target} does not hold {report.projected} "
+                "documents. Alias NOT swapped; the old collection still serves."
+            )
+            return report
+
+        self._adapter.swap_alias(alias, target)
+        report.swapped = True
+        return report
+
+    def _verify(self, collection: str, expected: int) -> bool:
+        """Count what is actually there. A build that reported success while
+        writing nothing is exactly the failure this exists to catch."""
+        from csearch.model.plan import RetrievalPlan
+
+        try:
+            return self._adapter.query(RetrievalPlan(rows=0), collection).total == expected
+        except Exception:
+            return False
+
+    def _next_generation(self, alias: str) -> int:
+        """Monotonic suffix so a rebuild never reuses a live collection name."""
+        import time
+
+        return int(time.time())

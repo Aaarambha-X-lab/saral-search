@@ -53,12 +53,15 @@ enrich/     the enrichment DAG. e5-small under ONNX Runtime, hash-gated.
 index/      owns Solr. THE ONLY module that knows Solr syntax exists.
 rules/      merchandiser rules + synonyms. Engine-agnostic by construction.
 nav/        guided navigation. Pure computation over facet counts, no I/O.
+feed/       ingestion. Claims in, canonical documents out. Monotonic guard,
+            orphan replay, blue/green reindex with verify-before-swap.
 query/      the pipeline. parse -> synonyms -> rules -> retrieve -> navigate -> spell -> present.
 api/        the composition root. FastAPI. The ONE module allowed to know about
             Postgres, Solr, rules and the pipeline at once -- wiring them is its job.
 ```
 
-**Endpoints:** `GET /health` · `POST /search` · `PUT|GET|DELETE /rules/{id}` · `PUT|GET /synonyms/{id}`.
+**Endpoints:** `GET /health` · `POST /search` · `PUT|GET|DELETE /rules/{id}` · `PUT|GET /synonyms/{id}` ·
+`POST /feed/{domain}` · `GET /feed/status/{batch_id}` · `GET /feed/orphans` · `POST /admin/reindex`.
 Tenancy comes from the `X-Tenant-Id` header, **never the body** — a `tenant_id` in the body is a
 422, not a silently ignored field. ⚠️ That header is a placeholder for real auth: it must be set by
 an authenticating gateway and never accepted from the public internet.
@@ -89,20 +92,33 @@ Every one of these produced green tests or a success response while being broken
    returns **zero** — edismax applies mm to the OR'd clauses and demands both. So enabling a
    synonym silently broke the query it was meant to fix, under the DEFAULT match mode, while every
    synonym unit test passed. Expansion now emits `+(shoe OR sneakers)` when all terms are required.
-7. **A test fixture that cannot discriminate is not a test.** Three separate cases here:
+7. **A kNN reranker with no base query reranks noise.** `rq={!rerank}` only reorders the first
+   `reRankDocs` of `q`, and with no lexical strategy `q` is `*:*`. Vector-only nDCG@10 was 0.009
+   — "bathroom fan" returned *The Skyrim Library*. Invisible at 40 documents (40 < reRankDocs=50).
+8. **The tenant filter is a security boundary.** doc_ids are namespaced `tenant!site!sku`, but the
+   QUERY was not filtered by tenant until 2026-08-12 — two tenants sharing a `site_id` saw each
+   other's products. The existing tenancy tests missed it: they covered *rules*, not *products*.
+9. **A test fixture that cannot discriminate is not a test.** Three separate cases here:
    a 2-element vector, `mm` tests whose query terms did not overlap, and a pin test that never
    asserted the baseline order. Each now carries an assertion that fails if it stops discriminating.
 
 ## What is measured, and what is not
 
-- 🟢 **The differentiator is real:** vector beats lexical by **+0.206 nDCG@10** on the judged set,
-  and on vocabulary mismatches lexical scores exactly zero (`"sneakers"`: 0.000 vs 0.904).
-- 🟡 **Fusion beats vector-only by +0.004** — noise. Hybrid is justified by the lexical branch
-  owning facets and the sort stack, **not** by relevance.
-- 🔴 **RRF vs weighted is undecided.** Both 0.899 on a set that separates other configurations by
-  0.21. The `rrf` default rests on a mechanism argument (incomparable score scales), not evidence.
-- 🔴 **Judgements are authored, not observed.** Good for regressions and for ranking two
-  candidates. **Not a production recall claim.**
+Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Apache-2.0):
+
+| | nDCG@10 |
+|---|---|
+| lexical only | 0.527 |
+| vector only | 0.492 |
+| **fusion RRF** | **0.537** |
+| fusion weighted | 0.535 |
+
+- 🔴 **RETRACTED: "vector beats lexical by +0.206".** That was measured against a judged set we
+  wrote ourselves, full of deliberate vocabulary mismatches — an exam written around the
+  candidate. On human judgements vector **loses** to lexical by 0.035.
+- 🟢 **Fusion wins by +0.010** and is earning it for the first time: the branches fail on
+  different queries.
+- 🔴 **RRF vs weighted is still undecided** (0.002). Three judged sets have failed to separate them.
 - 🔴 **Scalar quantization is blocked** on Solr 10.0.0 — `DenseVectorField` references no
   ScalarQuantized format. See spec §3.6.1 for the probe.
 

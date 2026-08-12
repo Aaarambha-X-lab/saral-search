@@ -6,13 +6,17 @@ from sqlalchemy import inspect, text
 from csearch.api.config import Settings
 from csearch.api.deps import Services
 from csearch.api.schemas import (
+    FeedBatch,
     HealthResponse,
+    ReindexRequest,
     RuleRequest,
     SearchRequest,
     SearchResponse,
     SynonymRequest,
 )
+from csearch.feed.service import UnknownSourceError
 from csearch.model.context import QueryContext
+from csearch.model.enums import Domain
 from csearch.rules.model import Rule, SynonymSet
 
 _services: Services | None = None
@@ -154,6 +158,66 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
         rule.enabled = False
         svc.rules.put(rule)
+
+    # ---------- feed ingestion ----------
+
+    @app.post("/feed/{domain}")
+    def feed(
+        domain: Domain, batch: FeedBatch, tenant_id: Annotated[str, Depends(tenant)]
+    ) -> dict:
+        """One domain per request.
+
+        A batch mixing domains cannot be authorised, rate-limited or attributed
+        per source, and a half-applied mixed batch leaves nothing clean to retry.
+
+        The response ALWAYS carries dropped_stale. A source replaying an old
+        export would otherwise read "accepted" and believe it had updated
+        everything while the monotonic guard discarded the lot.
+        """
+        try:
+            report = services().ingest().ingest(
+                tenant_id=tenant_id,
+                source_id=batch.source_id,
+                domain=domain,
+                batch_id=batch.batch_id,
+                records=[r.model_dump() for r in batch.records],
+            )
+        except UnknownSourceError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return report.model_dump()
+
+    @app.get("/feed/status/{batch_id}")
+    def feed_status(batch_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> dict:
+        report = services().ingest().status(batch_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail=f"no batch {batch_id!r}")
+        return report.model_dump()
+
+    @app.get("/feed/orphans")
+    def feed_orphans(tenant_id: Annotated[str, Depends(tenant)]) -> dict:
+        """Orphan count is a HEALTH number, not a debug table.
+
+        A count that keeps growing means two sources use different resolution
+        keys for the same product. Their feeds will never meet, every search
+        shows a product missing its price, and nothing raises an error.
+        """
+        return {"tenant": tenant_id, "orphans": services().ingest().orphan_count(tenant_id)}
+
+    @app.post("/admin/reindex")
+    def reindex(
+        req: ReindexRequest, tenant_id: Annotated[str, Depends(tenant)]
+    ) -> dict:
+        """Blue/green rebuild. The live collection serves throughout, and the
+        alias is swapped only after the new collection is verified."""
+        report = services().ingest().reindex(
+            tenant_id, alias=req.alias, configset=req.configset
+        )
+        if not report.swapped:
+            # 409, not 500: nothing is broken. The build did not meet the bar
+            # and the old collection is still serving, which is the correct
+            # outcome -- but the caller must not read it as success.
+            raise HTTPException(status_code=409, detail=report.model_dump())
+        return report.model_dump()
 
     @app.put("/synonyms/{set_id}", status_code=204)
     def put_synonyms(
