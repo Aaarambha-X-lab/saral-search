@@ -1061,10 +1061,15 @@ class FragmentStore:
                 # THE MONOTONIC GUARD — stale events are silently dropped
                 where=fragments.c.source_version < frag.source_version,
             )
+            # MUST use RETURNING to detect acceptance. Do NOT use result.rowcount:
+            # measured on SQLAlchemy 2.0.52 + psycopg 3.3.4, rowcount is -1 for
+            # insert, accepted update AND rejected update alike, so `rowcount > 0`
+            # returns False on every successful write. Verified 2026-08-11.
+            .returning(fragments.c.tenant_id)
         )
         with self._engine.begin() as conn:
             result = conn.execute(stmt)
-            return result.rowcount > 0
+            return result.first() is not None
 
     def get(
         self, tenant_id: str, resolution_key: str, source_id: str, domain: Domain
