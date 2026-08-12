@@ -137,6 +137,9 @@ packages = ["src/csearch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# --strict-markers: a typo'd marker in any later task must fail collection,
+# not silently stop being filtered.
+addopts = "--strict-markers"
 markers = [
     "live: requires local Postgres and/or Solr running",
     "spike: architecture spike, not part of the regression suite",
@@ -146,8 +149,11 @@ markers = [
 line-length = 100
 src = ["src", "tests"]
 # docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
-# not maintained project code. Without this, `ruff check .` fails on them.
-extend-exclude = ["docs"]
+# not maintained project code. Scoped narrowly so future Python under docs/ IS linted.
+extend-exclude = ["docs/CONSULTS/scripts"]
+# extend-exclude only applies during directory discovery. force-exclude makes it
+# apply to explicit file paths too, so IDEs and pre-commit hooks agree with CI.
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -2984,7 +2990,7 @@ Modify the `[tool.pytest.ini_options]` block in `pyproject.toml`:
 ```toml
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not spike'"
+addopts = "-m 'not spike' --strict-markers"
 markers = [
     "live: requires local Postgres and/or Solr running",
     "spike: architecture spike, not part of the regression suite",
