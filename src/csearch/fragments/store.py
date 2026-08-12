@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -6,6 +7,10 @@ from sqlalchemy.dialects.postgresql import insert
 
 from csearch.fragments.schema import fragments
 from csearch.model.enums import Domain
+
+
+class UnknownDomainError(ValueError):
+    """A stored fragment has a domain this build does not recognise."""
 
 
 @dataclass
@@ -26,7 +31,12 @@ class FragmentStore:
         self._engine = engine
 
     def put(self, frag: Fragment) -> bool:
-        """Insert or update. Returns False if rejected by the monotonic guard."""
+        """Insert or update. Returns False if rejected by the monotonic guard.
+
+        Each call is its own committed transaction. Callers needing multi-fragment
+        atomicity (e.g. catalog + price from one feed batch) must coordinate that
+        themselves — this method does not accept an external Connection.
+        """
         stmt = (
             insert(fragments)
             .values(
@@ -56,7 +66,7 @@ class FragmentStore:
             # live Postgres 17 for the insert, accepted-update, and
             # rejected-update cases alike. Checking for a returned row is the
             # reliable substitute for "did this write take effect".
-            .returning(fragments.c.tenant_id)
+            .returning(fragments.c.source_version)
         )
         with self._engine.begin() as conn:
             result = conn.execute(stmt)
@@ -85,12 +95,21 @@ class FragmentStore:
         return [self._to_fragment(r) for r in rows]
 
     @staticmethod
-    def _to_fragment(row: Any) -> Fragment:
+    def _to_fragment(row: Mapping[str, Any]) -> Fragment:
+        raw_domain = row["domain"]
+        try:
+            domain = Domain(raw_domain)
+        except ValueError as exc:
+            raise UnknownDomainError(
+                f"fragment {row['tenant_id']}/{row['resolution_key']}"
+                f"/{row['source_id']} has unknown domain {raw_domain!r}; "
+                "written by a newer build?"
+            ) from exc
         return Fragment(
             tenant_id=row["tenant_id"],
             resolution_key=row["resolution_key"],
             source_id=row["source_id"],
-            domain=Domain(row["domain"]),
+            domain=domain,
             payload=row["payload"],
             source_version=row["source_version"],
             content_hash=row["content_hash"],

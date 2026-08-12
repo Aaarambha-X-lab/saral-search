@@ -1,7 +1,9 @@
-import pytest
-from sqlalchemy import inspect
+import threading
 
-from csearch.fragments.store import Fragment, FragmentStore
+import pytest
+from sqlalchemy import inspect, text
+
+from csearch.fragments.store import Fragment, FragmentStore, UnknownDomainError
 from csearch.model.enums import Domain
 
 pytestmark = pytest.mark.live
@@ -61,6 +63,7 @@ def test_equal_version_is_rejected(db):
     store = FragmentStore(db)
     store.put(_frag(100, "Shoe"))
     assert store.put(_frag(100, "Shoe Again")) is False
+    assert store.get("acme", "GTIN:001", "atg", Domain.CATALOG).payload["title"] == "Shoe"
 
 
 def test_get_returns_none_when_absent(db):
@@ -79,3 +82,70 @@ def test_fragments_for_record_returns_all_domains(db):
     )
     frags = store.fragments_for_record("acme", "GTIN:001")
     assert {f.domain for f in frags} == {Domain.CATALOG, Domain.PRICE}
+
+
+def test_concurrent_puts_converge_on_the_highest_version(db):
+    """The guard is a property of ON CONFLICT DO UPDATE ... WHERE, not of our Python.
+
+    Postgres uses speculative insertion: the conflicting transaction blocks on the
+    unique index until the first commits, then re-evaluates the WHERE clause against
+    the committed row. So the higher source_version must win regardless of which
+    thread's statement reaches the server first.
+    """
+    store = FragmentStore(db)
+    for attempt in range(10):
+        key = f"GTIN:conc:{attempt}"
+        barrier = threading.Barrier(2)
+        errors: list[Exception] = []
+
+        def race(
+            version: int, title: str, *, barrier=barrier, key=key, errors=errors
+        ) -> None:
+            try:
+                barrier.wait(timeout=5)
+                store.put(
+                    Fragment(
+                        tenant_id="acme", resolution_key=key, source_id="atg",
+                        domain=Domain.CATALOG, payload={"title": title},
+                        source_version=version,
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        threads = [
+            threading.Thread(target=race, args=(100, "Stale")),
+            threading.Thread(target=race, args=(200, "Fresh")),
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=10)
+
+        assert not errors, f"attempt {attempt} raised: {errors}"
+        stored = store.get("acme", key, "atg", Domain.CATALOG)
+        assert stored.source_version == 200, f"attempt {attempt} lost the update"
+        assert stored.payload["title"] == "Fresh"
+
+
+def test_get_raises_unknown_domain_error_for_unrecognised_domain(db):
+    with db.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO fragments "
+                "(tenant_id, resolution_key, source_id, domain, payload, source_version) "
+                "VALUES (:tenant_id, :resolution_key, :source_id, :domain, :payload, :version)"
+            ),
+            {
+                "tenant_id": "acme",
+                "resolution_key": "GTIN:999",
+                "source_id": "atg",
+                "domain": "loyalty_points",
+                "payload": '{"points": 10}',
+                "version": 1,
+            },
+        )
+
+    store = FragmentStore(db)
+    with pytest.raises(UnknownDomainError, match="acme/GTIN:999/atg"):
+        store.fragments_for_record("acme", "GTIN:999")

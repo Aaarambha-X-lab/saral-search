@@ -21,6 +21,8 @@ def engine():
     return eng
 
 
+# NOTE: live-DB tests are NOT parallel-safe — drop_all/create_all would race across
+# workers. Do not add pytest-xdist (-n) without redesigning this fixture.
 @pytest.fixture()
 def db(engine):
     from csearch.fragments.schema import metadata
