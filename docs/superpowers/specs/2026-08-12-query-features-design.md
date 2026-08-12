@@ -109,7 +109,7 @@ in `PresentStage`: the main grid is the regular result; promoted records occupy 
 
 🔴 **`elevateIds` and `forceElevation` silently do nothing** unless `QueryElevationComponent`
 is declared *and* attached to the handler's `last-components`. Before wiring, an elevated doc
-did not appear at all. Fixed in commit `bd6b1e4`.
+did not appear at all. Fixed in commit `aeef4ee`.
 
 **Rule triggers** (all four confirmed load-bearing by Ajay): query string, navigation/dimension
 state, date/campaign window, user segment. **Volume: 1k–5k active rules.**
