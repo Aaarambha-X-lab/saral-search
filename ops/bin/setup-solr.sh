@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SOLR_VERSION="9.10.1"
+SOLR_VERSION="10.0.0"
 INSTALL_DIR="${HOME}/opt"
 SOLR_HOME="${INSTALL_DIR}/solr-${SOLR_VERSION}"
 
