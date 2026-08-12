@@ -81,3 +81,62 @@ def test_delete_removes_the_document(adapter):
         strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="running")]
     )
     assert adapter.query(plan, COLLECTION).total == 0
+
+
+def test_blue_green_alias_swap(adapter, solr_url):
+    """Zero-downtime reindex: build v2, verify, repoint alias, drop v1.
+
+    NOTE: Solr refuses DELETE on a collection that is still referenced by an
+    alias ("Collection : X is part of aliases: [...], remove or modify the
+    aliases before removing this collection" — HTTP 400, confirmed live).
+    SolrAdapter has no delete_alias method (build_projection/swap_alias/
+    drop_collection only), so this test drops the alias via a raw admin call
+    before the final drop_collection, and a try/finally guarantees no stray
+    alias or catalog_bg_v* collection survives a failed run.
+    """
+    import httpx
+
+    alias = "catalog_bg_test"
+    v1, v2 = "catalog_bg_v1", "catalog_bg_v2"
+
+    def _delete_alias():
+        httpx.get(
+            f"{solr_url}/admin/collections",
+            params={"action": "DELETEALIAS", "name": alias},
+        )
+
+    _delete_alias()
+    for c in (v1, v2):
+        try:
+            adapter.drop_collection(c)
+        except Exception:
+            pass
+
+    try:
+        adapter.build_projection(v1, "catalog")
+        adapter.upsert([_doc("OLD", "Old Shoe")], v1)
+        adapter.commit(v1)
+        adapter.swap_alias(alias, v1)
+
+        plan = RetrievalPlan(strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="shoe")])
+        assert adapter.query(plan, alias).hits[0].doc_id == "acme!US!OLD"
+
+        adapter.build_projection(v2, "catalog")
+        adapter.upsert([_doc("NEW", "New Shoe")], v2)
+        adapter.commit(v2)
+        adapter.swap_alias(alias, v2)
+
+        assert adapter.query(plan, alias).hits[0].doc_id == "acme!US!NEW"
+
+        adapter.drop_collection(v1)
+        assert adapter.query(plan, alias).total == 1
+
+        _delete_alias()
+        adapter.drop_collection(v2)
+    finally:
+        _delete_alias()
+        for c in (v1, v2):
+            try:
+                adapter.drop_collection(c)
+            except Exception:
+                pass
