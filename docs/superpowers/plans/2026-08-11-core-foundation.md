@@ -1535,6 +1535,11 @@ class IndexAdapter(Protocol):
         """Atomically repoint an alias. The zero-downtime reindex mechanism."""
         ...
 
+    def delete_alias(self, alias: str) -> None:
+        """Remove an alias. REQUIRED before dropping a collection it points at --
+        Solr refuses DELETE on a collection still referenced by an alias."""
+        ...
+
     def query(self, plan: RetrievalPlan, collection: str) -> ResultSet: ...
 ```
 
@@ -2438,15 +2443,19 @@ class PipelineRunner:
     def run(self, ctx: QueryContext) -> QueryContext:
         for stage in self._stages:
             started = time.perf_counter()
+            entry: dict[str, object] = {"name": stage.name}
             try:
-                ctx = stage.run(ctx)
-                entry = {"name": stage.name, "ms": round((time.perf_counter() - started) * 1000, 2)}
+                result = stage.run(ctx)
+                if result is None:
+                    # A stage that mutates ctx but forgets `return ctx` is a far more
+                    # common bug than one that raises. Without this guard the append
+                    # below would raise AttributeError OUTSIDE the try, killing the
+                    # whole pipeline -- the exact failure this runner exists to prevent.
+                    raise TypeError(f"stage {stage.name!r} returned None, expected QueryContext")
+                ctx = result
             except Exception as exc:
-                entry = {
-                    "name": stage.name,
-                    "ms": round((time.perf_counter() - started) * 1000, 2),
-                    "error": str(exc),
-                }
+                entry["error"] = str(exc)
+            entry["ms"] = round((time.perf_counter() - started) * 1000, 2)
             ctx.diag.stages.append(entry)
         return ctx
 ```
@@ -2662,9 +2671,18 @@ class PresentStage:
 
         rows = []
         for hit in results.hits:
+            row = {"doc_id": hit.doc_id, "score": hit.score}
             raw = hit.fields.get("display_min_s")
-            display = json.loads(raw) if raw else {}
-            rows.append({"doc_id": hit.doc_id, "score": hit.score, **display})
+            if raw:
+                try:
+                    display = json.loads(raw)
+                except (ValueError, TypeError):
+                    display = None
+                # A corrupt or non-object payload on ONE document must not blank the
+                # whole results page. Degrade that row to id+score and keep going.
+                if isinstance(display, dict):
+                    row.update(display)
+            rows.append(row)
 
         ctx.output.layout = [
             {
