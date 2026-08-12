@@ -35,6 +35,9 @@ markers = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+# docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
+# not maintained project code.
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
