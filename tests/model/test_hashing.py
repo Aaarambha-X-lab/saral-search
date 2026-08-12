@@ -44,3 +44,15 @@ def test_media_hash_tracks_image_urls_only():
     assert compute_media_hash(a) == compute_media_hash(b)
     b.content.title = {"en-US": "Different"}
     assert compute_media_hash(a) == compute_media_hash(b)
+
+
+def test_media_hash_changes_when_images_change():
+    """The negative case alone would pass for a function that always returns a
+    constant — which is exactly what happens today, because Assembler never
+    populates doc.images (see test_assembler_consumes_domains_explicitly)."""
+    from csearch.model.document import Image
+
+    a = _doc()
+    b = _doc()
+    b.images = [Image(url="https://x/1.jpg", role="hero")]
+    assert compute_media_hash(a) != compute_media_hash(b)

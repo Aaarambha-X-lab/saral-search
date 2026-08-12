@@ -3153,6 +3153,7 @@ git commit -m "docs: README and pytest marker configuration"
 | §11 Spikes S2, S4, S5, S6 | **Deferred — Plan 2** (need embedding infrastructure) |
 | §5.3 Orphan parking | **Deferred — Plan 2** (table created in Task 6) |
 | Registries | **Deferred — Plan 2** |
+| §6.1 Assembler domain coverage | Task 8 — **CATALOG/PRICE/INVENTORY/ENTITLEMENT only.** REVIEWS, CONTENT, MEDIA **deferred to Plan 2/3**; pinned by `test_assembler_consumes_domains_explicitly`. Consequence: `doc.images` is always empty so `media_hash` is currently constant. |
 
 **Type consistency:** `Domain`, `RecordType` and `Availability` are defined once in Task 3
 and imported everywhere. `Fragment` is defined in Task 7 and used by Tasks 8 and 16.

@@ -101,3 +101,26 @@ def test_malformed_price_payload_fails_the_whole_document():
     )
     with pytest.raises(ValidationError):
         Assembler(PRECEDENCE).assemble("acme", "GTIN:001", [_catalog("atg", "Shoe"), bad_price])
+
+
+def test_assembler_consumes_domains_explicitly():
+    """Assembler reads 4 of the 7 Domain values. REVIEWS, CONTENT and MEDIA are
+    DEFERRED to a later plan, not forgotten.
+
+    This test exists because the gap is otherwise invisible: a connector writing
+    MEDIA fragments would have them stored correctly in Postgres and produce no
+    downstream effect, no error and nothing in diagnostics — the hardest kind of
+    incident to debug. Update this test deliberately when a domain is implemented.
+
+    Consequence today: doc.images is never populated, so compute_media_hash()
+    always hashes an empty list and the image-enrichment cost control is inert.
+    """
+    import inspect
+
+    from csearch.fragments import assembler as assembler_module
+
+    source = inspect.getsource(assembler_module.Assembler.assemble)
+    consumed = {d for d in Domain if f"Domain.{d.name}" in source}
+    assert consumed == {Domain.CATALOG, Domain.PRICE, Domain.INVENTORY, Domain.ENTITLEMENT}
+    deferred = set(Domain) - consumed
+    assert deferred == {Domain.REVIEWS, Domain.CONTENT, Domain.MEDIA}
