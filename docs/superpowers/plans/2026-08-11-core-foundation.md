@@ -1085,9 +1085,20 @@ class FragmentStore:
         return self._to_fragment(row) if row else None
 
     def fragments_for_record(self, tenant_id: str, resolution_key: str) -> list[Fragment]:
-        stmt = select(fragments).where(
-            fragments.c.tenant_id == tenant_id,
-            fragments.c.resolution_key == resolution_key,
+        """Returns all domain fragments for one record, deterministically ordered.
+
+        The ORDER BY is load-bearing, not cosmetic: Assembler tie-breaks equally
+        ranked sources by taking the first match, so an unordered read would let
+        two rebuilds from identical fragments produce different documents —
+        breaking the "Solr is a disposable projection" premise.
+        """
+        stmt = (
+            select(fragments)
+            .where(
+                fragments.c.tenant_id == tenant_id,
+                fragments.c.resolution_key == resolution_key,
+            )
+            .order_by(fragments.c.domain, fragments.c.source_id)
         )
         with self._engine.connect() as conn:
             rows = conn.execute(stmt).mappings().all()
