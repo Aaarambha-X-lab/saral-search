@@ -251,6 +251,26 @@ unchanged.
 products is a smoke test: the corpus is so small that a wrong answer needs only one distractor.
 Re-run against a real judged set before any claim about production recall.
 
+### 3.5.1 🔴 A vector-only plan was not doing vector search
+
+Found 2026-08-12 on the 4,998-product corpus. `SolrAdapter` always expressed a kNN strategy as a
+**reranker**. A reranker only reorders the first `reRankDocs` of whatever `q` returned — and with
+no lexical strategy, `q` is `*:*`, an arbitrary slice of the index in index order.
+
+Measured, query `"bathroom fan"`:
+
+| | top results |
+|---|---|
+| kNN as reranker over `*:*` | *The Skyrim Library*, *sword frog belt*, *pocket knife* |
+| kNN as the main query | three bathroom fans |
+
+Vector-only nDCG@10 was **0.009**. It was completely invisible on the 40-product corpus, because
+40 < `reRankDocs=50`: `*:*` returned the entire index and the rerank ordered all of it correctly.
+
+**Fixed:** with a lexical strategy the kNN stays a reranker (the lexical query must keep defining
+the facet domain); without one, the kNN becomes `q`. Both paths are asserted in
+`tests/index/test_solr_adapter.py`.
+
 ### 3.6.1 Scalar quantization — 🔴 BLOCKED on Solr 10.0.0
 
 Phase 3 lists "Solr 10 scalar quantization" as a differentiator. **It cannot be enabled from the
@@ -278,6 +298,38 @@ these numbers, or the recall cost is unknown.
 **Path forward, not taken here:** `vectorEncoding="BYTE"` exists, but it is not automatic
 quantization — it requires the *client* to quantize embeddings to int8 before indexing and to
 handle the recall loss itself. That is a real project with its own measurement, not a schema flag.
+
+### 3.7.0 🔴 RETRACTION — measured against HUMAN judgements, 2026-08-12
+
+**The differentiator claim in §3.7.1 below is withdrawn.** It was measured against a judged set
+*we authored ourselves*, and it flattered the feature it was testing.
+
+Re-measured on **4,998 real Amazon products, 191 queries, 5,482 human relevance judgements**
+(ESCI, Apache-2.0, `tools/load_esci.py`), ingested through the real feed service:
+
+| Configuration | authored set (40 products) | **human judgements (4,998)** |
+|---|---|---|
+| lexical only | 0.689 | **0.527** |
+| vector only | 0.895 | **0.492** |
+| **fusion RRF** | 0.899 | **0.537** |
+| fusion weighted | 0.899 | 0.535 |
+
+**What changed, and why:**
+
+1. 🔴 **Vector does NOT beat lexical. It loses by 0.035.** The authored set said +0.206. That set
+   was written with deliberate vocabulary mismatches (`"sneakers"` against titles containing only
+   "shoe"), which is precisely what embeddings are good at — so it was an exam written around the
+   candidate. Real shopper queries are mostly literal product language, where lexical is strong.
+2. 🟢 **Fusion is now the best configuration, and for the first time it is earning it** — +0.010
+   over lexical. Small, but consistent with the mechanism: the two branches fail on different
+   queries, so combining them helps even when neither dominates.
+3. 🔴 **RRF vs weighted is STILL undecided**: 0.537 vs 0.535, a 0.002 gap. Three judged sets have
+   now failed to separate them. The `rrf` default continues to rest on the scale-invariance
+   argument, not on evidence.
+
+**The general lesson, which cost this project two wrong conclusions:** a judged set written by the
+same person who wrote the system measures the author's idea of relevance. Human judgements from an
+independent source are not a nicety.
 
 ### 3.7.1 A judged set that actually discriminates — 2026-08-12
 

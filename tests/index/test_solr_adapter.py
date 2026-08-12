@@ -348,3 +348,37 @@ def test_terms_returns_the_indexed_vocabulary(adapter):
     assert terms.get("running") == 2
     assert terms.get("shoe") == 1
     assert "sandal" in terms
+
+
+def test_a_vector_only_plan_makes_knn_the_MAIN_query(adapter):
+    """A kNN RERANKER only reorders the first reRankDocs of whatever q returned.
+    With no lexical query that q is `*:*`, so it reorders an arbitrary slice of
+    the index and calls the result semantic search.
+
+    MEASURED on a 4,998-product corpus, query "bathroom fan":
+      as reranker   -> "The Skyrim Library", "sword frog belt", "pocket knife"
+      as main query -> three bathroom fans
+    Vector-only nDCG@10 was 0.009 against human judgements. It hid completely on
+    a 40-product corpus, because 40 < reRankDocs=50 meant `*:*` returned
+    everything and the rerank happened to order the whole index correctly.
+    """
+    plan = RetrievalPlan(
+        strategies=[VectorStrategy(field="text_vector", topk=10, vector=[0.1] * 384)]
+    )
+    params = adapter._params_for(plan)
+    assert params["q"].startswith("{!knn f=text_vector topK=10}")
+    assert "rq" not in params, "a reranker with no base query reranks noise"
+
+
+def test_a_hybrid_plan_still_uses_the_vector_as_a_reranker(adapter):
+    """With a lexical query there IS a meaningful match set to rerank, and the
+    lexical branch must keep defining the facet domain."""
+    plan = RetrievalPlan(
+        strategies=[
+            LexicalStrategy(fields={"title_en": 1.0}, query="shoe"),
+            VectorStrategy(field="text_vector", topk=10, vector=[0.1] * 384),
+        ]
+    )
+    params = adapter._params_for(plan)
+    assert params["q"] == "shoe"
+    assert params["rq"].startswith("{!rerank")

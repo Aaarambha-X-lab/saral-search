@@ -144,17 +144,28 @@ class SolrAdapter:
         else:
             params["q"] = "*:*"
 
-        # kNN runs as a RERANKER so the lexical query defines the facet domain.
-        # Using it as a should-clause would truncate the match set via topK and
-        # corrupt facet counts on category pages.
+        # WITH a lexical query, kNN runs as a RERANKER so the lexical query keeps
+        # defining the facet domain -- a should-clause would truncate the match
+        # set via topK and corrupt facet counts on category pages.
+        #
+        # WITHOUT one, it must be the MAIN query. A reranker only reorders the
+        # first reRankDocs of whatever `q` returned, and with no lexical query
+        # that `q` is `*:*` -- an arbitrary slice of the index in index order.
+        # Measured on 4,998 products, "bathroom fan" as a reranker returned
+        # "The Skyrim Library" and a pocket knife; vector-only nDCG@10 was 0.009.
+        # It was invisible on a 40-product corpus because 40 < reRankDocs.
         vector = next((s for s in plan.strategies if isinstance(s, VectorStrategy)), None)
         if vector and vector.vector:
             literal = "[" + ",".join(str(x) for x in vector.vector) + "]"
-            params["rq"] = (
-                f"{{!rerank reRankQuery=$rqq reRankDocs={vector.topk} "
-                f"reRankWeight={vector.weight}}}"
-            )
-            params["rqq"] = f"{{!knn f={vector.field} topK={vector.topk}}}{literal}"
+            knn = f"{{!knn f={vector.field} topK={vector.topk}}}{literal}"
+            if lexical:
+                params["rq"] = (
+                    f"{{!rerank reRankQuery=$rqq reRankDocs={vector.topk} "
+                    f"reRankWeight={vector.weight}}}"
+                )
+                params["rqq"] = knn
+            else:
+                params["q"] = knn
 
         if plan.sort_stack:
             if vector and vector.vector:
