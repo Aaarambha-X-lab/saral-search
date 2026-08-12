@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class LexicalStrategy(BaseModel):
@@ -38,6 +38,44 @@ class Fusion(BaseModel):
     vector: float = 0.4
 
 
+class Boost(BaseModel):
+    """A multiplicative nudge on documents matching field:value.
+
+    Multiplicative, not additive, so a boost cannot silently outweigh relevance
+    entirely on a query where every score happens to be small.
+    """
+
+    field: str
+    value: str
+    factor: float = 1.0
+
+
+MatchMode = Literal["all", "any", "partial", "all_partial"]
+
+
+class SortClause(BaseModel):
+    """One module in the Endeca ranking stack.
+
+    Spec 3.2.1: this stack is a MIGRATION INSTRUMENT for proving parity, not the
+    ranking we intend to ship. Modelling it as ordered data keeps that honest --
+    a deployment carries its own stack instead of us hard-coding one.
+
+    `nterms` and `exact` are computed from the query, so they carry no field.
+    `static` sorts on an indexed value and is meaningless without one; a stack
+    silently missing its tie-breaker is the failure this validator stops.
+    """
+
+    module: Literal["nterms", "exact", "static", "score"]
+    field: str | None = None
+    direction: Literal["asc", "desc"] = "desc"
+
+    @model_validator(mode="after")
+    def _static_needs_a_field(self) -> "SortClause":
+        if self.module == "static" and not self.field:
+            raise ValueError("a 'static' sort module requires a field")
+        return self
+
+
 class RetrievalPlan(BaseModel):
     """Engine-agnostic. Contains strategy and intent, never engine syntax."""
 
@@ -47,6 +85,13 @@ class RetrievalPlan(BaseModel):
     collapse: str | None = None
     fusion: Fusion = Field(default_factory=Fusion)
     rerank: str | None = None
+    match_mode: MatchMode = "all"
+    sort_stack: list[SortClause] = Field(default_factory=list)
+    # Merchandising INTENT. The adapter turns these into engine syntax; nothing
+    # here knows that Solr calls them elevateIds/excludeIds.
+    elevate_ids: list[str] = Field(default_factory=list)
+    exclude_ids: list[str] = Field(default_factory=list)
+    boosts: list[Boost] = Field(default_factory=list)
     start: int = 0
     rows: int = 24
 

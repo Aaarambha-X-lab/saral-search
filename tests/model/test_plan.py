@@ -29,3 +29,75 @@ def test_plan_defaults_to_lexical_only_fusion():
     plan = RetrievalPlan(strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="x")])
     assert plan.fusion.mode == "weighted"
     assert plan.rerank is None
+
+
+def test_plan_defaults_to_match_all():
+    from csearch.model.plan import RetrievalPlan
+
+    assert RetrievalPlan().match_mode == "all"
+
+
+def test_plan_accepts_every_endeca_match_mode():
+    from csearch.model.plan import RetrievalPlan
+
+    for mode in ("all", "any", "partial", "all_partial"):
+        assert RetrievalPlan(match_mode=mode).match_mode == mode
+
+
+def test_plan_rejects_an_unknown_match_mode():
+    import pytest
+    from pydantic import ValidationError
+
+    from csearch.model.plan import RetrievalPlan
+
+    with pytest.raises(ValidationError):
+        RetrievalPlan(match_mode="fuzzy")
+
+
+def test_sort_clause_defaults_to_descending():
+    from csearch.model.plan import SortClause
+
+    assert SortClause(module="static", field="rating_bayes_f").direction == "desc"
+
+
+def test_sort_stack_is_ordered_and_defaults_empty():
+    from csearch.model.plan import RetrievalPlan, SortClause
+
+    assert RetrievalPlan().sort_stack == []
+    plan = RetrievalPlan(
+        sort_stack=[
+            SortClause(module="exact"),
+            SortClause(module="static", field="rating_bayes_f"),
+        ]
+    )
+    assert [c.module for c in plan.sort_stack] == ["exact", "static"]
+
+
+def test_static_module_requires_a_field():
+    import pytest
+    from pydantic import ValidationError
+
+    from csearch.model.plan import SortClause
+
+    with pytest.raises(ValidationError):
+        SortClause(module="static")
+
+
+def test_plan_carries_merchandising_intent():
+    from csearch.model.plan import Boost, RetrievalPlan
+
+    plan = RetrievalPlan(
+        elevate_ids=["acme!US!S1"],
+        exclude_ids=["acme!US!S9"],
+        boosts=[Boost(field="brand_exact", value="Nike", factor=2.0)],
+    )
+    assert plan.elevate_ids == ["acme!US!S1"]
+    assert plan.exclude_ids == ["acme!US!S9"]
+    assert plan.boosts[0].factor == 2.0
+
+
+def test_merchandising_intent_defaults_to_empty():
+    from csearch.model.plan import RetrievalPlan
+
+    plan = RetrievalPlan()
+    assert plan.elevate_ids == [] and plan.exclude_ids == [] and plan.boosts == []

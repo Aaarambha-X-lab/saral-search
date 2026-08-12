@@ -3,7 +3,13 @@ import pytest
 from csearch.index.solr import SolrAdapter
 from csearch.model.document import CPD, Content, Identity, Price, Scope
 from csearch.model.enums import RecordType
-from csearch.model.plan import Facet, Filter, LexicalStrategy, RetrievalPlan
+from csearch.model.plan import (
+    Facet,
+    Filter,
+    LexicalStrategy,
+    RetrievalPlan,
+    VectorStrategy,
+)
 
 pytestmark = pytest.mark.live
 
@@ -72,6 +78,47 @@ def test_facets_are_returned(adapter):
     assert set(rs.facets["brand_exact"]) == {"Nike", "Asics"}
 
 
+def test_query_carries_a_full_size_vector(adapter):
+    """A real embedding must survive the wire.
+
+    REGRESSION: the adapter used to GET /select, so the vector rode in the URL
+    as `rqq`. Measured against this Solr: a real e5-small query vector produces
+    a 8,934-8,974 char URL, over Jetty's 8192-byte requestHeaderSize (which
+    covers the request line AND every header). Every such query returned
+    414 URI Too Long. The suite stayed green anyway because the only test that
+    built a VectorStrategy used vector=[0.1, 0.2] -- two dimensions fit in a
+    URL, and two dimensions are not the path production runs.
+
+    This test asserts nothing about ranking. It asserts the request is
+    deliverable at all.
+
+    The fixture's SERIALISED SIZE is the point, not its dimension. Measured:
+      [0.05] * 384                    -> 2,733 char URL -> HTTP 200 (proves nothing)
+      [i / 384 * 0.1 ...]             -> 7,962 char URL -> HTTP 200 (proves nothing)
+      [((-1) ** i) * (i+1) / 3847 ..] -> 8,940 char URL -> HTTP 414 (matches real)
+    Real embedding components are ~20 chars each and about half are negative;
+    a rounded or same-sign fixture is 25% shorter and sails under the limit.
+    The length assertion below exists so this can never silently stop
+    reproducing -- if the model's dimension changes, keep the URL over 8192.
+    """
+    vector = [((-1) ** i) * (i + 1) / 3847.0 for i in range(384)]
+    assert len(str(vector)) > 8300, (
+        "fixture serialises too small to exceed Jetty's 8192-byte limit; "
+        "it would pass against the broken GET and prove nothing"
+    )
+
+    adapter.upsert([_doc("S1", "Running Shoe")], COLLECTION)
+    adapter.commit(COLLECTION)
+    plan = RetrievalPlan(
+        strategies=[
+            LexicalStrategy(fields={"title_en": 1.0}, query="shoe"),
+            VectorStrategy(field="text_vector", topk=10, vector=vector),
+        ]
+    )
+    rs = adapter.query(plan, COLLECTION)  # must not raise 414
+    assert rs.total == 1
+
+
 def test_delete_removes_the_document(adapter):
     adapter.upsert([_doc("S1", "Running Shoe")], COLLECTION)
     adapter.commit(COLLECTION)
@@ -137,3 +184,156 @@ def test_blue_green_alias_swap(adapter):
                 adapter.drop_collection(c)
             except Exception:
                 pass
+
+
+def test_match_all_and_match_any_disagree_on_the_same_query(adapter):
+    """The ONE query where the two modes must give different answers.
+
+    No document contains both "running" and "sandal", so:
+      all -> 0 hits   (every term required)
+      any -> 2 hits   (one term is enough)
+
+    A weaker fixture hides the bug. "running shoe" against these two documents
+    returns S1 under BOTH modes, because "Trail Sandal" shares no term with the
+    query at all -- so it passes whether or not `mm` is sent, and proves nothing.
+    """
+    adapter.upsert([_doc("S1", "Running Shoe"), _doc("S2", "Trail Sandal")], COLLECTION)
+    adapter.commit(COLLECTION)
+
+    def total(mode: str) -> int:
+        return adapter.query(
+            RetrievalPlan(
+                strategies=[
+                    LexicalStrategy(fields={"title_en": 1.0}, query="running sandal")
+                ],
+                match_mode=mode,
+            ),
+            COLLECTION,
+        ).total
+
+    assert total("all") == 0, "MatchAll returned a document missing one of the terms"
+    assert total("any") == 2, "MatchAny failed to return single-term matches"
+
+
+def test_match_partial_needs_all_but_one_term(adapter):
+    """Endeca MatchPartial -> mm=2<-1: with 2+ terms, one may be missing."""
+    adapter.upsert([_doc("S1", "Running Shoe"), _doc("S2", "Trail Sandal")], COLLECTION)
+    adapter.commit(COLLECTION)
+    plan = RetrievalPlan(
+        strategies=[
+            LexicalStrategy(fields={"title_en": 1.0}, query="running shoe sandal")
+        ],
+        match_mode="partial",
+    )
+    assert adapter.query(plan, COLLECTION).total == 1
+
+
+def test_match_mode_is_not_sent_without_a_lexical_strategy(adapter):
+    """mm is an edismax parameter. Sending it on a pure *:* query is noise."""
+    plan = RetrievalPlan(match_mode="any")
+    assert adapter._params_for(plan).get("mm") is None
+
+
+def test_sort_stack_becomes_a_comma_joined_sort(adapter):
+    from csearch.model.plan import SortClause
+
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="shoe")],
+        sort_stack=[
+            SortClause(module="exact"),
+            SortClause(module="static", field="rating_bayes_f"),
+            SortClause(module="score"),
+        ],
+    )
+    assert adapter._params_for(plan)["sort"] == (
+        "exact_match_i desc,rating_bayes_f desc,score desc"
+    )
+
+
+def test_sort_stack_actually_reorders_results(adapter):
+    """Ranking is measured, not asserted -- so assert on real Solr order."""
+    from csearch.model.plan import SortClause
+
+    low = _doc("S1", "Running Shoe")
+    high = _doc("S2", "Running Shoe Pro")
+    # NOTE: the model field is `rating_bayesian`; the Solr field is
+    # `rating_bayes_f`. Verified in mapping.py:70-71 -- they are NOT the same name.
+    low.signals.rating_bayesian = 1.0
+    high.signals.rating_bayesian = 5.0
+    adapter.upsert([low, high], COLLECTION)
+    adapter.commit(COLLECTION)
+
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="running")],
+        sort_stack=[SortClause(module="static", field="rating_bayes_f")],
+    )
+    assert [h.doc_id for h in adapter.query(plan, COLLECTION).hits] == [
+        "acme!US!S2",
+        "acme!US!S1",
+    ]
+
+
+def test_sort_stack_with_a_vector_is_refused_not_silently_dropped(adapter):
+    """Solr lets rq={!rerank} win and DISCARDS sort, with no error.
+
+    Measured in spec 3.5: sort=views asc alone -> A,C,B; with rerank -> B,C,A.
+    A caller asking for both has a bug, and the only safe answer until
+    application-layer fusion lands (Phase 2) is to refuse.
+    """
+    from csearch.index.solr import SortRerankConflictError
+    from csearch.model.plan import SortClause
+
+    plan = RetrievalPlan(
+        strategies=[
+            LexicalStrategy(fields={"title_en": 1.0}, query="shoe"),
+            VectorStrategy(field="text_vector", topk=10, vector=[0.1] * 384),
+        ],
+        sort_stack=[SortClause(module="static", field="rating_bayes_f")],
+    )
+    with pytest.raises(SortRerankConflictError):
+        adapter._params_for(plan)
+
+
+def test_pin_lifts_a_document_to_the_top(adapter):
+    """The Phase 2 exit criterion, at the adapter level."""
+    from csearch.model.plan import SortClause
+
+    adapter.upsert(
+        [_doc("S1", "Running Shoe"), _doc("S2", "Running Shoe Pro")], COLLECTION
+    )
+    adapter.commit(COLLECTION)
+
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="running")],
+        elevate_ids=["acme!US!S2"],
+    )
+    assert adapter.query(plan, COLLECTION).hits[0].doc_id == "acme!US!S2"
+
+    # and it must survive an explicit sort, which is what forceElevation buys
+    plan = plan.model_copy(
+        update={"sort_stack": [SortClause(module="static", field="rating_bayes_f")]}
+    )
+    assert adapter.query(plan, COLLECTION).hits[0].doc_id == "acme!US!S2"
+
+
+def test_bury_removes_a_document(adapter):
+    adapter.upsert(
+        [_doc("S1", "Running Shoe"), _doc("S2", "Running Shoe Pro")], COLLECTION
+    )
+    adapter.commit(COLLECTION)
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="running")],
+        exclude_ids=["acme!US!S2"],
+    )
+    ids = [h.doc_id for h in adapter.query(plan, COLLECTION).hits]
+    assert ids == ["acme!US!S1"]
+
+
+def test_boost_becomes_a_multiplicative_boost_param(adapter):
+    from csearch.model.plan import Boost
+
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="shoe")],
+        boosts=[Boost(field="brand_exact", value="Nike", factor=2.0)],
+    )
+    assert adapter._params_for(plan)["boost"] == 'if(query({!v="brand_exact:Nike"}),2.0,1)'

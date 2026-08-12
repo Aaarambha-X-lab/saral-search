@@ -9,6 +9,9 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "alembic>=1.14",
     "httpx>=0.28",
+    "onnxruntime>=1.28.0",
+    "tokenizers>=0.23.1",
+    "numpy>=2.5.2",
 ]
 
 [dependency-groups]

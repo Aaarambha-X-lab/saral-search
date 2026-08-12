@@ -91,6 +91,25 @@
   <field name="inv_total_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
   <field name="rating_bayes_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
   <field name="views_30d_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
+
+  <!-- Endeca ranking-stack modules. Both are sort-only, so docValues without
+       indexing is enough. default="0" matters: sorting on a field missing from
+       some documents leaves them in an undefined position, which would make the
+       stack's tie-breaking non-deterministic.
+       NOTE: nterms_i is mapped by the adapter but nothing populates it yet, so
+       the Nterms module stays inert until the indexer writes a term count.
+       Do NOT write a double hyphen inside an XML comment: it is invalid XML,
+       Solr keeps the last good schema, and RELOAD still answers status 0. -->
+  <field name="exact_match_i"  type="pint"   indexed="false" stored="false" docValues="true" default="0"/>
+  <field name="nterms_i"       type="pint"   indexed="false" stored="false" docValues="true" default="0"/>
+
+  <!-- Merchandising. Modelled on CPD since day one but never mapped or indexed,
+       so a merchandiser could set exclude_from_search and watch the product keep
+       appearing. exclude_from_search_b is indexed because it is filtered on;
+       manual_boost_f is sort/boost only, so docValues is enough. -->
+  <field name="badges"                type="string"  indexed="true"  stored="true"  multiValued="true"/>
+  <field name="manual_boost_f"        type="pfloat"  indexed="false" stored="false" docValues="true" default="1.0"/>
+  <field name="exclude_from_search_b" type="boolean" indexed="true"  stored="false" default="false"/>
   <field name="availability_s" type="string" indexed="true"  stored="true"/>
 
   <!-- ===== vectors: MUST be stored, or atomic updates destroy them ===== -->

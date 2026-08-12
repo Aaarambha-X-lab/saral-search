@@ -71,3 +71,26 @@ def test_long_description_is_not_indexed():
     doc = _doc()
     doc.content.long_desc = {"en-US": "x" * 5000}
     assert "long_desc" not in cpd_to_solr_doc(doc)
+
+
+def test_merchandising_fields_reach_the_index_document():
+    """Spec 5: CPD.Merchandising was modelled but the mapper never wrote it.
+
+    exclude_from_search is the sharpest case -- a merchandiser could set it and
+    the product kept appearing, with no error anywhere.
+    """
+    doc = _doc()
+    doc.merchandising.badges = ["new", "sale"]
+    doc.merchandising.manual_boost = 2.5
+    doc.merchandising.exclude_from_search = True
+
+    out = cpd_to_solr_doc(doc)
+    assert out["badges"] == ["new", "sale"]
+    assert out["manual_boost_f"] == 2.5
+    assert out["exclude_from_search_b"] is True
+
+
+def test_exclude_from_search_defaults_to_false_not_missing():
+    """A missing boolean would make fq=-exclude_from_search_b:true behave
+    differently for documents indexed before and after this change."""
+    assert cpd_to_solr_doc(_doc())["exclude_from_search_b"] is False

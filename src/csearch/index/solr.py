@@ -8,6 +8,20 @@ from csearch.model.document import CPD
 from csearch.model.plan import Filter, LexicalStrategy, RetrievalPlan, VectorStrategy
 
 
+class SortRerankConflictError(ValueError):
+    """A plan asked for both a sort stack and a kNN rerank.
+
+    Solr resolves this by letting the rerank win and DISCARDING the sort --
+    silently, with a 200 and a plausible-looking result set. Measured in spec
+    3.5: `sort=views asc` alone gave A,C,B; the same sort with a rerank gave
+    B,C,A, identical to having no sort at all.
+
+    Refusing is the only honest option until application-layer fusion lands
+    (Phase 2), because the alternative is a caller believing their ranking
+    applied when it did not.
+    """
+
+
 class SolrAdapter:
     """The only module that knows Solr syntax exists."""
 
@@ -93,7 +107,22 @@ class SolrAdapter:
         hi = f.lte if f.lte is not None else "*"
         return f"{f.field}:[{lo} TO {hi}]"
 
-    def query(self, plan: RetrievalPlan, collection: str) -> ResultSet:
+    # Endeca match modes as edismax `mm`. "partial" is Endeca MatchPartial:
+    # 2<-1 means "with 2 or more clauses, all but one must match".
+    # "all_partial" is the FIRST pass of a two-pass fallback, and the first pass
+    # of MatchAllPartial is exactly MatchAll -- the retry is a pipeline policy
+    # (RetrieveStage), deliberately not hidden inside the adapter.
+    _MM = {"all": "100%", "any": "1", "partial": "2<-1", "all_partial": "100%"}
+
+    # Endeca ranking modules -> sortable Solr fields. `static` carries its own
+    # field, so it is absent here on purpose.
+    _SORT_FIELD = {
+        "nterms": "nterms_i",
+        "exact": "exact_match_i",
+        "score": "score",
+    }
+
+    def _params_for(self, plan: RetrievalPlan) -> dict[str, Any]:
         params: dict[str, Any] = {
             "wt": "json",
             "start": plan.start,
@@ -108,6 +137,10 @@ class SolrAdapter:
             params["defType"] = "edismax"
             params["qf"] = " ".join(f"{k}^{v}" for k, v in lexical.fields.items())
             params["q"] = lexical.query
+            # mm is meaningless outside edismax; only set it when there is a
+            # lexical query for it to constrain. Solr's default is OR, so
+            # omitting mm silently gives MatchAny for every mode.
+            params["mm"] = self._MM[plan.match_mode]
         else:
             params["q"] = "*:*"
 
@@ -123,6 +156,38 @@ class SolrAdapter:
             )
             params["rqq"] = f"{{!knn f={vector.field} topK={vector.topk}}}{literal}"
 
+        if plan.sort_stack:
+            if vector and vector.vector:
+                raise SortRerankConflictError(
+                    "sort_stack and a kNN rerank cannot both apply: Solr keeps the "
+                    "rerank and drops the sort without error. Use one, or wait for "
+                    "application-layer fusion (Phase 2)."
+                )
+            params["sort"] = ",".join(
+                f"{self._SORT_FIELD.get(c.module) or c.field} {c.direction}"
+                for c in plan.sort_stack
+            )
+
+        # QueryElevationComponent. solrconfig records the trap: elevateIds and
+        # forceElevation do NOTHING unless the component is declared AND listed
+        # in the handler's last-components. forceElevation is required here --
+        # without it a pin only holds while sorting by relevance, so adding a
+        # sort stack would silently unpin everything.
+        if plan.elevate_ids:
+            params["elevateIds"] = ",".join(plan.elevate_ids)
+            params["forceElevation"] = "true"
+        if plan.exclude_ids:
+            params["excludeIds"] = ",".join(plan.exclude_ids)
+
+        if plan.boosts:
+            # Multiplicative, applied to the whole query. edismax `boost` takes a
+            # function; if(query(...),factor,1) leaves non-matching documents
+            # untouched instead of zeroing them.
+            params["boost"] = " ".join(
+                f'if(query({{!v="{b.field}:{b.value}"}}),{b.factor},1)'
+                for b in plan.boosts
+            )
+
         fqs = [self._filter_to_fq(f) for f in plan.filters]
         if plan.collapse:
             fqs.append(f"{{!collapse field={plan.collapse} nullPolicy=expand}}")
@@ -134,7 +199,18 @@ class SolrAdapter:
             params["facet.field"] = [f.field for f in plan.facets]
             params["facet.mincount"] = 1
 
-        r = self._client.get(f"{self._base}/{collection}/select", params=params)
+        return params
+
+    def query(self, plan: RetrievalPlan, collection: str) -> ResultSet:
+        params = self._params_for(plan)
+
+        # POST, always -- never GET. A kNN vector travels in `rqq`, and a real
+        # 384-dim embedding serialises to a ~8,950 char URL against Jetty's
+        # 8192-byte requestHeaderSize, which Solr answers with 414 URI Too Long.
+        # One transport for every query, so the path under test is the path
+        # production runs; branching on "is there a vector" would leave the
+        # lexical route untested against the limit it will eventually hit.
+        r = self._client.post(f"{self._base}/{collection}/select", data=params)
         r.raise_for_status()
         data = r.json()
 

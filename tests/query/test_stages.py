@@ -97,3 +97,50 @@ def test_one_corrupt_document_does_not_blank_the_page():
     assert "title" not in grid["results"][1]        # degraded, not dropped
     assert grid["results"][1]["doc_id"] == "acme!US!BROKEN"
     assert "title" not in grid["results"][2]        # valid JSON, wrong shape
+
+
+class _RecordingAdapter:
+    """Records the match_mode of every pass. Strict pass returns `strict_total`."""
+
+    def __init__(self, strict_total: int) -> None:
+        self.modes: list[str] = []
+        self._strict_total = strict_total
+
+    def query(self, plan, collection):
+        self.modes.append(plan.match_mode)
+        if plan.match_mode == "all":
+            return ResultSet(hits=[], total=self._strict_total)
+        return ResultSet(hits=[], total=7)
+
+
+def _fallback_ctx() -> QueryContext:
+    return QueryContext.new(
+        raw="red running shoe", tenant_id="acme", site_id="US", locale="en-US"
+    )
+
+
+def test_all_partial_falls_back_when_the_strict_pass_is_empty():
+    adapter = _RecordingAdapter(strict_total=0)
+    ctx = _fallback_ctx()
+    ctx.input.match_mode = "all_partial"
+    out = RetrieveStage(adapter, "catalog_test_v1").run(ctx)
+    assert adapter.modes == ["all", "any"]
+    assert out.output.results.total == 7
+    assert out.diag.notes.get("match_fallback") is True
+
+
+def test_all_partial_does_not_fall_back_when_the_strict_pass_hit():
+    adapter = _RecordingAdapter(strict_total=3)
+    ctx = _fallback_ctx()
+    ctx.input.match_mode = "all_partial"
+    out = RetrieveStage(adapter, "catalog_test_v1").run(ctx)
+    assert adapter.modes == ["all"], "a hit on the strict pass must not trigger a retry"
+    assert out.diag.notes.get("match_fallback") is None
+
+
+def test_plain_all_never_falls_back():
+    adapter = _RecordingAdapter(strict_total=0)
+    ctx = _fallback_ctx()
+    out = RetrieveStage(adapter, "catalog_test_v1").run(ctx)
+    assert adapter.modes == ["all"]
+    assert out.output.results.total == 0

@@ -190,6 +190,111 @@ and the vector kNN query separately; merge in the query service.
   anticipated this
 - Cost: one extra Solr round trip, affordable at measured p95 ~5–16 ms
 
+**Implemented 2026-08-12** in `src/csearch/query/fusion.py` (`fuse()`), both modes, 8 unit tests.
+
+🔴 **RRF vs weighted is NOT yet decided, because the measurement cannot decide it.** Measured over
+the seed judged set (2 queries, 4 documents):
+
+| Configuration | mean nDCG@10 |
+|---|---|
+| lexical only | 1.000 |
+| vector only | 1.000 |
+| fusion, RRF | 1.000 |
+| fusion, weighted | 1.000 |
+
+All four are perfect, so the harness has **zero discriminating power** here — every arrangement
+puts the right answer first because there is nowhere else for it to go. Picking RRF on this
+evidence would be picking on preference and calling it data.
+
+**What the unit tests do establish** (and what should drive the default until a real judged set
+exists): weighted fusion adds raw scores from two different scales — lexical scores are unbounded,
+cosine is 0–1 — so the branch with the larger scale dominates, and that scale shifts with the
+corpus. RRF ranks instead of scores and is immune to this. That is an argument from mechanism, not
+from measurement, and it is labelled as such.
+
+⚠️ `SortRerankConflictError` is still raised. `fuse()` exists but is not yet wired into a
+two-branch retrieve path, so the refusal stays until it is.
+
+### 3.6 Cross-lingual baseline — the e5 prefix question, settled
+
+Measured 2026-08-12 with `tools/eval_crosslingual.py`: 10 Spanish queries against 10 English
+product titles, `intfloat/multilingual-e5-small` under ONNX Runtime.
+
+| Setting | Recall@1 | MRR |
+|---|---|---|
+| WITH `query:` / `passage:` prefixes | 0.80 | **0.900** |
+| WITHOUT prefixes | 0.80 | 0.883 |
+
+**The claimed penalty does not reproduce.** Two LLM consults asserted a 20–25% NDCG loss for
+omitting the prefixes; the measured MRR gap is **0.017** and Recall@1 is identical. That is
+inside this harness's own stated noise floor (<0.1), so the honest reading is *no measurable
+difference on this set* — not "prefixes confirmed" and not "prefixes are pointless".
+
+**Decision: keep the prefixes.** They cost nothing at inference, they match the model card, and
+the evidence is too thin to justify departing from published guidance. `TextEmbedder` is
+unchanged.
+
+⚠️ **Do not cite these numbers as a validated cross-lingual score.** 10 queries over 10
+products is a smoke test: the corpus is so small that a wrong answer needs only one distractor.
+Re-run against a real judged set before any claim about production recall.
+
+### 3.6.1 Scalar quantization — 🔴 BLOCKED on Solr 10.0.0
+
+Phase 3 lists "Solr 10 scalar quantization" as a differentiator. **It cannot be enabled from the
+schema on this build.** Evidence, not inference:
+
+- `Lucene99HnswScalarQuantizedVectorsFormat` and `Lucene99ScalarQuantizedVectorsFormat` **do ship**
+  inside `lucene-core-10.0.0.jar`.
+- `org.apache.solr.schema.DenseVectorField` in `solr-core-10.0.0.jar` contains **no reference to
+  any ScalarQuantized class**. Its only `knnAlgorithm` constants are `HNSW_ALGORITHM` and
+  `CAGRA_HNSW_ALGORITHM`; it builds `Lucene99HnswVectorsFormat`, the unquantized one.
+- Probed empirically with a throwaway configset carrying
+  `vectorQuantization="int8"`: collection CREATE failed with
+  `schema fieldtype knn_q_probe(org.apache.solr.schema.DenseVectorField) invalid arguments:
+  {vectorQuantization=int8, ...}`.
+
+🟢 **Useful side finding: Solr rejects unknown DenseVectorField attributes loudly.** Unlike a
+malformed schema — which Solr answers with `status: 0` while quietly keeping the last good version
+— a bad vector attribute fails core creation outright. So this particular knob cannot be "set" by
+accident and silently do nothing.
+
+**Baseline preserved for whenever this is unblocked** (`tools/eval_crosslingual.py`, unquantized
+FLOAT32): Recall@1 = 0.80, MRR = 0.900. Any future quantized run must be compared against exactly
+these numbers, or the recall cost is unknown.
+
+**Path forward, not taken here:** `vectorEncoding="BYTE"` exists, but it is not automatic
+quantization — it requires the *client* to quantize embeddings to int8 before indexing and to
+handle the recall loss itself. That is a real project with its own measurement, not a schema flag.
+
+### 3.7 Parity baseline — nDCG@10 harness, 2026-08-12
+
+`tools/eval_ndcg.py` exists and runs against live Solr. Seed judged set, 2 queries over a
+4-document corpus: **mean nDCG@10 = 1.000**.
+
+🔴 **This number means "the harness works", not "the ranking is good."** With 4 documents and 2
+queries the correct answer had nowhere else to go, and a retrieved-but-unjudged document scores
+zero gain — the harness cannot distinguish *irrelevant* from *nobody judged it*. It is a floor for
+regression detection, not a parity claim. **Phase 1's exit criterion is not truly met until this
+runs against a real judged set.**
+
+### 3.8 Match modes and the sort stack — implemented 2026-08-12
+
+Endeca match modes map to edismax `mm`: `all` → `100%`, `any` → `1`, `partial` → `2<-1`.
+Solr's default is OR, so **omitting `mm` silently gives MatchAny for every mode** — a test fixture
+whose terms don't overlap will pass under both modes and prove nothing.
+
+`all_partial` is not a Solr mode. It is two passes (`all`, then `any` only if the first returned
+zero), implemented in `RetrieveStage` rather than the adapter so the second round trip stays
+visible in `diag.stages`, and recorded as `diag.notes["match_fallback"]`.
+
+**The §3.5 conflict is now refused, not handled.** `SolrAdapter._params_for` raises
+`SortRerankConflictError` when a plan carries both a `sort_stack` and a kNN vector, because Solr
+answers 200 with the sort silently discarded. This is deliberately a hard failure until
+application-layer fusion lands in Phase 2.
+
+⚠️ `nterms_i` is indexed and mapped but **nothing populates it** — the Nterms module is inert until
+the indexer writes a term count.
+
 ---
 
 ## 4. Phase structure
@@ -232,6 +337,35 @@ in the `layout` response with the rule recorded in `diag`.
 | Zones, styles, rule priority | Voice input |
 | Spell / DYM | Image search |
 | Dimension search index | LTR (needs traffic) |
+
+---
+
+### 4.1 Delivery status, 2026-08-12
+
+| Phase | State |
+|---|---|
+| **1a** — enrichment orchestrator, text embeddings | ✅ delivered |
+| **1b** — match modes, sort stack, nDCG harness | ✅ delivered |
+| **2** — rule store, condition engine, pins/buries/redirect, fusion | ✅ delivered; exit criterion proven on real Postgres + Solr |
+| **3** — guided navigation | ✅ delivered, **except scalar quantization** (§3.6.1, blocked by Solr 10) |
+| **4** — depth | ⛔ not started; three items below cannot honestly be built yet |
+
+**Phase 4 items that must NOT be faked**, and why — recorded so nobody rediscovers this:
+
+- **LTR** — the spec itself says "needs traffic". A learning-to-rank model trained on no clicks is
+  a model of nothing. Blocked until real interaction logs exist, and a synthetic click log would
+  produce a validated-looking model that is pure noise.
+- **Voice input** — needs ASR. That is an external service and a latency/privacy decision, not a
+  search feature. Nothing in this repo is blocking it; it simply has not been chosen.
+- **Image search** — `image_vector` (`knn_384`) already exists in the schema and the enrichment
+  orchestrator takes new nodes without modification, so this is **wiring plus a model**, not new
+  architecture. It needs an image embedding model in the same 384-dim space and real product
+  images. Note e5-small is text-only: a CLIP-class model produces a *different* space, so
+  `image_vector` cannot be compared against `text_vector` without a shared encoder.
+
+**Buildable Phase 4 items** that are simply not done: zones and styles, rule-priority composition
+beyond §8 Q4's first-cut answer, spell/DYM, and the dimension search index (§8 Q3 asks whether that
+is worth a second index at all — answer it before building it).
 
 ---
 

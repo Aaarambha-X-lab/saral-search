@@ -2,7 +2,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from csearch.model.plan import ResultSet, RetrievalPlan
+from csearch.model.plan import MatchMode, ResultSet, RetrievalPlan
+from csearch.nav.model import Refinement
 
 
 class QueryInput(BaseModel):
@@ -13,6 +14,7 @@ class QueryInput(BaseModel):
     locale: str
     channel: str = "web"
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
+    match_mode: MatchMode = "all"
 
 
 class QueryDerived(BaseModel):
@@ -26,6 +28,7 @@ class QueryOutput(BaseModel):
     results: ResultSet | None = None
     layout: list[dict[str, Any]] = Field(default_factory=list)
     redirect: str | None = None
+    refinements: list[Refinement] = Field(default_factory=list)
 
 
 class Diagnostics(BaseModel):
@@ -33,6 +36,11 @@ class Diagnostics(BaseModel):
 
     stages: list[dict[str, Any]] = Field(default_factory=list)
     rules_fired: list[str] = Field(default_factory=list)
+    # Facts a stage wants the response to carry, e.g. that MatchAllPartial had
+    # to loosen. A user seeing results for a query that strictly matched nothing
+    # deserves to know why, and so does anyone reading a latency trace with two
+    # Solr round trips in it.
+    notes: dict[str, Any] = Field(default_factory=dict)
 
 
 class QueryContext(BaseModel):

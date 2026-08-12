@@ -18,6 +18,24 @@ FORBIDDEN = {
     "index": ("csearch.fragments", "csearch.query", "sqlalchemy"),
     "query": ("csearch.fragments", "sqlalchemy"),
     "enrich": ("csearch.fragments", "csearch.index", "csearch.query", "sqlalchemy", "httpx"),
+    # Rules must be ENGINE-AGNOSTIC -- that is the whole argument against putting
+    # merchandising inside the engine (spec 6). A rule that imported Solr would
+    # die on an engine swap.
+    "rules": ("csearch.index", "csearch.query", "httpx", "sqlalchemy"),
+    # nav/ is pure computation over facet counts. It has NO exemptions below,
+    # and if one ever seems necessary the design has gone wrong.
+    "nav": ("csearch.index", "csearch.fragments", "csearch.query", "sqlalchemy", "httpx"),
+}
+
+# (module path relative to src/csearch, import) pairs that are allowed despite
+# the package-level ban. Keep this list SHORT: each entry is a hole in a claim.
+EXEMPT = {
+    # Only the store and its table may speak SQL. Forbidding sqlalchemy across
+    # rules/ and then exempting exactly these two is what makes "the engine
+    # knows nothing about storage" a checked statement rather than a hope.
+    ("rules/store.py", "sqlalchemy"),
+    ("rules/schema.py", "sqlalchemy"),
+    ("rules/schema.py", "csearch.fragments"),
 }
 
 
@@ -36,9 +54,12 @@ def test_module_boundaries_hold():
     violations = []
     for package, forbidden in FORBIDDEN.items():
         for path in (SRC / package).rglob("*.py"):
+            module = path.relative_to(SRC).as_posix()
             for imported in _imports(path):
                 for bad in forbidden:
                     if imported == bad or imported.startswith(bad + "."):
+                        if (module, bad) in EXEMPT:
+                            continue
                         rel = path.relative_to(SRC.parent.parent)
                         violations.append(f"{rel} imports {imported} (forbidden in {package}/)")
     assert not violations, "Layering violations:\n" + "\n".join(violations)

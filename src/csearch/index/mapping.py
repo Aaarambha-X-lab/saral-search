@@ -70,6 +70,13 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian
 
+    # Merchandising is written UNCONDITIONALLY, unlike rating above. A missing
+    # exclude_from_search_b would make fq=-exclude_from_search_b:true treat
+    # old and new documents differently, so the default must be on every doc.
+    out["badges"] = list(doc.merchandising.badges)
+    out["manual_boost_f"] = doc.merchandising.manual_boost
+    out["exclude_from_search_b"] = doc.merchandising.exclude_from_search
+
     if doc.derived.text_vector:
         out["text_vector"] = doc.derived.text_vector
     if doc.derived.image_vector:

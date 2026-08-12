@@ -37,4 +37,16 @@ class PresentStage:
                 "facets": results.facets,
             }
         ]
+
+        if ctx.output.refinements:
+            ctx.output.layout.append(
+                {
+                    "slot": "refinements",
+                    "type": "guided_navigation",
+                    # Implicit dimensions are RETURNED but flagged, not dropped.
+                    # The client can render them as breadcrumbs; filtering them
+                    # out here would make them impossible to explain.
+                    "refinements": [r.model_dump() for r in ctx.output.refinements],
+                }
+            )
         return ctx
