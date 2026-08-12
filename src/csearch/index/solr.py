@@ -64,6 +64,15 @@ class SolrAdapter:
         )
         r.raise_for_status()
 
+    def delete_alias(self, alias: str) -> None:
+        """Remove an alias. Required before dropping a collection it points at —
+        Solr refuses DELETE on a collection still referenced by an alias."""
+        r = self._client.get(
+            f"{self._base}/admin/collections",
+            params={"action": "DELETEALIAS", "name": alias},
+        )
+        r.raise_for_status()
+
     def drop_collection(self, collection: str) -> None:
         r = self._client.get(
             f"{self._base}/admin/collections",

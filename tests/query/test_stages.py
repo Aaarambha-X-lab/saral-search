@@ -69,3 +69,31 @@ def test_present_emits_a_layout_not_a_bare_list():
     ctx = PresentStage().run(ctx)
     assert [s["slot"] for s in ctx.output.layout] == ["main"]
     assert ctx.output.layout[0]["type"] == "product_grid"
+
+
+class MixedAdapter:
+    def query(self, plan, collection):
+        return ResultSet(
+            hits=[
+                Hit(doc_id="acme!US!GOOD", score=2.0,
+                    fields={"display_min_s": json.dumps({"title": "Good", "price": 10.0})}),
+                Hit(doc_id="acme!US!BROKEN", score=1.0,
+                    fields={"display_min_s": "{not valid json"}),
+                Hit(doc_id="acme!US!NOTOBJ", score=0.5,
+                    fields={"display_min_s": "42"}),
+            ],
+            total=3,
+        )
+
+
+def test_one_corrupt_document_does_not_blank_the_page():
+    """A single bad display payload must degrade that row, not the whole layout."""
+    ctx = ParseStage().run(_ctx())
+    ctx = RetrieveStage(MixedAdapter(), collection="catalog").run(ctx)
+    ctx = PresentStage().run(ctx)
+    grid = ctx.output.layout[0]
+    assert len(grid["results"]) == 3
+    assert grid["results"][0]["title"] == "Good"
+    assert "title" not in grid["results"][1]        # degraded, not dropped
+    assert grid["results"][1]["doc_id"] == "acme!US!BROKEN"
+    assert "title" not in grid["results"][2]        # valid JSON, wrong shape

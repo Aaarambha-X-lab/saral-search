@@ -83,29 +83,23 @@ def test_delete_removes_the_document(adapter):
     assert adapter.query(plan, COLLECTION).total == 0
 
 
-def test_blue_green_alias_swap(adapter, solr_url):
+def test_blue_green_alias_swap(adapter):
     """Zero-downtime reindex: build v2, verify, repoint alias, drop v1.
 
     NOTE: Solr refuses DELETE on a collection that is still referenced by an
     alias ("Collection : X is part of aliases: [...], remove or modify the
     aliases before removing this collection" — HTTP 400, confirmed live).
-    SolrAdapter has no delete_alias method (build_projection/swap_alias/
-    drop_collection only), so this test drops the alias via a raw admin call
-    before the final drop_collection, and a try/finally guarantees no stray
-    alias or catalog_bg_v* collection survives a failed run.
+    So the alias must be removed via adapter.delete_alias() before the final
+    drop_collection, and a try/finally guarantees no stray alias or
+    catalog_bg_v* collection survives a failed run.
     """
-    import httpx
-
     alias = "catalog_bg_test"
     v1, v2 = "catalog_bg_v1", "catalog_bg_v2"
 
-    def _delete_alias():
-        httpx.get(
-            f"{solr_url}/admin/collections",
-            params={"action": "DELETEALIAS", "name": alias},
-        )
-
-    _delete_alias()
+    try:
+        adapter.delete_alias(alias)
+    except Exception:
+        pass
     for c in (v1, v2):
         try:
             adapter.drop_collection(c)
@@ -131,10 +125,13 @@ def test_blue_green_alias_swap(adapter, solr_url):
         adapter.drop_collection(v1)
         assert adapter.query(plan, alias).total == 1
 
-        _delete_alias()
+        adapter.delete_alias(alias)
         adapter.drop_collection(v2)
     finally:
-        _delete_alias()
+        try:
+            adapter.delete_alias(alias)
+        except Exception:
+            pass
         for c in (v1, v2):
             try:
                 adapter.drop_collection(c)

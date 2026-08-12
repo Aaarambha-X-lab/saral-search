@@ -51,3 +51,22 @@ def test_a_failing_stage_is_recorded_and_does_not_abort_the_pipeline():
 def test_stage_protocol_is_satisfied_by_duck_typing():
     stage: Stage = AppendStage("a")
     assert stage.name == "a"
+
+
+class ForgetfulStage:
+    """Mutates the context but forgets to return it — the most common stage bug."""
+
+    name = "forgetful"
+
+    def run(self, ctx: QueryContext) -> QueryContext:
+        ctx.derived.corrected = (ctx.derived.corrected or "") + "f"
+        # deliberately no return
+
+
+def test_a_stage_that_forgets_to_return_does_not_kill_the_pipeline():
+    runner = PipelineRunner([AppendStage("a"), ForgetfulStage(), AppendStage("b")])
+    ctx = runner.run(_ctx())
+    assert ctx.derived.corrected == "afb"      # the mutation still landed
+    forgetful = next(s for s in ctx.diag.stages if s["name"] == "forgetful")
+    assert "returned None" in forgetful["error"]
+    assert [s["name"] for s in ctx.diag.stages] == ["a", "forgetful", "b"]

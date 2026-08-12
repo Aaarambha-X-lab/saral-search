@@ -20,14 +20,18 @@ class PipelineRunner:
     def run(self, ctx: QueryContext) -> QueryContext:
         for stage in self._stages:
             started = time.perf_counter()
+            entry: dict[str, object] = {"name": stage.name}
             try:
-                ctx = stage.run(ctx)
-                entry = {"name": stage.name, "ms": round((time.perf_counter() - started) * 1000, 2)}
+                result = stage.run(ctx)
+                if result is None:
+                    # A stage that mutates ctx but forgets `return ctx` is a far more
+                    # common bug than one that raises. Without this guard the next
+                    # line would raise AttributeError OUTSIDE the try, killing the
+                    # whole pipeline — the exact failure this runner exists to prevent.
+                    raise TypeError(f"stage {stage.name!r} returned None, expected QueryContext")
+                ctx = result
             except Exception as exc:
-                entry = {
-                    "name": stage.name,
-                    "ms": round((time.perf_counter() - started) * 1000, 2),
-                    "error": str(exc),
-                }
+                entry["error"] = str(exc)
+            entry["ms"] = round((time.perf_counter() - started) * 1000, 2)
             ctx.diag.stages.append(entry)
         return ctx

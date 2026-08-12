@@ -15,9 +15,18 @@ class PresentStage:
 
         rows = []
         for hit in results.hits:
+            row = {"doc_id": hit.doc_id, "score": hit.score}
             raw = hit.fields.get("display_min_s")
-            display = json.loads(raw) if raw else {}
-            rows.append({"doc_id": hit.doc_id, "score": hit.score, **display})
+            if raw:
+                try:
+                    display = json.loads(raw)
+                except (ValueError, TypeError):
+                    display = None
+                # A corrupt or non-object payload on ONE document must not blank the
+                # whole results page. Degrade that row to id+score and keep going.
+                if isinstance(display, dict):
+                    row.update(display)
+            rows.append(row)
 
         ctx.output.layout = [
             {
