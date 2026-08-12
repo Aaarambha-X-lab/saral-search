@@ -580,6 +580,62 @@ because no artifact clearly targets Solr 9.10.1 / Lucene 9.12.3.
    `query/` pipeline stages rather than inside Solr. This is materially less capable than
    Querqy's rule DSL and should be flagged to stakeholders, not silently substituted.
 
+### 11.2 S3 finding — docValues price filter is fast; vector survives atomic update (2026-08-11)
+
+**Both measurements came back GREEN at 50k SKUs, on real local hardware (Apple Silicon,
+single Solr node, single shard, one replica) — no tuning or retrying was needed to get
+this result; this is the number as measured on the first run.**
+
+**Measurement 1 — price range filter on the docValues-only fast lane.**
+`price_grp_f_*` in `ops/solr/configsets/catalog/conf/managed-schema.xml` is declared
+`indexed="false" stored="false" docValues="true"` — the "fast lane" field intended for
+cheap in-place atomic price updates (no re-index of the full document). The open question
+in spec §11 was whether filtering a range query (`fq=price_grp_f_default:[50 TO 150]`)
+against a **non-indexed**, docValues-only numeric field would be fast enough at catalog
+scale, since Lucene range queries normally use the indexed structure (BKD tree) and a
+docValues-only field forces a full scan-and-compare of the docValues column instead.
+
+Indexed 50,000 documents (10 batches of 5,000 via `SolrAdapter.upsert`), committed, then
+ran 20 range-filtered queries (`rows=24`, matching a real results-page size) and took
+p50/p95 over the wall-clock timings:
+
+```
+SPIKE S3 — 50000 docs: p50=0.8ms  p95=7.9ms
+```
+
+p95 = 7.9 ms is well inside the 50 ms budget. **At 1M SKUs (the A5 catalog ceiling) this
+should be re-run before shipping** — a docValues scan is expected to degrade roughly
+linearly with segment size, and 50k is 5% of the A5 ceiling — but at this scale there is
+no evidence the docValues-only design needs a separate indexed price field. No schema
+change is recommended from this result alone; flag for a follow-up spike at 1M docs
+before calling A5-scale performance confirmed.
+
+**Measurement 2 — vector survival on atomic ("fast lane") update.** The trap this guards:
+Solr's atomic/in-place update path silently drops any field that is not `stored="true"`,
+because the update handler reconstructs the document from stored values plus the
+new/patched fields — an unstored field simply isn't there to reconstruct. `text_vector`
+in the schema is already declared `stored="true"` (with the schema comment: "vectors:
+MUST be stored, or atomic updates destroy them" — the schema already documents this
+correctly). Indexed one document with a 384-dim `text_vector`, then applied
+`adapter.patch(doc_id, {"inv_total_i": 0}, collection)` (an atomic `set` on the
+docValues-only inventory field, exactly the fast-lane update path this system will use
+for live price/inventory changes), and re-fetched `id,text_vector`:
+
+```
+tests/spikes/test_spike_s3_docvalues_price.py::test_in_place_update_does_not_destroy_the_vector PASSED
+```
+
+The vector survived: 384 values still present after the atomic update. This confirms the
+schema's existing `stored="true"` decision on `text_vector`/`image_vector` is correct and
+load-bearing — do not remove `stored="true"` from either vector field as a storage
+optimization; doing so would silently break every subsequent atomic price/inventory
+update on any document that has a vector.
+
+**Recommendation.** No schema or design change needed at 50k scale. Re-run this same
+spike at ~1M documents (A5 ceiling) before final sign-off on the docValues-only price
+field design — the current result is a valid data point, not proof the design holds at
+20x the tested scale.
+
 ---
 
 ## 12. Verified OSS stack — all commercially licensed
