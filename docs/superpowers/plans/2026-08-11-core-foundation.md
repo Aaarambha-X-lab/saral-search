@@ -145,6 +145,9 @@ markers = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+# docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
+# not maintained project code. Without this, `ruff check .` fails on them.
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -192,9 +195,10 @@ Expected: `All checks passed!`
 
 - [ ] **Step 7: Commit**
 
+`uv sync` generates `uv.lock`. Commit it — it is what makes the 3.12 pin reproducible.
+
 ```bash
-git init
-git add pyproject.toml .python-version .gitignore src tests docs
+git add pyproject.toml .python-version uv.lock .gitignore src tests
 git commit -m "chore: project scaffold with uv, pytest, ruff"
 ```
 
