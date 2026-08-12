@@ -1,21 +1,9 @@
 from typing import Any, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field
-
 from csearch.model.document import CPD
-from csearch.model.plan import RetrievalPlan
+from csearch.model.plan import Hit, ResultSet, RetrievalPlan
 
-
-class Hit(BaseModel):
-    doc_id: str
-    score: float
-    fields: dict[str, Any] = Field(default_factory=dict)
-
-
-class ResultSet(BaseModel):
-    hits: list[Hit] = Field(default_factory=list)
-    total: int = 0
-    facets: dict[str, Any] = Field(default_factory=dict)
+__all__ = ["Hit", "IndexAdapter", "ResultSet"]
 
 
 @runtime_checkable

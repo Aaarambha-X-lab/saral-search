@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -49,3 +49,15 @@ class RetrievalPlan(BaseModel):
     rerank: str | None = None
     start: int = 0
     rows: int = 24
+
+
+class Hit(BaseModel):
+    doc_id: str
+    score: float
+    fields: dict[str, Any] = Field(default_factory=dict)
+
+
+class ResultSet(BaseModel):
+    hits: list[Hit] = Field(default_factory=list)
+    total: int = 0
+    facets: dict[str, Any] = Field(default_factory=dict)

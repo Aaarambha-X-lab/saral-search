@@ -2,8 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from csearch.index.adapter import ResultSet
-from csearch.model.plan import RetrievalPlan
+from csearch.model.plan import ResultSet, RetrievalPlan
 
 
 class QueryInput(BaseModel):
