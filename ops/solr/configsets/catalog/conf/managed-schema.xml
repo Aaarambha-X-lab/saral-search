@@ -101,5 +101,9 @@
   <field name="display_min_s" type="string" indexed="false" stored="true"/>
   <field name="content_hash"  type="string" indexed="true"  stored="true"/>
 
-  <copyField source="title_en" dest="brand_text"/>
+  <!-- No copyField into brand_text: the document mapper populates brand_exact and
+       brand_text explicitly. A copyField would append a second value to a
+       single-valued field and fail every write. An earlier version copied from
+       title_en, which made brand_text a duplicate of the title and meant
+       brand_text:<brand> could never match. -->
 </schema>
