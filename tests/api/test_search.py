@@ -78,3 +78,19 @@ def test_health_distinguishes_missing_schema_from_a_dead_database(client):
     the database is down. Collapsing them into one boolean hides which."""
     body = client.get("/health").json()
     assert body["postgres"] is True and body["missing_tables"] == []
+
+
+def test_the_console_is_served_at_the_root(client):
+    """A deployment where the API works and the UI 404s looks identical to a
+    working one until somebody opens a browser."""
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "saral" in r.text and "text/html" in r.headers["content-type"]
+
+
+def test_the_console_never_interpolates_api_data_into_markup(client):
+    """Product titles come from third-party feeds. The console builds DOM nodes
+    and sets textContent; an innerHTML assignment here would be an XSS vector
+    fed by whoever supplies the catalogue."""
+    body = client.get("/").text
+    assert "innerHTML" not in body

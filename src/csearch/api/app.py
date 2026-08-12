@@ -1,6 +1,8 @@
+import pathlib
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
 from sqlalchemy import inspect, text
 
 from csearch.api.config import Settings
@@ -45,6 +47,21 @@ def tenant(x_tenant_id: Annotated[str | None, Header()] = None) -> str:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="saral-search", version="0.1.0")
+
+    _CONSOLE = pathlib.Path(__file__).parent / "static" / "console.html"
+
+    @app.get("/", response_class=HTMLResponse)
+    def console() -> HTMLResponse:
+        """The search console.
+
+        A single self-contained file with no build step -- deliberate, because
+        a deployment that needs npm on the server is a deployment that breaks
+        on the server. Read from disk per request so editing it during
+        development does not need a restart; it is 30 KB.
+        """
+        if not _CONSOLE.exists():
+            raise HTTPException(status_code=404, detail="console.html not deployed")
+        return HTMLResponse(_CONSOLE.read_text(encoding="utf-8"))
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
