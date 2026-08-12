@@ -15,7 +15,7 @@ Two questions were left open. Defaulted here; cheap to overrule now.
 |---|---|---|---|
 | Q1 | 🔴 The **differentiator track is interleaved from Phase 1**, not deferred. A pure-parity product is a commodity Algolia will undercut. | Medium | High — reordering phases mid-build |
 | Q2 | Hybrid ranking uses **application-layer fusion**, not in-Solr | **Decided by measurement** (§3.5) | Low |
-| Q3 | The Endeca retail stack `NTerms → MaxField → Glom → Exact → Static` is the parity target | **Unverified** — Ajay to confirm | Medium |
+| Q3 | ~~The Endeca retail stack is the parity target~~ **REFRAMED 2026-08-12 (Ajay).** The stack is a *migration instrument*, not the product's ranking. We build a configurable sort-clause mechanism, use it to reproduce a customer's existing stack and prove parity at cutover, then move them onto lexical+semantic fusion. See §3.2.1. | **Resolved** | Low |
 
 ---
 
@@ -87,6 +87,35 @@ rarely produce meaningfully different results, and the documented retail stack i
 | **Phrase** | edismax `pf` / `ps` | 🔨 config |
 | **MaxField / Glom** | cross-field vs whole-field match — edismax `tie` parameter | 🔨 needs measurement |
 | **Stratify** | ordered `if()` expression producing a stratum ordinal, sorted desc | 🔨 same mechanism |
+
+### 3.2.1 The stack is a migration instrument, not our ranking
+
+Endeca's module stack is a hand-tuned, deterministic tie-breaker chain from a pre-ML era.
+Reproducing it *as the product's ranking* would ship a replica of a dead product and inherit
+a decade of someone else's tuning debt. It is not what we sell.
+
+**What we build:** a generic, configurable sort-clause mechanism — useful regardless of Endeca.
+
+**What we use it for:** loading a customer's existing module stack, reproducing their current
+result order, and proving parity at cutover with Quepid/RRE. Parity is the **baseline we beat**,
+not the destination.
+
+**What the product actually ranks on:** lexical + semantic fusion now (§3.5); learned ranking
+once traffic exists (~10k conversions/tenant before LTR beats hand-tuned boosts).
+
+**But the stack decomposes — some modules encode signals still worth having:**
+
+| Module | Still relevant? | Why |
+|---|---|---|
+| **Nterms** | ✅ **Yes** | Lucene removed `coord()` when BM25 became default, so a doc matching 2 of 3 terms is not inherently penalised. Nterms is a genuine signal BM25 lacks — and the reason `mm` matters. |
+| **Static** | ✅ **Yes** | Business signals: popularity, margin, in-stock. Every modern system has this. |
+| **Exact / Phrase** | 🟡 Native | edismax `pf` / `ps` already cover it. |
+| **MaxField / Glom** | 🟡 Native | Cross-field vs whole-field — edismax `tie`. |
+| **Proximity / Wfreq / Freq** | ❌ Obsolete | Superseded by BM25 and semantic similarity. |
+
+**Commercial consequence:** the pitch is not "we reproduce Endeca exactly" — that sells a museum
+piece. It is "we prove we match your current results, then show you measurably better ones on
+your own catalog." That is what the relevance-evaluation harness is for.
 
 **Stratify semantics to preserve:** *k* EQL expressions produce *k+1* strata; a record lands
 in the **first** stratum it matches (so boosting beats burying); the unmatched stratum ranks
@@ -171,7 +200,7 @@ Each phase cuts across both tracks and ships something demonstrable. **Not siloe
 | Parity | Differentiator |
 |---|---|
 | Match modes via `mm`; MatchAllPartial two-pass fallback | **Enrichment Orchestrator + text embeddings** |
-| Ranking stack as ordered sort clauses: Nterms, Exact, Static | Vectors actually populated for the first time |
+| Configurable sort-clause mechanism (Nterms, Exact, Static) — parity instrument, not the product ranking | Vectors actually populated for the first time |
 | Quepid/RRE judged set to *measure* parity, not argue it | |
 
 **Why enrichment is in Phase 1:** the retrieval half of semantic search is already built and
@@ -259,7 +288,7 @@ defects this way and where no mocks are used.
 
 ## 8. Open questions
 
-1. **Q3** — is `NTerms → MaxField → Glom → Exact → Static` what your deployments actually ran?
+1. ~~Q3~~ **Resolved** — reframed as a migration instrument (§3.2.1). Still useful to know which stack your deployments ran, to seed realistic parity fixtures.
 2. **Q1** — do Endeca buyers actually want the differentiator track, or "exactly what we had, but supported"?
 3. Does dimension search matter enough to build a second index, or is autocomplete sufficient?
 4. Rule priority: Endeca has explicit rule ordering. Is one winner-takes-all, or do effects compose?
