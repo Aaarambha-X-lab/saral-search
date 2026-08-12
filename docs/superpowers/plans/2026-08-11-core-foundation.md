@@ -6,7 +6,7 @@
 
 **Architecture:** Five core modules behind three contracts. The Fragment Store (Postgres) is the source of truth; Solr is a disposable projection rebuilt via blue/green alias swap. Every query-pipeline stage has the signature `(QueryContext) -> QueryContext`, so the pipeline is configuration rather than code. The `IndexAdapter` protocol is the engine boundary — it accepts a `RetrievalPlan` containing no engine syntax, which is what allows Solr to be swapped or supplemented later without touching planning, fusion, or presentation.
 
-**Tech Stack:** Python 3.12 (uv-managed), pydantic v2, SQLAlchemy 2.0 + psycopg3, Alembic, httpx, pytest, ruff. Apache Solr 9.10.1 (SolrCloud single-node) on Java 21. PostgreSQL 17.
+**Tech Stack:** Python 3.12 (uv-managed), pydantic v2, SQLAlchemy 2.0 + psycopg3, Alembic, httpx, pytest, ruff. Apache Solr 10.0.0 (SolrCloud single-node) on Java 21 — originally built against 9.10.1, migrated to 10.0.0 in Task 20 (spec §11.3). PostgreSQL 17.
 
 **Scope:** This plan covers build-sequence steps 1, 2 and 4 from the design doc, plus the two architecture-determining spikes. **Out of scope, deferred to later plans:** Enrichment Orchestrator, Tenant/Attribute Registries, real source connectors, Querqy rules, the full 13-stage pipeline, storefront SDK, multimodal, Endeca Analyzer.
 
@@ -34,7 +34,7 @@ saral-search/
 ├── .python-version                    # 3.12
 ├── ops/
 │   ├── bin/
-│   │   ├── setup-solr.sh              # download + install Solr 9.10.1
+│   │   ├── setup-solr.sh              # download + install Solr 10.0.0
 │   │   ├── start-dev.sh               # start Postgres + Solr for dev/test
 │   │   └── stop-dev.sh
 │   ├── solr/configsets/catalog/conf/
@@ -210,7 +210,13 @@ git commit -m "chore: project scaffold with uv, pytest, ruff"
 
 ---
 
-## Task 2: Local Solr 9.10.1 on Java 21
+## Task 2: Local Solr 10.0.0 on Java 21
+
+> **2026-08-11 migration note:** this task originally installed Solr 9.10.1. Task 20
+> migrated the project to Solr 10.0.0 (spec §11.3) once Spike S1 established that Querqy
+> — the reason 9.10.1 was pinned over 10 — was already incompatible with 9.10.1 anyway.
+> The code blocks below are updated to reflect the current (10.0.0) state; the 9.10.1
+> install is kept on disk as the rollback path, not deleted.
 
 **Files:**
 - Create: `ops/bin/setup-solr.sh`
@@ -231,7 +237,7 @@ Expected: `openjdk version "21.x.x"`
 #!/usr/bin/env bash
 set -euo pipefail
 
-SOLR_VERSION="9.10.1"
+SOLR_VERSION="10.0.0"
 INSTALL_DIR="${HOME}/opt"
 SOLR_HOME="${INSTALL_DIR}/solr-${SOLR_VERSION}"
 
@@ -255,13 +261,18 @@ echo "Installed Solr ${SOLR_VERSION} at ${SOLR_HOME}"
 
 - [ ] **Step 3: Create `ops/bin/start-dev.sh`**
 
-SolrCloud mode (`-c`) is required — collection **aliases**, which the blue/green rebuild depends on, do not exist in standalone mode.
+SolrCloud mode is required — collection **aliases**, which the blue/green rebuild depends
+on, do not exist in standalone mode. On Solr 9 this meant passing `-c`; **on Solr 10,
+SolrCloud (with embedded ZooKeeper in dev) is the default mode and `-c` is no longer a
+recognized flag** — passing it now fails with `ERROR: -c is not supported by this
+script`. The opt-out flag for the old standalone mode is `--user-managed`, so simply
+omitting any cloud flag gets SolrCloud.
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
-SOLR_VERSION="9.10.1"
+SOLR_VERSION="10.0.0"
 SOLR_HOME="${HOME}/opt/solr-${SOLR_VERSION}"
 export JAVA_HOME="/opt/homebrew/opt/openjdk@21"
 
@@ -274,8 +285,8 @@ psql -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='csearch_test'" \
   | grep -q 1 || psql -d postgres -c "CREATE DATABASE csearch_test"
 echo "database csearch_test ready"
 
-# -c starts SolrCloud with embedded ZooKeeper (dev only; prod uses external ZK)
-"${SOLR_HOME}/bin/solr" start -c -p 8983 || echo "solr already running"
+# Solr 10 runs SolrCloud by default (embedded ZooKeeper; dev only, prod uses external ZK).
+"${SOLR_HOME}/bin/solr" start -p 8983 || echo "solr already running"
 
 until curl -sf "http://localhost:8983/solr/admin/info/system" >/dev/null; do
   echo "waiting for solr..."; sleep 1
@@ -288,7 +299,7 @@ echo "solr ready at http://localhost:8983/solr"
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-SOLR_HOME="${HOME}/opt/solr-9.10.1"
+SOLR_HOME="${HOME}/opt/solr-10.0.0"
 export JAVA_HOME="/opt/homebrew/opt/openjdk@21"
 "${SOLR_HOME}/bin/solr" stop -p 8983 || true
 echo "solr stopped (postgres left running)"
@@ -314,7 +325,7 @@ Expected: JSON containing `"cluster"` — confirms SolrCloud, so aliases are ava
 
 ```bash
 git add ops/bin
-git commit -m "ops: local Solr 9.10.1 (SolrCloud) on Java 21 + Postgres dev scripts"
+git commit -m "ops: local Solr 10.0.0 (SolrCloud) on Java 21 + Postgres dev scripts"
 ```
 
 ---
@@ -1693,7 +1704,7 @@ Create `ops/solr/configsets/catalog/conf/solrconfig.xml`:
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <config>
-  <luceneMatchVersion>9.10.1</luceneMatchVersion>
+  <luceneMatchVersion>10.0.0</luceneMatchVersion>
   <dataDir>${solr.data.dir:}</dataDir>
   <directoryFactory name="DirectoryFactory"
                     class="${solr.directoryFactory:solr.NRTCachingDirectoryFactory}"/>
@@ -1733,7 +1744,7 @@ Create `ops/solr/configsets/catalog/conf/solrconfig.xml`:
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21
-~/opt/solr-9.10.1/bin/solr zk upconfig -n catalog \
+~/opt/solr-10.0.0/bin/solr zk upconfig -n catalog \
   -d ops/solr/configsets/catalog -z localhost:9983
 curl -s "http://localhost:8983/solr/admin/collections?action=CREATE&name=catalog_test_v1&numShards=1&replicationFactor=1&collection.configName=catalog"
 ```
@@ -3069,9 +3080,9 @@ truth; Solr is a disposable projection rebuilt via blue/green alias swap.
 ## Prerequisites
 
 - Python 3.12 via `uv` (system Python 3.14 is too new for several ML wheels)
-- Java 21 via `brew install openjdk@21` (Solr 9 is not tested on Java 25)
+- Java 21 via `brew install openjdk@21` (Solr's minimum for 10.x; also what Solr 9 was tested on — system Java 25 is untested)
 - PostgreSQL 17 via `brew install postgresql@17`
-- Apache Solr 9.10.1 — installed by `ops/bin/setup-solr.sh`
+- Apache Solr 10.0.0 — installed by `ops/bin/setup-solr.sh`
 
 ## Getting started
 
@@ -3082,7 +3093,7 @@ uv sync
 
 # create the test collection (first run only)
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21
-~/opt/solr-9.10.1/bin/solr zk upconfig -n catalog -d ops/solr/configsets/catalog -z localhost:9983
+~/opt/solr-10.0.0/bin/solr zk upconfig -n catalog -d ops/solr/configsets/catalog -z localhost:9983
 curl -s "http://localhost:8983/solr/admin/collections?action=CREATE&name=catalog_test_v1&numShards=1&replicationFactor=1&collection.configName=catalog"
 
 uv run pytest -v          # regression suite (spikes excluded)

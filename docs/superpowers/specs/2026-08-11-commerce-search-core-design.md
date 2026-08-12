@@ -18,7 +18,7 @@ Marked 🔴 where being wrong forces a rewrite.
 | A1 | 🔴 Deployment is **on-prem / customer VPC, single-tenant** per customer | Medium | High — multi-tenant SaaS is a different product |
 | A2 | Primary wedge is **Endeca/ATG migration**; second wave is WCS/HCL | High | Medium |
 | A3 | 🔴 Engine is **Solr only** for V1, vector layer behind `IndexAdapter` | High | Low — the adapter is the escape hatch |
-| A4 | Solr **9.10.1**, not 10, because Querqy is version-coupled | Medium | Low |
+| A4 | ~~Solr **9.10.1**, not 10, because Querqy is version-coupled~~ **FALSIFIED by Spike S1 (2026-08-11).** Querqy's Solr integration (`querqy-solr`) tops out at `5.9.lucene980.0`, targeting Solr 9.8.0 — it is already incompatible with the previously-pinned 9.10.1 (Lucene 9.12.3). Staying on 9.10.1 bought zero Querqy compatibility. The reason to avoid Solr 10 evaporated, so the project **moved to Solr 10.0.0** for its vector improvements (scalar-quantized dense vectors, cuVS GPU codec, `efSearch` tuning, LTR feature-vector caching). See §11.3. | Medium → **Resolved** | Low |
 | A5 | Catalog ceiling **1M SKUs per customer** | High | Medium |
 | A6 | Scope flattening strategy **D** (index only filter/facet/sort axes) | **Confirmed by Ajay** | High |
 | A7 | English + Spanish; Spanish cross-lingual is a differentiator, not the thesis | Medium | Low |
@@ -630,6 +630,102 @@ schema's existing `stored="true"` decision on `text_vector`/`image_vector` is co
 load-bearing — do not remove `stored="true"` from either vector field as a storage
 optimization; doing so would silently break every subsequent atomic price/inventory
 update on any document that has a vector.
+
+### 11.3 Migration outcome — Solr 9.10.1 → 10.0.0 (2026-08-11)
+
+**A4 falsified, project moved to Solr 10.0.0.** §11.1 established that `querqy-solr` was
+already incompatible with the pinned Solr 9.10.1 (built against Solr 9.8.0 / Lucene 9.8.0,
+four minors behind 9.10.1's bundled Lucene 9.12.3). The stated reason for avoiding Solr 10
+— "Querqy is version-coupled and Solr 10 is too new for it" — never held: Querqy was
+already unsupported on the version this project had pinned. There was therefore no
+Querqy-compatibility cost to moving to Solr 10, and Solr 10 brings vector-search
+improvements relevant to this design's `IndexAdapter`/vector layer (scalar-quantized
+dense vectors, a cuVS GPU codec, `efSearch` tuning, and LTR feature-vector caching in both
+query phases). Ajay decided to move to Solr 10.0.0.
+
+**Step 0 re-investigation — does the Solr-10 move recover Querqy?** No. Before migrating,
+this question was re-checked specifically because `querqy-lucene` (the lower-level
+rewriting engine, not the Solr integration) has continued shipping newer releases after
+`querqy-solr` stopped. The Maven Central *search* API (`search.maven.org`) initially
+returned an incomplete picture (capped/stale index, no versions past `5.9.lucene980.0` for
+either artifact); the canonical source — `repo1.maven.org`'s directory listing and each
+artifact's `maven-metadata.xml` — tells the real story:
+
+- `org.querqy:querqy-solr` — **latest is still `5.9.lucene980.0`** (`lastUpdated
+  20250228113303`). This is the artifact that actually registers Solr's `QParserPlugin`
+  and is what assumption A4 depended on. Its POM declares
+  `<solr.version>9.8.0</solr.version>`. No release exists past this one — nothing for
+  Lucene 9.9–9.12, and nothing for Lucene 10 / Solr 10.
+- `org.querqy:querqy-lucene` — **latest is `5.12.lucene1040.0`** (`lastUpdated
+  20260731112017`), whose POM declares `<lucene.version>10.4.0</lucene.version>` — this
+  *is* a genuine Lucene 10 build. But `querqy-lucene` is the core query-rewriting engine
+  only; its artifact contains no `QParserPlugin` and no Solr wiring (confirmed by listing
+  its jar/POM contents — no Solr classpath dependency). It cannot be dropped into
+  `solrconfig.xml` as a query parser on its own.
+
+**Conclusion: the Solr 10 migration does not recover the merchandising rule engine.**
+Querqy's project has forked its release cadence — the core rewriting library
+(`querqy-lucene`) kept pace with Lucene through 10.4.0, but the Solr integration layer
+(`querqy-solr`) has not been updated since February 2025 and remains stuck on Solr 9.8.0.
+Querqy stays unavailable on Solr 10.0.0 for exactly the reason it was unavailable on
+9.10.1 — no maintained `QParserPlugin` build exists for either version. §11.1's fallback
+recommendation (native `ManagedSynonymGraphFilterFactory` + payload boosting + rule
+evaluation in the `query/` pipeline stages, or a from-scratch Solr wiring layer built
+against `querqy-lucene` 5.12.lucene1040.0/Lucene 10.4.0) still stands and was **not**
+attempted in this task — that is separate work.
+
+**Migration execution.** Solr 10.0.0 was installed alongside the existing 9.10.1 (which
+was left intact as the rollback path, not deleted). `ops/bin/setup-solr.sh`,
+`ops/bin/start-dev.sh`, and `ops/bin/stop-dev.sh` were updated to reference
+`solr-10.0.0`; `ops/solr/configsets/catalog/conf/solrconfig.xml`'s
+`<luceneMatchVersion>` was bumped from `9.10.1` to `10.0.0`. No other schema or config
+change was made — this was a like-for-like migration, not a feature adoption; scalar
+quantization and the cuVS codec are deliberately deferred to a follow-up task with its own
+measurement.
+
+**CLI syntax change found.** Solr 10's `bin/solr start` no longer accepts `-c` to launch
+SolrCloud mode; SolrCloud (with embedded ZooKeeper in dev) is now the *default* mode, and
+the old standalone mode is opt-in via `--user-managed`. `ops/bin/start-dev.sh`'s
+`"${SOLR_HOME}/bin/solr" start -c -p 8983` was changed to
+`"${SOLR_HOME}/bin/solr" start -p 8983`. `bin/solr zk upconfig` syntax was unchanged
+(`-n`/`-d`/`-z` all worked as before).
+
+**Collection creation.** `catalog_test_v1` was created against the Solr-10-hosted
+`catalog` configset with `action=CREATE&numShards=1&replicationFactor=1`. The response
+body was inspected (not just the HTTP status, per this project's standing rule that Solr
+reports schema errors in the body) and came back clean: `"status":0`,
+`"core":"catalog_test_v1_shard1_replica_n1"` — no schema errors.
+
+**Test suite result: all 66 default tests pass on Solr 10.0.0, unchanged.**
+`uv run pytest -v` → `66 passed, 3 deselected in 3.71s`. `uv run ruff check .` →
+`All checks passed!`. No source or test changes were required — this configset and the
+adapter code are Solr-10-clean as-is.
+
+**Spike S1 (Querqy) — before/after.** Unchanged failure, as expected (Step 0 above
+established no compatible artifact exists to install):
+
+```
+FAILED tests/spikes/test_spike_s1_querqy.py::test_querqy_queryparser_is_registered
+AssertionError: querqy parser not available: HTTP 400 —
+{"error":{"msg":"invalid query parser 'querqy' for query 'shoe'","code":400}}
+```
+
+**Spike S3 (price filter latency + vector survival) — before/after:**
+
+| Metric | Solr 9.10.1 (baseline) | Solr 10.0.0 |
+|---|---|---|
+| p50 | 0.8 ms | 1.1–1.3 ms (two runs) |
+| p95 | 7.9 ms | 4.9–15.7 ms (two runs) |
+| Vector survives atomic update | 384/384 | 384/384 |
+
+Both Solr-10 runs stayed well inside the 50 ms p95 budget from spec §11.2; the small
+increase in absolute latency is consistent with run-to-run JIT/OS noise at this scale (50k
+docs, single local node) rather than a regression — p95 varied by more than 3× between two
+consecutive Solr-10 runs (15.7 ms vs 4.9 ms) with no code change between them. Nothing
+here indicates Solr 10 made the docValues-only fast lane slower; a 1M-SKU re-run (already
+flagged as a follow-up in §11.2 regardless of Solr version) is the right way to get a
+non-noisy number. The vector-survival guarantee (`stored="true"` required on vector
+fields, or atomic updates destroy them) holds identically on Solr 10.
 
 **Recommendation.** No schema or design change needed at 50k scale. Re-run this same
 spike at ~1M documents (A5 ceiling) before final sign-off on the docValues-only price

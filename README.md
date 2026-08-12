@@ -12,9 +12,9 @@ truth; Solr is a disposable projection rebuilt via blue/green alias swap.
 ## Prerequisites
 
 - Python 3.12 via `uv` (system Python 3.14 is too new for several ML wheels)
-- Java 21 via `brew install openjdk@21` (Solr 9 is not tested on Java 25)
+- Java 21 via `brew install openjdk@21` (Solr 10's minimum supported Java version)
 - PostgreSQL 17 via `brew install postgresql@17`
-- Apache Solr 9.10.1 — installed by `ops/bin/setup-solr.sh`
+- Apache Solr 10.0.0 — installed by `ops/bin/setup-solr.sh`
 
 ## Getting started
 
@@ -25,7 +25,7 @@ uv sync
 
 # create the test collection (first run only)
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21
-~/opt/solr-9.10.1/bin/solr zk upconfig -n catalog -d ops/solr/configsets/catalog -z localhost:9983
+~/opt/solr-10.0.0/bin/solr zk upconfig -n catalog -d ops/solr/configsets/catalog -z localhost:9983
 curl -s "http://localhost:8983/solr/admin/collections?action=CREATE&name=catalog_test_v1&numShards=1&replicationFactor=1&collection.configName=catalog"
 
 uv run pytest -v          # regression suite (spikes excluded)
