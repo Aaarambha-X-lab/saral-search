@@ -122,6 +122,32 @@ Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Ap
 - 🔴 **Scalar quantization is blocked** on Solr 10.0.0 — `DenseVectorField` references no
   ScalarQuantized format. See spec §3.6.1 for the probe.
 
+**Recall@K on the same corpus** (`tools/eval_recall.py`, spec §3.9) — answers what nDCG cannot:
+*is the right answer in the pool at all*, which is the only question that gates a reranker.
+
+| recall@50, grade ≥ 2 | |
+|---|---|
+| lexical `all` *(the default)* | **0.133** |
+| lexical `all_partial` | 0.494 |
+| lexical `any` | 0.613 |
+| vector | 0.575 |
+| **fusion RRF** | **0.645** |
+
+- 🟢 **FIXED 2026-08-12: the default is now `all_partial`.** It was `all` (mm=100%), which returned
+  ZERO documents for 133 of 191 real queries (70%).
+  `mm=100%` demands every term appear in a title, which long queries never satisfy — trap #6 in a
+  second form. Scoped honestly: 74% zero for >3-word queries, 35% for ≤3 words, and ESCI queries
+  average 6.2 words, so real traffic will be less severe. Changing the default is **open question
+  §8.5**, resolved in favour of parity. `any` scores 0.119 higher on recall@50 but abandons
+  MatchAll semantics. Pinned by `tests/query/test_match_mode_default.py`.
+- 🟢 **Reranking is gated GO, at pool depth 50.** 84.8% of queries already hold an Exact document
+  in the top 50. But its value is **reordering, not widening**: 79.6% already have one in the top
+  10, so widening 10 → 50 gains just +5.2pp, and depth 200 adds +3.2pp for 4× the inference.
+- 🟢 Fusion RRF wins at every depth on a metric independent of nDCG. Vector's distinct
+  contribution is **coverage** — 0 zero-result queries against lexical's 5.
+- ⚠️ The corpus **is** the judged set (4,998 products = 4,998 judged docs), so production recall
+  will be lower. This ranks configurations; it is not a production recall claim.
+
 ## Deliberately not built
 
 - **LTR** — needs real click traffic. A model trained on synthetic clicks is a model of nothing.

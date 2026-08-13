@@ -64,9 +64,16 @@ maps onto edismax's `mm`.
 | MatchAll (default) | `mm=100%` | ✅ 1 hit |
 | MatchAny | `mm=1` | ✅ 3 hits |
 | MatchPartial | `mm=2` (tune per "Match At Least") | ✅ 2 hits |
-| **MatchAllPartial** *(Oracle's recommended catalog mode)* | Two-pass: `mm=100%`, fall back to `mm=2` on zero results | 🔨 build |
+| **MatchAllPartial** *(Oracle's recommended catalog mode)* | Two-pass: `mm=100%`, fall back to `mm=1` on zero results | ✅ built, §3.8 |
 
 MatchPartialMax and MatchAllAny are deferred — no evidence they are load-bearing.
+
+🟢 **MatchAll was the wrong default, and was replaced on 2026-08-12.** Measured in §3.9:
+`match_mode="all"` returned zero documents for **133 of 191** real shopper queries. Oracle
+recommends MatchAllPartial as the catalogue mode for exactly this reason, and that is now the
+default on `QueryInput` and `SearchRequest`. `RetrievalPlan` deliberately keeps `all`: the engine
+contract stays policy-free and `RetrieveStage` always sets the mode explicitly. Pinned by
+`tests/query/test_match_mode_default.py`. Decision recorded at §8 question 5.
 
 ### 3.2 B — Ranking modules → multi-clause `sort`
 
@@ -390,8 +397,86 @@ visible in `diag.stages`, and recorded as `diag.notes["match_fallback"]`.
 answers 200 with the sort silently discarded. This is deliberately a hard failure until
 application-layer fusion lands in Phase 2.
 
-⚠️ `nterms_i` is indexed and mapped but **nothing populates it** — the Nterms module is inert until
-the indexer writes a term count.
+✅ `nterms_i` is now populated by `mapping._term_count` — a document-side approximation of Endeca's
+per-query matched-term count, which Solr cannot sort on without a custom value source. Approximate
+and documented as such, rather than the previous state where the field was indexed, mapped, and
+silently zero for every document.
+
+### 3.9 Recall@K — the gate for reranking, 2026-08-12
+
+`tools/eval_recall.py`. Measured against the same 4,998 products and 5,482 human judgements as
+§3.7.0, driving `SolrAdapter` directly.
+
+**Why a second metric.** nDCG@10 answers *"is the order good"*. It cannot answer *"is the right
+answer present at all"*, and only the second question gates a cross-encoder reranker: a reranker
+reorders the candidates retrieval already found and cannot conjure one the pool never contained.
+Building a reranker on a pool that lacks the answer measures as a null result and teaches nothing.
+
+Verified precondition: all 4,998 distinct judged documents are in the index, so recall of 1.0 is
+reachable. A recall number computed against judgements whose documents were never indexed is
+bounded below 1 for reasons unrelated to retrieval.
+
+| recall@K, grade ≥ 2 | @10 | @24 | @50 | @100 | @200 |
+|---|---|---|---|---|---|
+| lexical `all` | 0.103 | 0.124 | **0.133** | 0.136 | 0.138 |
+| lexical `all_partial` | 0.272 | 0.401 | 0.494 | 0.558 | 0.589 |
+| lexical `any` | 0.320 | 0.493 | 0.613 | 0.686 | 0.721 |
+| vector | 0.316 | 0.451 | 0.575 | 0.644 | 0.704 |
+| **fusion RRF** | **0.342** | **0.510** | **0.645** | **0.715** | **0.756** |
+
+#### 🔴 The default match mode returns nothing for 70% of real queries
+
+**`match_mode="all"` returns ZERO documents for 133 of 191 queries.** This is the default on both
+`QueryInput` and `RetrievalPlan`, so it is what ships.
+
+| | zero-result queries |
+|---|---|
+| `all` (**the default**) | **133 / 191 (70%)** |
+| `all_partial` | 5 / 191 |
+| `any` | 5 / 191 |
+| fusion RRF | 0 / 191 |
+
+`# 2 pencils not sharpened` → `all` 0 hits, `any` 1,294. `!awnmower tires without rims` → 0 / 261.
+
+This is trap #6 (`mm` vs boolean operators) in a second form. There it broke synonyms; here it is
+the plain default on ordinary multi-word queries — `mm=100%` requires every term to appear in a
+title, which long natural-language queries never satisfy.
+
+**Scoped honestly.** ESCI queries are long: mean 6.2 words, only 10% are ≤3 words, and real
+commerce traffic skews far shorter. Split by length: **74% zero for >3 words, 35% for ≤3 words.**
+The magnitude is inflated relative to typical traffic; the direction is not.
+
+**`all_partial` is not simply the best of both.** At 0.494 recall@50 it is *worse than plain `any`*
+(0.613): when the strict first pass succeeds it returns a narrow set, so the fallback never fires.
+
+#### The reranker verdict — pool depth 50
+
+Average recall understates reranker headroom: each query has ~17 relevant documents, but a 24-row
+page needs the *best* one at position 1, not all 17. The gating question is whether the pool
+contains anything worth promoting.
+
+| ≥1 Exact (grade 3) in top-K, fusion RRF | @10 | @24 | @50 | @100 | @200 |
+|---|---|---|---|---|---|
+| fraction of queries | 0.796 | 0.822 | **0.848** | 0.859 | 0.880 |
+
+🟢 **Build the reranker, at pool depth 50.** 84.8% of queries already have an Exact document inside
+the top 50 — five in six have something to promote.
+
+🟡 **Its value is reordering, not widening.** 79.6% of queries already have an Exact in the top 10;
+widening 10 → 50 gains only **+5.2pp**. Pool depth is not the bottleneck.
+
+🔴 **Do not retrieve deeper than 50.** Depth 200 adds +3.2pp for 4× the cross-encoder inference —
+and cross-encoder cost is linear in pool size.
+
+**Corroboration, on a metric independent of nDCG:** fusion RRF wins at every depth and both
+relevance thresholds, and vector alone loses to lexical `any` at every depth (0.575 vs 0.613) —
+both consistent with §3.7.0. Vector's distinct contribution is coverage: **0 zero-result queries
+against lexical's 5**.
+
+⚠️ **The corpus IS the judged set** — 4,998 products, 4,998 distinct judged documents, so every
+indexed document was judged for some query. Production catalogues are mostly irrelevant to any
+given query, so real recall will be lower. This ranks configurations against each other; it is not
+a production recall claim.
 
 ---
 
@@ -521,7 +606,7 @@ defects this way and where no mocks are used.
 ## 8. Open questions
 
 1. ~~Q3~~ **Resolved** — reframed as a migration instrument (§3.2.1). Still useful to know which stack your deployments ran, to seed realistic parity fixtures.
-2. **Q1 — STILL OPEN, and it is a product question, not an engineering one.** Do Endeca buyers actually want the differentiator track, or "exactly what we had, but supported"? Nothing in this repo can answer it. Worth noting the differentiator now has a measured number behind it (§3.7.1: vector beats lexical by +0.206 nDCG@10, and answers vocabulary-mismatch queries lexical scores zero on), so the conversation can at least be had with evidence.
+2. **Q1 — STILL OPEN, and it is a product question, not an engineering one.** Do Endeca buyers actually want the differentiator track, or "exactly what we had, but supported"? Nothing in this repo can answer it. ⚠️ This entry previously cited §3.7.1's "+0.206 nDCG@10" as evidence for the differentiator. **That number is retracted (§3.7.0)** — on human judgements vector *loses* to lexical by 0.035. What survives is narrower and should be argued as such: fusion beats lexical by +0.010, and the vector branch returns results for every query where lexical returns none (§3.9: 0 zero-result queries against 5). The differentiator's measured value today is **coverage, not ranking**.
 3. ~~**Dimension search: second index or autocomplete?**~~ **ANSWERED 2026-08-12 — autocomplete over the existing index. Do not build a second index.**
 
    Measured on the existing collection via `SolrAdapter.terms()`: **106 terms returned with a
@@ -544,3 +629,25 @@ defects this way and where no mocks are used.
 
    Exclusivity is deliberately scoped to the group so a winning banner rule cannot silently cancel
    an unrelated pin. Implemented in `RuleEngine.apply`, covered by `tests/rules/test_priority.py`.
+5. ~~**What should the default `match_mode` be?**~~ **ANSWERED 2026-08-12 — `all_partial`.**
+
+   Changed on `QueryInput` and `SearchRequest`; `RetrievalPlan` keeps `all`, because the engine
+   contract must stay policy-free and `RetrieveStage` always sets the mode explicitly. Pinned by
+   `tests/query/test_match_mode_default.py`. Chosen over `any` despite `any` scoring 0.119 higher
+   on recall@50: `all_partial` is Oracle's recommended catalogue mode and preserves MatchAll
+   semantics, and this product is a migration instrument (§3.2.1). Trading parity semantics for a
+   recall number would trade away the thing being sold. The original framing follows.
+
+   🔴 **Was open —** Measured in §3.9: the current
+   default `all` returns **zero documents for 133 of 191** real shopper queries. Three candidates:
+
+   | Default | recall@50 | zero-result queries | Character |
+   |---|---|---|---|
+   | `all` *(today)* | 0.133 | 133 / 191 | Precise, and usually empty |
+   | `all_partial` | 0.494 | 5 / 191 | Oracle's recommended catalog mode; strict when strict works |
+   | `any` | 0.613 | 5 / 191 | Best recall, weakest precision |
+
+   Not merely an engineering choice: `all_partial` preserves Endeca parity semantics (it *is* the
+   parity mode), while `any` scores better on this judged set. **Parity and relevance disagree
+   here**, which is exactly the tension §3.2.1 says the migration instrument exists to surface.
+   Blocked on a product decision, not on code — the two-pass mechanism is already built (§3.8).

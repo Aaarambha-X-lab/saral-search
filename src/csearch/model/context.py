@@ -2,6 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from csearch.experience.trigger import PageType
 from csearch.model.plan import (
     Fusion,
     MatchMode,
@@ -19,8 +20,18 @@ class QueryInput(BaseModel):
     site_id: str
     locale: str
     channel: str = "web"
+    # Resolved BEFORE the pipeline runs. page_type and nav_state will come from
+    # SEO URL resolution once that exists; until then the storefront supplies
+    # them (design §5). `profile` is a user segment RECEIVED from the commerce
+    # platform -- never computed here (behaviour model §5).
+    page_type: PageType = "search"
+    nav_state: tuple[str, ...] = ()
+    profile: str | None = None
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
-    match_mode: MatchMode = "all"
+    # all_partial, not all: `all` is mm=100% and answered NOTHING for 133 of 191
+    # real shopper queries. Two passes -- strict, then loosened only on zero
+    # results -- keeps MatchAll semantics while still returning something.
+    match_mode: MatchMode = "all_partial"
     # An embedded query. Present means "also run the vector branch and fuse";
     # absent means a single lexical branch, which is the cheap default.
     query_vector: list[float] = Field(default_factory=list)

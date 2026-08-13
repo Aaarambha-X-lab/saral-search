@@ -141,6 +141,11 @@ def test_all_partial_does_not_fall_back_when_the_strict_pass_hit():
 def test_plain_all_never_falls_back():
     adapter = _RecordingAdapter(strict_total=0)
     ctx = _fallback_ctx()
+    # Set EXPLICITLY. This test is about `all`, not about whatever the default
+    # happens to be -- and the default moved to `all_partial` on 2026-08-12
+    # after `all` was measured returning zero for 133 of 191 real queries.
+    # Relying on the default made this test silently change meaning.
+    ctx.input.match_mode = "all"
     out = RetrieveStage(adapter, "catalog_test_v1").run(ctx)
     assert adapter.modes == ["all"]
     assert out.output.results.total == 0

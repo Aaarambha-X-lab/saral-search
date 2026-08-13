@@ -34,6 +34,11 @@ packages = ["src/csearch"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repo root must be importable: tests/api/*.py do `from tests.api.conftest
+# import TENANT`, and tests/test_ndcg_harness.py imports `tools`. Without this,
+# `uv run pytest` fails to COLLECT 5 modules -- a red suite that says nothing
+# about the code. Found 2026-08-12.
+pythonpath = ["."]
 addopts = "-m 'not spike' --strict-markers"
 markers = [
     "live: requires local Postgres and/or Solr running",

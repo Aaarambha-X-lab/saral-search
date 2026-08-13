@@ -1,7 +1,9 @@
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from csearch.experience.trigger import PageType
 from csearch.model.plan import MatchMode, SortClause
 from csearch.rules.model import Condition, Effect
 
@@ -21,7 +23,16 @@ class SearchRequest(BaseModel):
     q: str
     site_id: str = "US"
     locale: str = "en-US"
-    match_mode: MatchMode = "all"
+    # The page trigger. The system resolves WHICH page renders; the client only
+    # says where the shopper is (design §4).
+    page_type: PageType = "search"
+    nav_state: list[str] = Field(default_factory=list)
+    profile: str | None = None
+    # all_partial, not all. Measured: `all` (mm=100%) returned ZERO documents
+    # for 133 of 191 real shopper queries, because long natural-language queries
+    # never contain only title terms. See tests/query/test_match_mode_default.py
+    # for the numbers and why `any` was not chosen instead.
+    match_mode: MatchMode = "all_partial"
     semantic: bool = False
     sort_stack: list[SortClause] = Field(default_factory=list)
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
@@ -40,6 +51,27 @@ class SearchResponse(BaseModel):
     # Diagnostics are part of the contract, not a debug flag. A merchandiser
     # must be able to ask "why is this product first" and get an answer.
     diag: dict[str, Any] = Field(default_factory=dict)
+
+
+class PageRequest(BaseModel):
+    """An authored page, identified by its TRIGGER rather than by an id.
+
+    `tenant_id` is absent on purpose: a client that can name its own tenant can
+    write another tenant's merchandising.
+
+    Status defaults to draft, so POSTing a page never publishes it.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    site_id: str
+    page_type: PageType = "search"
+    nav_state: list[str] = Field(default_factory=list)
+    profile: str | None = None
+    zones: dict[str, list[dict]] = Field(default_factory=dict)
+    status: Literal["draft", "active", "archived"] = "draft"
+    start_time: datetime | None = None
+    end_time: datetime | None = None
 
 
 class RuleRequest(BaseModel):
