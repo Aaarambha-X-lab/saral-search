@@ -1,3 +1,4 @@
+from csearch.audit.model import Actor
 from csearch.experience.model import Page
 from csearch.experience.registry import CartridgeRegistry, validate_page
 from csearch.experience.repository import PageRepository
@@ -27,19 +28,26 @@ class PageService:
         self._pages = pages
         self._registry = registry
 
-    def save(self, page: Page) -> Page:
-        """Validate, THEN write.
+    def save(self, page: Page, actor: Actor) -> Page:
+        """Validate, THEN write, and record WHO.
+
+        `actor` is required rather than defaulted. An audit entry with an
+        unknown actor answers none of the questions an audit exists to answer,
+        and a default would make "we could not determine who" indistinguishable
+        from a real one.
 
         The order is the whole point. A store that has already been written to
         cannot be un-written by raising afterwards, so a validate-after-write
         version would leave exactly the broken page this class exists to refuse.
         """
         validate_page(page, self._registry)
-        self._pages.put(page)
+        self._pages.put(page, actor=actor)
         return page
 
-    def delete(self, tenant_id: str, site_id: str, trigger: PageTrigger) -> None:
+    def delete(
+        self, tenant_id: str, site_id: str, trigger: PageTrigger, actor: Actor
+    ) -> None:
         """Removal needs no validation, but it belongs here anyway: a caller that
         had to reach past the service to delete would soon reach past it to
         write."""
-        self._pages.delete(tenant_id, site_id, trigger)
+        self._pages.delete(tenant_id, site_id, trigger, actor=actor)

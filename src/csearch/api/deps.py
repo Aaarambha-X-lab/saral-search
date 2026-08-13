@@ -3,6 +3,7 @@ import pathlib
 from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
+from csearch.audit.log import PostgresAuditLog
 from csearch.auth.service import AuthService
 from csearch.auth.store import PostgresApiKeyStore
 from csearch.experience.registry import default_registry
@@ -87,7 +88,8 @@ class Services:
         self.synonyms = SynonymStore(self.engine)
         # Typed as the Protocol, not the class, so replacing the backing store
         # is a one-line change here and nothing downstream moves.
-        self.pages: PageRepository = PostgresPageStore(self.engine)
+        self.audit = PostgresAuditLog(self.engine)
+        self.pages: PageRepository = PostgresPageStore(self.engine, audit=self.audit)
         # The ONE validated write path. Every writer -- the API and the
         # workbench -- goes through this rather than touching `pages` directly.
         self.page_service = PageService(self.pages, default_registry())

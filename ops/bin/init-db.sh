@@ -23,6 +23,7 @@ import sys
 from sqlalchemy import create_engine, inspect
 
 from csearch.fragments.schema import metadata
+import csearch.audit.schema  # noqa: F401  -- registers audit_log on `metadata`
 import csearch.auth.schema  # noqa: F401  -- registers api_keys on `metadata`
 import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `metadata`
 import csearch.experience.schema  # noqa: F401  -- registers pages on the same `metadata`

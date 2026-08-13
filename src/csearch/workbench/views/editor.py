@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from csearch.audit.model import Actor
 from csearch.experience.model import Page, PageStatus
 from csearch.experience.registry import default_registry
 from csearch.experience.templates import UnknownTemplateError, default_templates
@@ -189,7 +190,7 @@ def save(request):
     )
 
     try:
-        services().page_service.save(page)
+        services().page_service.save(page, actor=Actor.workbench(request.user.get_username()))
     except Exception as exc:
         # The merchandiser's input is what is wrong, and the message names the
         # zone and index -- "a cartridge is invalid" is not actionable on a page
@@ -210,7 +211,9 @@ def save(request):
 def delete(request):
     ctx = WorkbenchContext.build(request)
     trigger = _trigger(request, ctx)
-    services().page_service.delete(ctx.tenant, ctx.site, trigger)
+    services().page_service.delete(
+        ctx.tenant, ctx.site, trigger, actor=Actor.workbench(request.user.get_username())
+    )
     messages.success(request, f"deleted {trigger.key()}")
     return redirect(
         f"{reverse('workbench_tree')}?{ctx.query(page_type=trigger.page_type)}"

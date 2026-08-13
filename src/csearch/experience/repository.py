@@ -1,5 +1,6 @@
 from typing import Protocol, runtime_checkable
 
+from csearch.audit.model import Actor
 from csearch.experience.model import Page
 from csearch.experience.trigger import PageTrigger
 
@@ -24,7 +25,7 @@ class PageRepository(Protocol):
     arguments still passes. It is a smoke test, not a contract.
     """
 
-    def put(self, page: Page) -> None: ...
+    def put(self, page: Page, actor: Actor | None = None) -> None: ...
 
     def get_by_trigger(
         self, tenant_id: str, site_id: str, trigger: PageTrigger
@@ -39,4 +40,6 @@ class PageRepository(Protocol):
     # shopper.
     def list_all(self, tenant_id: str, site_id: str) -> list[Page]: ...
 
-    def delete(self, tenant_id: str, site_id: str, trigger: PageTrigger) -> None: ...
+    def delete(
+        self, tenant_id: str, site_id: str, trigger: PageTrigger, actor: Actor | None = None
+    ) -> None: ...

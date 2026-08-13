@@ -17,6 +17,7 @@ from csearch.api.schemas import (
     SearchResponse,
     SynonymRequest,
 )
+from csearch.audit.model import Actor
 from csearch.auth.model import Principal, Scope
 from csearch.auth.service import (
     AuthenticationError,
@@ -48,7 +49,12 @@ HEALTH_REQUIRED_TABLES = frozenset(
 
 # Written by ingestion and read by an operator, never by a query stage. Its
 # absence breaks the feed, which reports its own errors loudly.
-HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments"})
+# `audit_log` is deliberately NOT required: search must keep serving if the
+# trail is unavailable, and its absence is loud rather than silent -- every
+# write fails, rather than quietly going unrecorded. Reconsider if a customer's
+# compliance regime says "no write without an audit record", which is a real
+# posture but a different one.
+HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments", "audit_log"})
 
 
 def services() -> Services:
@@ -287,7 +293,7 @@ def create_app() -> FastAPI:
         )
         page = Page(tenant_id=who.tenant_id, trigger=trigger, **body)
         try:
-            services().page_service.save(page)
+            services().page_service.save(page, actor=Actor.api_key(who.key_id or "unknown"))
         except Exception as exc:
             # 422, not 500: the merchandiser's input is what is wrong.
             raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -42,6 +42,7 @@ def db(engine):
     live in the same database (see csearch/workbench/settings.py) and must
     survive; tests/workbench/test_shared_test_database.py asserts that they do.
     """
+    import csearch.audit.schema  # noqa: F401 -- registers `audit_log`
     import csearch.auth.schema  # noqa: F401 -- registers `api_keys`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
     import csearch.rules.schema  # noqa: F401 -- registers `rules` + `synonyms`
@@ -78,8 +79,12 @@ class InMemoryPageRepository:
 
     def __init__(self) -> None:
         self._pages: dict[tuple[str, str, str], object] = {}
+        # What was written and by whom, so a test can assert the actor reached
+        # the store without needing Postgres.
+        self.audited: list = []
 
-    def put(self, page) -> None:
+    def put(self, page, actor=None) -> None:
+        self.audited.append(("put", page.trigger.key(), actor))
         self._pages[(page.tenant_id, page.site_id, page.trigger.key())] = page
 
     def get_by_trigger(self, tenant_id: str, site_id: str, trigger):
@@ -105,7 +110,8 @@ class InMemoryPageRepository:
             key=lambda p: p.trigger.key(),
         )
 
-    def delete(self, tenant_id: str, site_id: str, trigger) -> None:
+    def delete(self, tenant_id: str, site_id: str, trigger, actor=None) -> None:
+        self.audited.append(("delete", trigger.key(), actor))
         self._pages.pop((tenant_id, site_id, trigger.key()), None)
 
 

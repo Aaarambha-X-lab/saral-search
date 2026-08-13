@@ -242,3 +242,22 @@ def test_a_PAGE_pin_actually_reorders_real_search_results(db, client, seeded):
     assert new_order[0] == "acme!US!S2", (
         f"the page's pin did not reach retrieval; order is still {new_order}"
     )
+
+
+def test_a_page_write_through_the_API_is_AUDITED_against_the_key(client, services, db):
+    """End to end: the actor recorded is the API key that made the call.
+
+    The store-level tests build their own actor. This is the one that proves the
+    API threads the real credential through -- an endpoint that passed
+    Actor.system("api") would satisfy every other test and record nothing
+    useful.
+    """
+    assert client.put("/pages", json=_page_body(), headers=HDR).status_code == 204
+
+    events = services.audit.history("acme", object_type="page")
+    assert len(events) == 1
+    event = events[0]
+    assert event.actor_kind.value == "api_key"
+    # The key id is the public half of the credential the client is carrying.
+    assert event.actor_id == client.headers["Authorization"].split("_")[2]
+    assert event.after["zones"]["top"][0]["headline"] == "Winter sale"

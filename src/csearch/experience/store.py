@@ -1,6 +1,8 @@
 from sqlalchemy import Engine, select
 from sqlalchemy.dialects.postgresql import insert
 
+from csearch.audit.log import NullAuditLog, now
+from csearch.audit.model import Action, Actor, AuditEvent
 from csearch.experience.model import Page
 from csearch.experience.schema import pages
 from csearch.experience.trigger import PageTrigger
@@ -19,10 +21,13 @@ class PostgresPageStore:
     is -- do not let staleness arrive by accident.
     """
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, audit=None) -> None:
         self._engine = engine
+        # The audit sink writes INSIDE this store's transaction, which is the
+        # only way a change and its record commit together.
+        self._audit = audit or NullAuditLog()
 
-    def put(self, page: Page) -> None:
+    def put(self, page: Page, actor: Actor | None = None) -> None:
         payload = page.model_dump(mode="json")
         stmt = (
             insert(pages)
@@ -46,7 +51,37 @@ class PostgresPageStore:
             )
         )
         with self._engine.begin() as conn:
+            # Read the previous state INSIDE the transaction, so "before" is
+            # what this write actually replaced rather than whatever happened to
+            # be there a moment earlier.
+            before = self._payload_of(conn, page.tenant_id, page.site_id, page.trigger.key())
             conn.execute(stmt)
+            if actor is not None:
+                self._audit.record(
+                    conn,
+                    AuditEvent.of(
+                        actor=actor,
+                        tenant_id=page.tenant_id,
+                        action=Action.UPDATE if before else Action.CREATE,
+                        object_type="page",
+                        object_id=page.trigger.key(),
+                        at=now(),
+                        before=before,
+                        after=payload,
+                        note=f"site={page.site_id}",
+                    ),
+                )
+
+    @staticmethod
+    def _payload_of(conn, tenant_id: str, site_id: str, trigger_key: str) -> dict | None:
+        row = conn.execute(
+            select(pages.c.payload).where(
+                pages.c.tenant_id == tenant_id,
+                pages.c.site_id == site_id,
+                pages.c.trigger_key == trigger_key,
+            )
+        ).first()
+        return row[0] if row else None
 
     def get_by_trigger(
         self, tenant_id: str, site_id: str, trigger: PageTrigger
@@ -98,7 +133,9 @@ class PostgresPageStore:
         with self._engine.connect() as conn:
             return [Page.model_validate(r[0]) for r in conn.execute(stmt)]
 
-    def delete(self, tenant_id: str, site_id: str, trigger: PageTrigger) -> None:
+    def delete(
+        self, tenant_id: str, site_id: str, trigger: PageTrigger, actor: Actor | None = None
+    ) -> None:
         """Hard delete, and idempotent.
 
         Unlike a RULE, which is disabled rather than deleted so an audit trail
@@ -113,4 +150,22 @@ class PostgresPageStore:
             pages.c.trigger_key == trigger.key(),
         )
         with self._engine.begin() as conn:
+            before = self._payload_of(conn, tenant_id, site_id, trigger.key())
             conn.execute(stmt)
+            # Only when something was actually removed: a delete of a page that
+            # was never there is not an event, and logging it would fill the
+            # trail with noise that hides the real deletions.
+            if actor is not None and before is not None:
+                self._audit.record(
+                    conn,
+                    AuditEvent.of(
+                        actor=actor,
+                        tenant_id=tenant_id,
+                        action=Action.DELETE,
+                        object_type="page",
+                        object_id=trigger.key(),
+                        at=now(),
+                        before=before,
+                        note=f"site={site_id}",
+                    ),
+                )
