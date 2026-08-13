@@ -236,14 +236,24 @@ The experiment *is* the trigger. Nothing else exists.
 4. **A segment sync mechanism is in scope; a segment *computation* engine is not.** That is a large
    scope reduction, and it should be stated plainly in the design.
 
-### 5.1a 🔴 nav_state resolves to a CATEGORY ID, not a string path
+### 5.1a A trigger matches on TEXT or on CATEGORY ID — both are supported
 
-**Ajay, 2026-08-13:** *"mens>shoes generates a category id."*
+**Ajay, 2026-08-13:** *"mens>shoes generates a category id"* … *"we use this
+based on text or category id, both."*
 
-The SEO URL resolves to a **category identifier**, and the trigger matches on that
-identifier. It does not match on the string segments. Our current model treats
-`nav_state` as a tuple of strings, which is a simplification of what actually
-happens:
+So it is not either/or, and an earlier version of this section had it wrong by
+saying the id replaces the path. A trigger may be authored **either** way:
+
+| Authored as | Matches | Use |
+|---|---|---|
+| **text path** `mens > shoes` | the navigation path | readable, survives a taxonomy id change |
+| **category id** `cat_4471` | the resolved category | stable, and collapses several URLs onto one page |
+
+The SEO URL resolves to both — a path AND a category identifier — and the
+trigger declares which of them it keys on. Combined with the match modes of
+§7.1 (exact · partial · any), the trigger space is two dimensions, not one.
+
+Our current model carries only the string tuple:
 
 ```
 /mens/shoes/running   ── SEO resolve ──►  category_id = cat_4471
