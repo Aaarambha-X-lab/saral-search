@@ -2,7 +2,9 @@ from pydantic import BaseModel
 
 from csearch.experience.model import (
     BannerCartridge,
+    BoostBuryWidget,
     Page,
+    PinnedProductsWidget,
     ProductCarouselCartridge,
     RichTextCartridge,
 )
@@ -72,6 +74,11 @@ def _build_default() -> CartridgeRegistry:
     registry.register("banner", BannerCartridge)
     registry.register("rich_text", RichTextCartridge)
     registry.register("product_carousel", ProductCarouselCartridge)
+    # Merchandising widgets. These were Effect kinds on rules; in the Endeca
+    # model they are widgets a merchandiser places on a page, and a page may
+    # carry several (behaviour model §4).
+    registry.register("pinned_products", PinnedProductsWidget)
+    registry.register("boost_bury", BoostBuryWidget)
     return registry
 
 

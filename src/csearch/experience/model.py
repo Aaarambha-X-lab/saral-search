@@ -2,7 +2,7 @@ import enum
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from csearch.experience.trigger import PageTrigger
 
@@ -93,3 +93,48 @@ class Page(BaseModel):
         if self.end_time is not None and when > self.end_time:
             return False
         return True
+
+
+class PinnedProductsWidget(BaseModel):
+    """Products fixed to the top of the results, in the order given.
+
+    A widget, not a rule effect. In Endeca a merchandiser pinned products BY
+    PLACING A WIDGET ON A PAGE, and a page could carry several -- which is why
+    this is modelled here and not as an Effect kind (behaviour model §4).
+
+    `doc_ids` is ordered and that order is the merchandiser's intent, so it is a
+    list rather than a set. `min_length=1` because a pin widget with nothing
+    pinned renders nothing and reports no error.
+    """
+
+    type: Literal["pinned_products"] = "pinned_products"
+    doc_ids: list[str] = Field(min_length=1)
+
+
+class BoostBuryWidget(BaseModel):
+    """Multiplicative nudges on documents matching field:value.
+
+    Multiplicative, not additive, so a boost cannot silently outweigh relevance
+    entirely on a query where every score happens to be small -- the same
+    argument as plan.Boost, which this eventually replaces.
+
+    A page may carry SEVERAL of these; that is the composition Endeca had, and
+    it happens within one page rather than across rules.
+
+    A factor of exactly 1.0 is refused: it is a no-op that looks like a
+    configured boost, and a merchandiser wondering why their boost does nothing
+    deserves the error at author time.
+    """
+
+    type: Literal["boost_bury"] = "boost_bury"
+    field: str = Field(min_length=1)
+    value: str = Field(min_length=1)
+    factor: float = Field(gt=0.0)
+
+    @model_validator(mode="after")
+    def _factor_must_do_something(self) -> "BoostBuryWidget":
+        if self.factor == 1.0:
+            raise ValueError(
+                "factor 1.0 is a no-op; use a factor above 1 to boost or below 1 to bury"
+            )
+        return self
