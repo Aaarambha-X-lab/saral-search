@@ -9,3 +9,7 @@ __pycache__/
 .venv/
 data/
 models/
+
+# collectstatic output for the workbench. Generated from wagtail's own assets
+# plus static/workbench/*; rebuilt by `manage.py collectstatic` on deploy.
+src/csearch/workbench/_static/

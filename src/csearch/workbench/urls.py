@@ -1,0 +1,28 @@
+"""URLs for the workbench.
+
+Mounted at /workbench, so every path here is relative to that. Django derives the
+prefix from the ASGI scope's root_path, which means nothing in this file names
+"/workbench" -- moving the mount is a one-line change in api/app.py.
+
+Wagtail's admin is included at `admin/` because the workbench needs its login,
+user management and permissions; our own screens sit alongside it rather than
+inside it, because they are not ModelAdmin forms.
+"""
+
+from django.urls import include, path
+from wagtail.admin import urls as wagtailadmin_urls
+from wagtail.documents import urls as wagtaildocs_urls
+
+from csearch.workbench.views import editor, inspector, tree
+
+urlpatterns = [
+    path("", inspector.home, name="workbench_home"),
+    path("inspector/", inspector.inspector, name="workbench_inspector"),
+    path("tree/", tree.tree, name="workbench_tree"),
+    path("editor/", editor.editor, name="workbench_editor"),
+    path("editor/save/", editor.save, name="workbench_editor_save"),
+    path("editor/delete/", editor.delete, name="workbench_editor_delete"),
+    path("picker/", editor.picker, name="workbench_picker"),
+    path("admin/", include(wagtailadmin_urls)),
+    path("documents/", include(wagtaildocs_urls)),
+]

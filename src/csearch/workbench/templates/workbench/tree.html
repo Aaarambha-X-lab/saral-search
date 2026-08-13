@@ -1,0 +1,68 @@
+{% extends "workbench/base.html" %}
+{% block title %}Trigger tree{% endblock %}
+
+{% block body %}
+<h1>Trigger tree</h1>
+<p class="sub">
+  The nav_state hierarchy. ● configured here · ○ inherits from an ancestor.
+  {{ total_pages }} page(s) configured for {{ ctx.tenant }}/{{ ctx.site }}.
+</p>
+
+<form class="controls" method="get">
+  <input type="hidden" name="site" value="{{ ctx.site }}">
+  <input type="hidden" name="as_of" value="{{ ctx.as_of_raw }}">
+  <input type="hidden" name="profile" value="{{ ctx.profile|default:'' }}">
+  <label>Page type
+    <select name="page_type" onchange="this.form.submit()">
+      {% for pt in page_types %}<option {% if pt == page_type %}selected{% endif %}>{{ pt }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Show
+    <select name="show" onchange="this.form.submit()">
+      {% for value, label in show_choices %}<option value="{{ value }}" {% if value == show %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Search path
+    <input name="q" value="{{ q }}" placeholder="mens&gt;sh" size="22">
+  </label>
+  <button type="submit">Filter</button>
+  <a class="btn ghost" href="{% url 'workbench_editor' %}?{{ ctx.query }}&amp;page_type={{ page_type }}">New page</a>
+</form>
+
+{% comment %} Default view is configured nodes plus their ancestors. A retailer has
+   thousands of category paths and a handful of configured pages; rendering the
+   full taxonomy is unusable and buries the few nodes that matter. {% endcomment %}
+<div class="tree">
+  {% for row in rows %}
+    <div class="tnode {% if not row.node.configured %}unconfigured{% endif %}" style="padding-left:{{ row.indent }}px">
+      <span class="dot">{% if row.node.configured %}●{% else %}○{% endif %}</span>
+      <span class="name">{{ row.node.label }}</span>
+
+      {% if not row.node.configured %}
+        <span class="meta">
+          {% if row.inherits_label %}→ inherits {{ row.inherits_label }}{% else %}no page above it{% endif %}
+        </span>
+      {% else %}
+        <span class="meta">
+          {{ row.node.widget_count }} widget{{ row.node.widget_count|pluralize }}
+          {% if row.node.never_published %}<span class="badge draft">⚠ never published</span>
+          {% else %}<span class="badge">{{ row.node.status }}</span>{% endif %}
+          {% if row.node.scheduled %}<span class="badge sched">⏱ scheduled</span>{% endif %}
+          {% if row.node.variant_count %}<span class="badge variant">{{ row.node.variant_count }} variant{{ row.node.variant_count|pluralize }}</span>{% endif %}
+        </span>
+      {% endif %}
+
+      <span class="links" style="display:flex;gap:8px;font-size:11px;margin-left:12px">
+        <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ row.nav_state|urlencode }}">resolve</a>
+        <a href="{% url 'workbench_editor' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ row.nav_state|urlencode }}">{% if row.node.configured %}edit{% else %}create{% endif %}</a>
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">
+      Nothing configured for this page type
+      {% if q %}matching “{{ q }}”{% endif %}.
+      {% if show != 'all' %}The filter is “{{ show }}” — try “all”.{% endif %}
+    </p>
+  {% endfor %}
+</div>
+{% endblock %}

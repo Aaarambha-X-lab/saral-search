@@ -3,7 +3,9 @@ import pathlib
 from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
+from csearch.experience.registry import default_registry
 from csearch.experience.repository import PageRepository
+from csearch.experience.service import PageService
 from csearch.experience.store import PostgresPageStore
 from csearch.feed.service import IngestService
 from csearch.fragments.precedence import PrecedenceConfig
@@ -24,6 +26,26 @@ from csearch.query.stages.spell import SpellStage
 from csearch.query.stages.synonyms import SynonymStage
 from csearch.rules.store import RuleStore, SynonymStore
 
+_INSTANCE: "Services | None" = None
+
+
+def get_services() -> "Services":
+    """The one Services for this process.
+
+    Lives here rather than in api/app.py because there are now TWO front ends in
+    the same process -- FastAPI and the mounted Wagtail workbench -- and each
+    keeping its own singleton would mean two SQLAlchemy engines, two connection
+    pools and two 450 MB ONNX sessions. The workbench calls this through
+    workbench/services.py; app.py calls it through its own `services()`.
+
+    Lazy rather than at import, so `manage.py migrate` and `collectstatic` do not
+    need Solr or the model directory to exist.
+    """
+    global _INSTANCE
+    if _INSTANCE is None:
+        _INSTANCE = Services(Settings())
+    return _INSTANCE
+
 
 class Services:
     """Process-wide singletons.
@@ -43,6 +65,9 @@ class Services:
         # Typed as the Protocol, not the class, so replacing the backing store
         # is a one-line change here and nothing downstream moves.
         self.pages: PageRepository = PostgresPageStore(self.engine)
+        # The ONE validated write path. Every writer -- the API and the
+        # workbench -- goes through this rather than touching `pages` directly.
+        self.page_service = PageService(self.pages, default_registry())
 
         self._ingest: IngestService | None = None
         self.embedder = None

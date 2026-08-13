@@ -67,3 +67,57 @@ def test_list_is_scoped_to_tenant(db):
     store = PostgresPageStore(db)
     store.put(_page())
     assert store.list_active("rival", "US") == []
+
+
+def test_list_all_includes_drafts_but_list_active_still_does_not(db):
+    """S2's tree exists partly to show the 'never published' badge, so it needs
+    drafts.
+
+    Both assertions matter. If list_active started returning drafts, the query
+    pipeline -- which calls it -- would serve unpublished pages to SHOPPERS. So
+    this pins that list_active did not widen, not merely that list_all works.
+    """
+    store = PostgresPageStore(db)
+    store.put(_page(page_id="live"))
+    store.put(_page(page_id="wip", status=PageStatus.DRAFT))
+    store.put(_page(page_id="old", status=PageStatus.ARCHIVED))
+
+    assert [p.trigger.nav_state[0] for p in store.list_all("acme", "US")] == [
+        "live",
+        "old",
+        "wip",
+    ]
+    assert [p.trigger.nav_state[0] for p in store.list_active("acme", "US")] == ["live"]
+
+
+def test_list_all_is_scoped_to_tenant_and_site(db):
+    """Trap #8: the tenant filter is a security boundary, and the tenancy tests
+    once covered rules but not products."""
+    store = PostgresPageStore(db)
+    store.put(_page())
+    store.put(_page(tenant_id="rival", page_id="theirs"))
+    assert [p.trigger.nav_state[0] for p in store.list_all("rival", "US")] == ["theirs"]
+    assert store.list_all("acme", "EU") == []
+
+
+def test_delete_removes_only_the_named_page(db):
+    store = PostgresPageStore(db)
+    store.put(_page(page_id="a"))
+    store.put(_page(page_id="b"))
+    store.delete("acme", "US", _trig("a"))
+    assert store.get_by_trigger("acme", "US", _trig("a")) is None
+    assert store.get_by_trigger("acme", "US", _trig("b")) is not None
+
+
+def test_delete_is_scoped_to_tenant(db):
+    """A delete that ignored tenancy would let one customer remove another's
+    pages -- the write-side of trap #8."""
+    store = PostgresPageStore(db)
+    store.put(_page())
+    store.delete("rival", "US", _trig("winter"))
+    assert store.get_by_trigger("acme", "US", _trig("winter")) is not None
+
+
+def test_delete_of_an_absent_page_is_not_an_error(db):
+    """Idempotent: a merchandiser double-clicking delete should not see a 500."""
+    PostgresPageStore(db).delete("acme", "US", _trig("never-existed"))

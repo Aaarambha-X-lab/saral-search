@@ -45,8 +45,13 @@ class PageStage:
 
         # Recorded even when nothing matched: "why is NO page showing?" needs an
         # answer as much as "why is THIS page showing?".
+        # KEYS, not the Candidate objects. diag is serialised into the /search
+        # response, so it must stay primitive: putting an internal dataclass here
+        # would make a public response shape depend on it. The per-candidate
+        # verdicts exist for the workbench Inspector, which calls the resolver
+        # directly and does not read diag.
         ctx.diag.notes["page_resolution"] = {
-            "considered": res.considered,
+            "considered": [c.key for c in res.considered],
             "matched": res.matched,
             "reason": res.reason,
         }

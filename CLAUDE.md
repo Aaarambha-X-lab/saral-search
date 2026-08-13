@@ -19,16 +19,29 @@ things that turned out to be false.
 ```bash
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
-uv run pytest                 # 265 tests
+./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
+uv run pytest                 # 525 tests
 uv run ruff check .
-uv run uvicorn csearch.api.app:app --port 8080     # the HTTP API
+uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
+
+The workbench (Wagtail) is served by the SAME uvicorn process at `/workbench/`. There is no second
+service and no second port.
 
 🔴 **Run `init-db.sh` after every test run.** The `db` fixture creates its tables and **drops them
 at teardown**, so a green suite leaves the dev database with no schema at all. That is not
 hypothetical: the API served searches with HTTP 200 while `rules` and `synonyms` did not exist,
 because `PipelineRunner` records a stage exception in `diag` and keeps going. `/health` now reports
 `missing_tables` for exactly this.
+
+🔴 **Run `init-workbench.sh` after every test run too.** One test
+(`test_screen_links_and_form_actions_carry_the_MOUNT_PREFIX`) must use `transaction=True`, because
+`TestClient` drives the ASGI app in a separate thread with its own connection and cannot otherwise
+see the session row. pytest-django then FLUSHES every Django table at teardown, deleting the
+`Locale`, root `Page` and default `Site` that Wagtail's migrations created. `/workbench/admin/` then
+answers **HTTP 500** with `NoReverseMatch: wagtailadmin_explore` — a message that says nothing about
+its cause. `migrate` will not fix it: the migrations are already applied, and nothing notices their
+DATA was removed.
 
 There is no Docker on this machine. Solr 10 runs SolrCloud by default with embedded ZooKeeper on
 `:9983`; the old `-c` flag errors out.
@@ -58,13 +71,29 @@ feed/       ingestion. Claims in, canonical documents out. Monotonic guard,
 query/      the pipeline. parse -> synonyms -> rules -> retrieve -> navigate -> spell -> present.
 api/        the composition root. FastAPI. The ONE module allowed to know about
             Postgres, Solr, rules and the pipeline at once -- wiring them is its job.
+workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the FastAPI
+            app at /workbench. An admin SHELL, not an ORM: pages and widgets stay
+            pydantic in experience/, and the widget forms are GENERATED from
+            model_json_schema() so the screens and the API cannot drift.
+            workbench/services.py is the only module allowed to reach into csearch.
 ```
 
 **Endpoints:** `GET /health` · `POST /search` · `PUT|GET|DELETE /rules/{id}` · `PUT|GET /synonyms/{id}` ·
 `POST /feed/{domain}` · `GET /feed/status/{batch_id}` · `GET /feed/orphans` · `POST /admin/reindex`.
-Tenancy comes from the `X-Tenant-Id` header, **never the body** — a `tenant_id` in the body is a
-422, not a silently ignored field. ⚠️ That header is a placeholder for real auth: it must be set by
-an authenticating gateway and never accepted from the public internet.
+
+**Workbench:** `/workbench/inspector/` (S1, why a page resolves) · `/workbench/tree/` (S2, the
+nav_state hierarchy) · `/workbench/editor/` (S3+S4, Lego page editor) · `/workbench/admin/`
+(Wagtail's own admin, for logins). A login needs a `WorkbenchProfile` binding it to one tenant, or
+it is **403** — the tenant comes from the session and a `?tenant=` in the URL is ignored. This is
+the first non-spoofable tenancy in the repo; `X-Tenant-Id` on the API side is unchanged.
+
+On the API, tenancy comes from the `X-Tenant-Id` header, **never the body** — a `tenant_id` in the
+body is a 422, not a silently ignored field. ⚠️ That header is a placeholder for real auth: it must
+be set by an authenticating gateway and never accepted from the public internet.
+
+⚠️ **A page may only be written through `PageService.save`**, which validates then puts.
+`validate_page` used to live in `api/app.py`, which was correct only while the API was the sole
+writer. `tests/test_single_write_path.py` scans `src/` and fails if anything else calls `pages.put`.
 
 **`tests/test_layering.py` enforces these boundaries.** Adding a module means adding it to
 `FORBIDDEN`. `EXEMPT` holds `(module, import)` pairs, deliberately tiny — `rules/store.py` and
@@ -101,6 +130,18 @@ Every one of these produced green tests or a success response while being broken
 9. **A test fixture that cannot discriminate is not a test.** Three separate cases here:
    a 2-element vector, `mm` tests whose query terms did not overlap, and a pin test that never
    asserted the baseline order. Each now carries an assertion that fails if it stops discriminating.
+10. **Django's test client bypasses the mount.** The workbench is served at `/workbench/`, but
+    `django.test.Client` talks to the URLconf directly at `/inspector/`. So hard-coded paths in a
+    template pass all 29 view tests and **404 on every click in a browser** — found by driving a
+    real browser, not by the suite. Use `{% url %}` and `reverse()`, never a literal path;
+    `tests/api/test_workbench_mount.py` now drives the mount and asserts the prefix.
+11. **`{# … #}` is a SINGLE-LINE comment in Django.** A multi-line one is not a comment at all: it
+    renders as page text. It also became a third grid child of `.lego`, pushing the palette below
+    the zones — a layout bug whose cause was a comment. Use `{% comment %}…{% endcomment %}`.
+12. **The `db` fixture only created the tables whose schema module had been imported.** `pages`
+    existed when some other test module happened to import `csearch.experience`, and not otherwise,
+    so the suite was order-dependent. The fixture now imports every schema module, as
+    `init-db.sh` already did.
 
 ## What is measured, and what is not
 

@@ -1,0 +1,13 @@
+{% extends "workbench/base.html" %}
+{% block title %}No template{% endblock %}
+
+{% block body %}
+<h1>No template for this page type</h1>
+<p class="sub">
+  The editor constrains what may go in each zone, and that comes from a template
+  defined in git (<code>csearch/experience/templates.py</code>). Without one there is
+  nothing to constrain against, so the page cannot be authored here.
+</p>
+<div class="msg error">{{ error }}</div>
+<p><a class="btn ghost" href="{% url 'workbench_tree' %}?{{ ctx.query }}">Back to the tree</a></p>
+{% endblock %}

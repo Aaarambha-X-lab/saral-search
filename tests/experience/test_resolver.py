@@ -83,7 +83,11 @@ def test_a_page_outside_its_schedule_is_skipped(pages_repo):
 def test_diag_records_every_candidate_considered_and_the_winner(pages_repo):
     _put(pages_repo, ("mens",))
     r = _resolve(pages_repo)
-    assert r.considered == ["category:mens>shoes@", "category:mens@", "category:@"]
+    assert [c.key for c in r.considered] == [
+        "category:mens>shoes@",
+        "category:mens@",
+        "category:@",
+    ]
     assert r.matched == "category:mens@"
     assert r.reason
 

@@ -25,6 +25,25 @@ def engine():
 # workers. Do not add pytest-xdist (-n) without redesigning this fixture.
 @pytest.fixture()
 def db(engine):
+    """The application schema, created fresh and dropped afterwards.
+
+    EVERY schema module is imported before create_all, for the same reason
+    ops/bin/init-db.sh does it: rules/schema.py and experience/schema.py add
+    their tables to fragments/schema.py's MetaData when imported, so importing
+    only one creates half the schema.
+
+    Without these imports the fixture created whichever tables the current test
+    session happened to have imported already -- so `pages` existed when a test
+    module touched csearch.experience and did not otherwise. That makes the
+    suite order-dependent, and the symptom is a missing relation in a test that
+    has nothing to do with the module that stopped importing.
+
+    drop_all removes only tables on THIS MetaData. Django's and Wagtail's tables
+    live in the same database (see csearch/workbench/settings.py) and must
+    survive; tests/workbench/test_shared_test_database.py asserts that they do.
+    """
+    import csearch.experience.schema  # noqa: F401 -- registers `pages`
+    import csearch.rules.schema  # noqa: F401 -- registers `rules` + `synonyms`
     from csearch.fragments.schema import metadata
 
     metadata.drop_all(engine)
@@ -74,6 +93,19 @@ class InMemoryPageRepository:
             ),
             key=lambda p: p.trigger.key(),
         )
+
+    def list_all(self, tenant_id: str, site_id: str) -> list:
+        return sorted(
+            (
+                page
+                for (tenant, site, _), page in self._pages.items()
+                if tenant == tenant_id and site == site_id
+            ),
+            key=lambda p: p.trigger.key(),
+        )
+
+    def delete(self, tenant_id: str, site_id: str, trigger) -> None:
+        self._pages.pop((tenant_id, site_id, trigger.key()), None)
 
 
 @pytest.fixture()

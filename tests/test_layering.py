@@ -36,6 +36,16 @@ FORBIDDEN = {
     # statement rather than a hope.
     "experience": ("csearch.index", "csearch.query", "csearch.rules",
                    "csearch.fragments", "httpx", "sqlalchemy"),
+    # workbench/ is the Wagtail admin shell. It is NOT a second composition root:
+    # exactly one module in it may reach into csearch, and everything else goes
+    # through that. A view that built its own store would be the second write
+    # path all over again -- which is the defect this whole screen set began by
+    # fixing.
+    #
+    # It is also forbidden from speaking SQL or HTTP directly. The workbench asks
+    # csearch for data; it does not fetch its own.
+    "workbench": ("csearch.api", "csearch.index", "csearch.fragments",
+                  "csearch.rules", "sqlalchemy", "httpx"),
 }
 
 # (module path relative to src/csearch, import) pairs that are allowed despite
@@ -50,6 +60,9 @@ EXEMPT = {
     ("experience/store.py", "sqlalchemy"),
     ("experience/schema.py", "sqlalchemy"),
     ("experience/schema.py", "csearch.fragments"),
+    # The ONE bridge from the workbench into csearch. Every view goes through
+    # this, so there is a single place to audit what the admin can reach.
+    ("workbench/services.py", "csearch.api"),
 }
 
 

@@ -1,0 +1,57 @@
+{% extends "workbench/base.html" %}
+{% block title %}Resolution Inspector{% endblock %}
+
+{% block body %}
+<h1>Resolution Inspector</h1>
+<p class="sub">Why is this page showing? Every candidate considered, in order, and which one won.</p>
+
+<form class="controls" method="get">
+  <input type="hidden" name="site" value="{{ ctx.site }}">
+  <input type="hidden" name="as_of" value="{{ ctx.as_of_raw }}">
+  <input type="hidden" name="profile" value="{{ ctx.profile|default:'' }}">
+  <label>Page type
+    <select name="page_type">
+      {% for pt in page_types %}<option {% if pt == page_type %}selected{% endif %}>{{ pt }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Nav state (a &gt; b &gt; c)
+    <input name="nav_state" value="{{ nav_state }}" size="30">
+  </label>
+  <button type="submit">Resolve</button>
+</form>
+
+{% comment %} Three distinct states, and the advice differs per verdict. "Not configured"
+   and "never reached" are different answers to "why is my page not applying",
+   and collapsing them is the confusion this screen exists to remove. {% endcomment %}
+<div class="walk">
+  {% for row in rows %}
+    <div class="cand v-{{ row.verdict }}">
+      <span class="mark">{% if row.verdict == 'matched' %}✓{% elif row.verdict == 'never_reached' %}{% else %}·{% endif %}</span>
+      <span>{{ row.key }}</span>
+      <span class="advice">depth {{ row.depth }} · {{ row.advice }}</span>
+      <span class="links">
+        <a href="{% url 'workbench_tree' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;q={{ row.nav_state|urlencode }}">tree</a>
+        <a href="{% url 'workbench_editor' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ row.nav_state|urlencode }}">{% if row.exists %}edit{% else %}create{% endif %}</a>
+      </span>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="why">
+  <b>Why</b>{{ resolution.reason }}
+</div>
+
+{% if resolution.page %}
+  <h3>The page that renders</h3>
+  <pre>{{ resolution.page.model_dump_json|default:'' }}</pre>
+  {% for zone, widgets in resolution.page.zones.items %}
+    <p><b>{{ zone }}</b> — {{ widgets|length }} widget(s)</p>
+  {% endfor %}
+{% else %}
+  <p class="none">
+    No page resolved. A default page should exist — a deployment without one is a
+    configuration error, not a 404.
+    <a href="{% url 'workbench_editor' %}?{{ ctx.query }}&amp;page_type={{ page_type }}">Create the default page</a>.
+  </p>
+{% endif %}
+{% endblock %}

@@ -53,6 +53,21 @@ class CartridgeRegistry:
     def names(self) -> list[str]:
         return sorted(self._types)
 
+    def model_for(self, name: str) -> type[BaseModel]:
+        """The pydantic class behind a cartridge type.
+
+        Exists so the workbench can GENERATE its forms from the same models the
+        API validates against (spec D2) without reaching into `_types`. Raises
+        rather than returning None, with the same message `validate` uses, so an
+        unknown type reads identically wherever it is hit.
+        """
+        model = self._types.get(name)
+        if model is None:
+            raise UnknownCartridgeError(
+                f"unknown cartridge type {name!r}; known types: {', '.join(self.names())}"
+            )
+        return model
+
     def validate(self, payload: dict) -> BaseModel:
         """The ONE place a cartridge payload becomes a typed object.
 

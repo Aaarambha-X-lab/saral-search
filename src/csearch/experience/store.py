@@ -61,7 +61,12 @@ class PostgresPageStore:
         return Page.model_validate(row[0]) if row else None
 
     def list_active(self, tenant_id: str, site_id: str) -> list[Page]:
-        """Enabled pages, ordered by id so two requests never disagree."""
+        """Enabled pages, ordered by id so two requests never disagree.
+
+        This is what the QUERY PIPELINE calls. It must never widen to include
+        drafts: a pipeline that started seeing them would serve unpublished
+        pages to shoppers. The workbench wants `list_all` instead.
+        """
         stmt = (
             select(pages.c.payload)
             .where(
@@ -73,3 +78,39 @@ class PostgresPageStore:
         )
         with self._engine.connect() as conn:
             return [Page.model_validate(r[0]) for r in conn.execute(stmt)]
+
+    def list_all(self, tenant_id: str, site_id: str) -> list[Page]:
+        """EVERY page, whatever its status. For the WORKBENCH only.
+
+        A separate method rather than a flag on list_active, deliberately. A
+        boolean argument would put "should this caller see drafts?" at every call
+        site, and the one call site that gets it wrong is the query pipeline
+        showing an unpublished page to a shopper.
+
+        The tree needs this because 'configured but never published' is one of
+        the two states it exists to make visible.
+        """
+        stmt = (
+            select(pages.c.payload)
+            .where(pages.c.tenant_id == tenant_id, pages.c.site_id == site_id)
+            .order_by(pages.c.trigger_key)
+        )
+        with self._engine.connect() as conn:
+            return [Page.model_validate(r[0]) for r in conn.execute(stmt)]
+
+    def delete(self, tenant_id: str, site_id: str, trigger: PageTrigger) -> None:
+        """Hard delete, and idempotent.
+
+        Unlike a RULE, which is disabled rather than deleted so an audit trail
+        of what was live survives, a page HAS a status: archiving one is
+        `status=archived`, which the resolver already skips. So a caller reaching
+        for delete has genuinely finished with it, and leaving a tombstone would
+        only make the trigger key unavailable for a page that replaces it.
+        """
+        stmt = pages.delete().where(
+            pages.c.tenant_id == tenant_id,
+            pages.c.site_id == site_id,
+            pages.c.trigger_key == trigger.key(),
+        )
+        with self._engine.begin() as conn:
+            conn.execute(stmt)

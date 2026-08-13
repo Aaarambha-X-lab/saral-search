@@ -5,8 +5,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from sqlalchemy import inspect, text
 
-from csearch.api.config import Settings
-from csearch.api.deps import Services
+from csearch.api.deps import Services, get_services
 from csearch.api.schemas import (
     FeedBatch,
     HealthResponse,
@@ -18,7 +17,7 @@ from csearch.api.schemas import (
     SynonymRequest,
 )
 from csearch.experience.model import Page
-from csearch.experience.registry import default_registry, validate_page
+from csearch.experience.registry import default_registry
 from csearch.experience.resolver import PageResolver
 from csearch.experience.trigger import PageTrigger
 from csearch.feed.service import UnknownSourceError
@@ -26,14 +25,15 @@ from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
 from csearch.rules.model import Rule, SynonymSet
 
-_services: Services | None = None
-
 
 def services() -> Services:
-    global _services
-    if _services is None:
-        _services = Services(Settings())
-    return _services
+    """The process-wide Services.
+
+    Delegates to deps.get_services rather than holding its own singleton: the
+    mounted workbench runs in this same process and must share the engine, the
+    connection pool and the ONNX session rather than building a second set.
+    """
+    return get_services()
 
 
 def tenant(x_tenant_id: Annotated[str | None, Header()] = None) -> str:
@@ -195,9 +195,15 @@ def create_app() -> FastAPI:
     def put_page(
         req: PageRequest, tenant_id: Annotated[str, Depends(tenant)]
     ) -> None:
-        """Validation happens HERE, at write time, for the same reason as rules:
-        an unrenderable cartridge stored now would fail on a shopper's request
-        with no clue which page caused it."""
+        """Validation happens at write time, for the same reason as rules: an
+        unrenderable cartridge stored now would fail on a shopper's request with
+        no clue which page caused it.
+
+        It happens inside PageService rather than here. This endpoint used to
+        call validate_page itself, which was correct only while the API was the
+        only writer -- the merchandiser workbench is the second one, and it must
+        not be able to store a page this endpoint would refuse.
+        """
         body = req.model_dump()
         trigger = PageTrigger(
             page_type=body.pop("page_type"),
@@ -206,10 +212,10 @@ def create_app() -> FastAPI:
         )
         page = Page(tenant_id=tenant_id, trigger=trigger, **body)
         try:
-            validate_page(page, default_registry())
+            services().page_service.save(page)
         except Exception as exc:
+            # 422, not 500: the merchandiser's input is what is wrong.
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        services().pages.put(page)
 
     @app.get("/pages/resolve")
     def resolve_page(
@@ -232,7 +238,15 @@ def create_app() -> FastAPI:
             tenant_id, site_id, trigger, datetime.now(UTC)
         )
         return {
-            "considered": res.considered,
+            # Each candidate carries WHY it did not win. "Not configured" and
+            # "configured but never published" are different answers with
+            # different fixes -- create a page, versus publish the one that
+            # exists -- and reporting them as one string is the confusion this
+            # endpoint exists to remove.
+            "considered": [
+                {"key": c.key, "depth": c.depth, "verdict": c.verdict}
+                for c in res.considered
+            ],
             "matched": res.matched,
             "reason": res.reason,
             "page": res.page.model_dump() if res.page else None,
@@ -339,7 +353,63 @@ def create_app() -> FastAPI:
     def list_synonyms(tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:
         return [s.model_dump() for s in services().synonyms.list_active(tenant_id)]
 
+    _mount_workbench(app)
+
     return app
+
+
+def _mount_workbench(app: FastAPI) -> None:
+    """Mount the Wagtail merchandiser workbench as an ASGI sub-app at /workbench.
+
+    ONE process, one port, one systemd unit (spec D3). Verified rather than
+    assumed: Starlette's Mount sets the child scope's root_path to "/workbench",
+    and Django's ASGIHandler takes its script prefix from root_path
+    (django/core/handlers/asgi.py:34-36) and calls set_script_prefix (:182), so
+    reverse() and {% url %} emit /workbench/... unaided. FORCE_SCRIPT_NAME is
+    deliberately NOT set -- it would override root_path.
+
+    Failure to mount is logged and swallowed. A deployment that has not yet run
+    `manage.py migrate` should still SERVE SEARCH: the workbench is an authoring
+    surface, and taking the shopper-facing API down because an admin screen
+    cannot start would be the wrong trade. It logs at error level so the reason
+    is not silent -- the failure this project keeps paying for is the one that
+    returns 200.
+    """
+    import logging
+    import os
+
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "csearch.workbench.settings")
+    try:
+        import django
+        from django.conf import settings as django_settings
+        from django.core.asgi import get_asgi_application
+        from fastapi.staticfiles import StaticFiles
+
+        django.setup()
+
+        static_root = pathlib.Path(django_settings.STATIC_ROOT)
+        if static_root.is_dir():
+            # Mounted BEFORE the Django app: Starlette matches routes in
+            # declaration order, and a /workbench mount would otherwise swallow
+            # every /workbench/static request.
+            app.mount(
+                "/workbench/static",
+                StaticFiles(directory=static_root),
+                name="workbench-static",
+            )
+        else:
+            logging.getLogger(__name__).warning(
+                "workbench static root %s does not exist; run `manage.py collectstatic` "
+                "or the admin will render unstyled",
+                static_root,
+            )
+        app.mount("/workbench", get_asgi_application(), name="workbench")
+    except Exception as exc:  # pragma: no cover -- exercised by deployment, not tests
+        logging.getLogger(__name__).error(
+            "workbench NOT mounted (%s); search still serves. Run "
+            "`manage.py migrate` and `manage.py collectstatic`.",
+            exc,
+        )
 
 
 app = create_app()

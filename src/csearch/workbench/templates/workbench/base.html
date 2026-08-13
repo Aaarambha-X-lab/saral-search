@@ -1,0 +1,56 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Workbench{% endblock %} · saral-search</title>
+  <link rel="stylesheet" href="{% static 'workbench/workbench.css' %}">
+</head>
+<body>
+
+{% comment %} The context bar. ONE component, ONE piece of state (screens spec S0).
+   `as-of` and `profile` are TRIGGERS, not preview toggles: changing them here
+   changes what every screen shows -- which pages are live in the tree, which
+   page the inspector resolves. That is the anti-silo decision the whole
+   workbench turns on, which is why this is a GET form that re-submits the
+   current screen rather than a widget each view reimplements. {% endcomment %}
+<form class="bar" method="get" action="">
+  {% block context_extra %}{% endblock %}
+  <label>Tenant
+    {% comment %} Fixed text, never an input. The tenant comes from the session; a request
+       that asks for another one is ignored (context.tenant_of). {% endcomment %}
+    <span class="tenant">{{ ctx.tenant }}</span>
+  </label>
+  <label>Site
+    <select name="site" onchange="this.form.submit()">
+      {% for s in ctx.sites %}<option value="{{ s }}" {% if s == ctx.site %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>As of
+    <input type="datetime-local" name="as_of" value="{{ ctx.as_of_raw }}">
+  </label>
+  <label>Profile (segment)
+    <input name="profile" value="{{ ctx.profile|default:'' }}" placeholder="none" size="10">
+  </label>
+  <button type="submit">Apply</button>
+  <span class="spacer"></span>
+  <a class="btn ghost" href="{% url 'wagtailadmin_home' %}">Wagtail admin</a>
+</form>
+
+<nav class="nav">
+  <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}" class="{% if active == 'inspector' %}on{% endif %}">Inspector</a>
+  <a href="{% url 'workbench_tree' %}?{{ ctx.query }}" class="{% if active == 'tree' %}on{% endif %}">Trigger tree</a>
+  <a href="{% url 'workbench_editor' %}?{{ ctx.query }}" class="{% if active == 'editor' %}on{% endif %}">Editor</a>
+</nav>
+
+<div class="wrap">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+  {% block body %}{% endblock %}
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -153,3 +153,45 @@ def test_non_content_effects_are_untouched(db):
         headers=HDR,
     )
     assert r.status_code == 204
+
+
+def test_resolve_reports_a_verdict_per_candidate(db):
+    """"Not configured" and "configured but never published" are different
+    answers with different fixes -- create a page, versus publish the one that
+    exists. The endpoint used to report both as a bare key, leaving the caller
+    to guess.
+    """
+    client = _client()
+    draft = _page_body()
+    draft["nav_state"] = ["mens", "shoes"]
+    draft["status"] = "draft"
+    assert client.put("/pages", json=draft, headers=HDR).status_code == 204
+
+    live = _page_body()
+    live["nav_state"] = ["mens"]
+    live["status"] = "active"
+    assert client.put("/pages", json=live, headers=HDR).status_code == 204
+
+    got = client.get(
+        "/pages/resolve?site_id=US&page_type=category&nav_state=mens>shoes>running",
+        headers=HDR,
+    ).json()
+
+    verdicts = {c["key"]: c["verdict"] for c in got["considered"]}
+    assert verdicts["category:mens>shoes>running@"] == "absent"
+    assert verdicts["category:mens>shoes@"] == "draft"
+    assert verdicts["category:mens@"] == "matched"
+    assert verdicts["category:@"] == "never_reached"
+    assert got["matched"] == "category:mens@"
+
+
+def test_resolve_candidates_carry_their_depth(db):
+    got = _client().get(
+        "/pages/resolve?site_id=US&page_type=category&nav_state=mens>shoes",
+        headers=HDR,
+    ).json()
+    assert [(c["key"], c["depth"]) for c in got["considered"]] == [
+        ("category:mens>shoes@", 2),
+        ("category:mens@", 1),
+        ("category:@", 0),
+    ]

@@ -14,6 +14,13 @@ dependencies = [
     "numpy>=2.5.2",
     "fastapi>=0.141.1",
     "uvicorn>=0.52.1",
+    # The merchandiser workbench (spec 2026-08-13-workbench-wagtail-integration).
+    # Django is capped BELOW 6.1 on purpose: Wagtail 7.4.2 requires Django>=5.2
+    # and its classifiers claim 5.2 and 6.0 only. Django 6.1 is released and
+    # would be resolved without this cap -- taking the newest Django here is the
+    # obvious move and the wrong one.
+    "django>=5.2,<6.1",
+    "wagtail>=7.4,<8",
 ]
 
 [dependency-groups]
@@ -22,6 +29,7 @@ dev = [
     "pyarrow>=25.0.1",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-django>=4.9",
     "ruff>=0.8",
 ]
 
@@ -39,7 +47,23 @@ testpaths = ["tests"]
 # `uv run pytest` fails to COLLECT 5 modules -- a red suite that says nothing
 # about the code. Found 2026-08-12.
 pythonpath = ["."]
-addopts = "-m 'not spike' --strict-markers"
+# The workbench is a Django app mounted inside the FastAPI process. pytest-django
+# needs to know where its settings live; without this every workbench test fails
+# at import with ImproperlyConfigured rather than saying what is missing.
+DJANGO_SETTINGS_MODULE = "csearch.workbench.settings"
+# 🔴 --reuse-db is REQUIRED, not an optimisation.
+#
+# settings.py points Django's TEST database name at `csearch_test` -- the same
+# database csearch itself uses -- so that a workbench test finds auth_user and
+# `pages` in ONE database. Without --reuse-db, pytest-django tries to CREATE
+# csearch_test at session start, finds it already there, and offers to DELETE it.
+#
+# ⚠️ Never run with --create-db: it would drop the development database.
+#
+# Note also that tests/conftest.py defines its own `db` fixture (a SQLAlchemy
+# engine), which SHADOWS pytest-django's `db`. Django-touching tests must use
+# @pytest.mark.django_db, not the `db` fixture.
+addopts = "-m 'not spike' --strict-markers --reuse-db"
 markers = [
     "live: requires local Postgres and/or Solr running",
     "spike: architecture spike, not part of the regression suite",
@@ -50,7 +74,12 @@ line-length = 100
 src = ["src", "tests"]
 # docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
 # not maintained project code. Scoped narrowly so future Python under docs/ is linted.
-extend-exclude = ["docs/CONSULTS/scripts"]
+extend-exclude = [
+    "docs/CONSULTS/scripts",
+    # Django writes these; their long help_text lines are not ours to reformat,
+    # and reformatting them would make the next `makemigrations` diff noisy.
+    "src/csearch/workbench/migrations",
+]
 # Without this, exclude/extend-exclude only apply during directory discovery —
 # a file passed to ruff directly (IDE, pre-commit, explicit path) would still be linted.
 force-exclude = true
