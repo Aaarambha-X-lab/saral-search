@@ -289,6 +289,15 @@ Recorded: query text, counts, latency, `key_id`.
 user id, session id, IP address, cookie. A test asserts those columns do not
 exist, so nobody can quietly start linking queries to people.
 
+🔴 **Measured on production the moment this shipped, and it changes S7's design:**
+`"zzz-no-such-thing-anywhere"` returned **207 results with `fell_back=yes`**. The strict pass found
+nothing, the pipeline loosened, and a nonsense query came back full of irrelevant products.
+
+So **zero-result queries will be RARE precisely because the fallback hides them.** Query Health was
+specced around a zero-result count (133 of 191, measured before the match-mode fix); on the current
+default the more honest signal is `fell_back = yes` — queries that only "worked" because the system
+stopped being strict. Both columns exist; S7 should lead with the fallback rate, not the zero count.
+
 ⚠️ **Free-text queries can still contain personal data.** People search their own
 name, an order number, occasionally an email. That is why retention is bounded
 and `ops/bin/purge-query-log.py` is a real operation run from cron — an

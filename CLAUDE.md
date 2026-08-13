@@ -121,6 +121,11 @@ writer. `tests/test_single_write_path.py` scans `src/` and fails if anything els
 nothing warns you if that changes. Unauthenticated floods are NOT limited (auth runs first) — that
 belongs at the proxy.
 
+🔴 **A nonsense query returns 207 results with `fell_back=yes`** (measured on prod 2026-08-13). The
+strict pass finds nothing and the pipeline loosens, so **zero-result queries are RARE because the
+fallback hides them** — Query Health (S7) should lead with the FALLBACK RATE, not the zero-result
+count it was specced around.
+
 **`query_log` is BEST EFFORT and `audit_log` is ATOMIC** — the contrast is deliberate. Telemetry must
 never fail a shopper's search; evidence must never be lost. `query_log` has no user/session/IP column
 and a test enforces that, but free-text queries can still contain PII, so
