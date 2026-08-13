@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Connection, Engine, select
 
-from csearch.audit.model import AuditEvent
+from csearch.audit.model import Action, AuditEvent
 from csearch.audit.schema import audit_log
 
 
@@ -69,3 +69,54 @@ class NullAuditLog:
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def record_change(
+    audit,
+    conn,
+    *,
+    actor,
+    tenant_id: str,
+    object_type: str,
+    object_id: str,
+    before: dict | None,
+    after: dict | None,
+    note: str = "",
+) -> None:
+    """Record one change, deriving the action from before/after.
+
+    Shared by every audited store so the create-vs-update-vs-delete decision is
+    made in ONE place. Written three times it would eventually be made three
+    slightly different ways, and the trail would say "create" for something that
+    replaced an existing object.
+
+    A `None` actor records nothing. That is for internal callers that genuinely
+    have no actor -- migrations, fixtures -- and never for a request path, where
+    the actor is a required argument all the way down.
+
+    Deleting something that was not there is not an event: logging it would fill
+    the trail with noise that hides the real deletions.
+    """
+    if actor is None:
+        return
+    if after is None:
+        if before is None:
+            return
+        action = Action.DELETE
+    else:
+        action = Action.UPDATE if before is not None else Action.CREATE
+
+    audit.record(
+        conn,
+        AuditEvent.of(
+            actor=actor,
+            tenant_id=tenant_id,
+            action=action,
+            object_type=object_type,
+            object_id=object_id,
+            at=now(),
+            before=before,
+            after=after,
+            note=note,
+        ),
+    )

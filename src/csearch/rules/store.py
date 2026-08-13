@@ -1,6 +1,8 @@
 from sqlalchemy import Engine, select
 from sqlalchemy.dialects.postgresql import insert
 
+from csearch.audit.log import NullAuditLog, record_change
+from csearch.audit.model import Actor
 from csearch.rules.model import Rule, SynonymSet
 from csearch.rules.schema import rules, synonyms
 
@@ -14,10 +16,14 @@ class RuleStore:
     do not let staleness arrive by accident.
     """
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, audit=None) -> None:
         self._engine = engine
+        # Writes its audit row inside this store's own transaction -- see
+        # PostgresAuditLog. A separate connection would leave records of changes
+        # that rolled back.
+        self._audit = audit or NullAuditLog()
 
-    def put(self, rule: Rule) -> None:
+    def put(self, rule: Rule, actor: Actor | None = None) -> None:
         payload = rule.model_dump(mode="json")
         stmt = (
             insert(rules)
@@ -38,7 +44,22 @@ class RuleStore:
             )
         )
         with self._engine.begin() as conn:
+            # Read inside the transaction, so `before` is what this write
+            # actually replaced.
+            row = conn.execute(
+                select(rules.c.payload).where(
+                    rules.c.tenant_id == rule.tenant_id, rules.c.rule_id == rule.rule_id
+                )
+            ).first()
             conn.execute(stmt)
+            record_change(
+                self._audit, conn, actor=actor, tenant_id=rule.tenant_id,
+                object_type="rule", object_id=rule.rule_id,
+                before=row[0] if row else None, after=payload,
+                # A disable arrives here as an ordinary update, so the note is
+                # what makes "who turned this off" findable in the trail.
+                note="disabled" if not rule.enabled else "",
+            )
 
     def get(self, tenant_id: str, rule_id: str) -> Rule | None:
         stmt = select(rules.c.payload).where(
@@ -73,10 +94,11 @@ class SynonymStore:
     whole argument for query-side expansion (see rules/synonyms.py).
     """
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, audit=None) -> None:
         self._engine = engine
+        self._audit = audit or NullAuditLog()
 
-    def put(self, syn: SynonymSet) -> None:
+    def put(self, syn: SynonymSet, actor: Actor | None = None) -> None:
         payload = syn.model_dump(mode="json")
         stmt = (
             insert(synonyms)
@@ -92,7 +114,18 @@ class SynonymStore:
             )
         )
         with self._engine.begin() as conn:
+            row = conn.execute(
+                select(synonyms.c.payload).where(
+                    synonyms.c.tenant_id == syn.tenant_id, synonyms.c.set_id == syn.set_id
+                )
+            ).first()
             conn.execute(stmt)
+            record_change(
+                self._audit, conn, actor=actor, tenant_id=syn.tenant_id,
+                object_type="synonym_set", object_id=syn.set_id,
+                before=row[0] if row else None, after=payload,
+                note="disabled" if not syn.enabled else "",
+            )
 
     def list_active(self, tenant_id: str) -> list[SynonymSet]:
         stmt = (

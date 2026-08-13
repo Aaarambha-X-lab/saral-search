@@ -2,6 +2,9 @@ from datetime import datetime
 
 from sqlalchemy import Engine, select, update
 
+from csearch.audit.log import NullAuditLog, record_change
+from csearch.audit.log import now as _now
+from csearch.audit.model import Action, Actor, AuditEvent
 from csearch.auth.model import ApiKey
 from csearch.auth.schema import api_keys
 
@@ -14,13 +17,28 @@ class PostgresApiKeyStore:
     is a plausible second implementation.
     """
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, audit=None) -> None:
         self._engine = engine
+        self._audit = audit or NullAuditLog()
 
-    def put(self, key: ApiKey) -> None:
+    def put(self, key: ApiKey, actor: Actor | None = None) -> None:
+        """Issuing a key GRANTS ACCESS, so it is the most important thing in the
+        trail -- more than any single page edit.
+
+        `key_hash` is stripped from the recorded payload. The audit log is read
+        by more people than hold the credential, and a trail that leaks the
+        thing it is auditing is worse than no trail.
+        """
         payload = key.model_dump(mode="json")
+        recorded = {k: v for k, v in payload.items() if k != "key_hash"}
         with self._engine.begin() as conn:
             conn.execute(api_keys.insert().values(**payload))
+            record_change(
+                self._audit, conn, actor=actor, tenant_id=key.tenant_id,
+                object_type="api_key", object_id=key.key_id,
+                before=None, after=recorded,
+                note=f"scopes={','.join(s.value for s in key.scopes)}",
+            )
 
     def get(self, key_id: str) -> ApiKey | None:
         """One indexed row read -- the whole reason key_id is public."""
@@ -44,7 +62,7 @@ class PostgresApiKeyStore:
         with self._engine.connect() as conn:
             return [ApiKey.model_validate(dict(r)) for r in conn.execute(stmt).mappings()]
 
-    def revoke(self, key_id: str, when: datetime) -> bool:
+    def revoke(self, key_id: str, when: datetime, actor: Actor | None = None) -> bool:
         """Revocation is a TIMESTAMP, not a delete.
 
         A deleted key leaves no evidence that it ever existed, which is exactly
@@ -60,7 +78,23 @@ class PostgresApiKeyStore:
             .values(revoked_at=when)
         )
         with self._engine.begin() as conn:
-            return conn.execute(stmt).rowcount > 0
+            row = conn.execute(
+                select(api_keys.c.tenant_id).where(api_keys.c.key_id == key_id)
+            ).first()
+            revoked = conn.execute(stmt).rowcount > 0
+            if revoked and actor is not None and row is not None:
+                # REVOKE rather than UPDATE: withdrawing access is a distinct
+                # act, and "show me every revocation" must not require reading
+                # every key edit to work out which ones removed access.
+                self._audit.record(
+                    conn,
+                    AuditEvent.of(
+                        actor=actor, tenant_id=row[0], action=Action.REVOKE,
+                        object_type="api_key", object_id=key_id, at=_now(),
+                        after={"revoked_at": when.isoformat()},
+                    ),
+                )
+            return revoked
 
     def touch(self, key_id: str, when: datetime) -> None:
         """Record last use. BEST EFFORT -- never fails the caller.

@@ -252,3 +252,107 @@ def test_the_same_record_DOES_persist_when_the_transaction_commits(db, trail):
             ),
         )
     assert [e.object_id for e in trail.history("acme")] == ["category:committed@"]
+
+
+# --- rules, synonyms and api keys --------------------------------------------
+
+
+def test_a_rule_write_is_audited(db, trail):
+    from csearch.rules.model import Rule
+    from csearch.rules.store import RuleStore
+
+    store = RuleStore(db, audit=PostgresAuditLog(db))
+    rule = Rule(rule_id="pin-x", tenant_id="acme", conditions=[{"kind": "always"}],
+                effects=[{"kind": "pin", "doc_ids": ["A"]}])
+    store.put(rule, actor=AJAY)
+    e = trail.history("acme", object_type="rule")[0]
+    assert e.action is Action.CREATE and e.object_id == "pin-x"
+
+
+def test_DISABLING_a_rule_is_findable_in_the_trail(db, trail):
+    """`DELETE /rules/{id}` disables rather than deletes, so it arrives as an
+    ordinary update. Without the note, "who turned this off?" would mean reading
+    every rule edit and diffing `enabled` by hand."""
+    from csearch.rules.model import Rule
+    from csearch.rules.store import RuleStore
+
+    store = RuleStore(db, audit=PostgresAuditLog(db))
+    rule = Rule(rule_id="pin-x", tenant_id="acme", conditions=[{"kind": "always"}],
+                effects=[{"kind": "pin", "doc_ids": ["A"]}])
+    store.put(rule, actor=AJAY)
+    rule.enabled = False
+    store.put(rule, actor=AJAY)
+
+    newest = trail.history("acme", object_type="rule")[0]
+    assert newest.action is Action.UPDATE
+    assert newest.note == "disabled"
+    assert newest.before["enabled"] is True and newest.after["enabled"] is False
+
+
+def test_a_synonym_write_is_audited(db, trail):
+    from csearch.rules.model import SynonymSet
+    from csearch.rules.store import SynonymStore
+
+    store = SynonymStore(db, audit=PostgresAuditLog(db))
+    store.put(SynonymSet(set_id="footwear", tenant_id="acme", terms=["shoe", "sneaker"]),
+              actor=AJAY)
+    e = trail.history("acme", object_type="synonym_set")[0]
+    assert e.object_id == "footwear"
+    assert e.after["terms"] == ["shoe", "sneaker"]
+
+
+def test_issuing_a_key_is_audited_because_it_GRANTS_ACCESS(db, trail):
+    from csearch.auth.model import Scope
+    from csearch.auth.service import AuthService
+    from csearch.auth.store import PostgresApiKeyStore
+
+    svc = AuthService(PostgresApiKeyStore(db, audit=PostgresAuditLog(db)))
+    key, _ = svc.issue("acme", [Scope.SEARCH], label="storefront", actor=AJAY)
+    e = trail.history("acme", object_type="api_key")[0]
+    assert e.action is Action.CREATE and e.object_id == key.key_id
+    assert e.note == "scopes=search"
+
+
+def test_the_trail_NEVER_records_the_key_hash(db, trail):
+    """A trail that leaks the thing it is auditing is worse than no trail. The
+    log is read by more people than hold the credential."""
+    from csearch.auth.model import Scope
+    from csearch.auth.service import AuthService
+    from csearch.auth.store import PostgresApiKeyStore
+
+    svc = AuthService(PostgresApiKeyStore(db, audit=PostgresAuditLog(db)))
+    key, secret = svc.issue("acme", [Scope.SEARCH], actor=AJAY)
+    e = trail.history("acme", object_type="api_key")[0]
+    assert "key_hash" not in e.after
+    assert key.key_hash not in str(e.after)
+    assert secret not in str(e.after)
+
+
+def test_revoking_a_key_is_its_OWN_action_not_an_update(db, trail):
+    """"Show me every revocation" must not require reading every key edit and
+    working out which ones withdrew access."""
+    from csearch.auth.model import Scope
+    from csearch.auth.service import AuthService
+    from csearch.auth.store import PostgresApiKeyStore
+
+    svc = AuthService(PostgresApiKeyStore(db, audit=PostgresAuditLog(db)))
+    key, _ = svc.issue("acme", [Scope.SEARCH], actor=AJAY)
+    assert svc.revoke(key.key_id, actor=AJAY) is True
+
+    actions = [e.action for e in trail.history("acme", object_type="api_key")]
+    assert Action.REVOKE in actions
+
+
+def test_revoking_something_already_revoked_records_nothing_extra(db, trail):
+    from csearch.auth.model import Scope
+    from csearch.auth.service import AuthService
+    from csearch.auth.store import PostgresApiKeyStore
+
+    svc = AuthService(PostgresApiKeyStore(db, audit=PostgresAuditLog(db)))
+    key, _ = svc.issue("acme", [Scope.SEARCH], actor=AJAY)
+    svc.revoke(key.key_id, actor=AJAY)
+    svc.revoke(key.key_id, actor=AJAY)
+    revocations = [
+        e for e in trail.history("acme", object_type="api_key") if e.action is Action.REVOKE
+    ]
+    assert len(revocations) == 1

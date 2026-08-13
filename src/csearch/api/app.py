@@ -268,7 +268,8 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         services().rules.put(
-            Rule(rule_id=rule_id, tenant_id=who.tenant_id, **req.model_dump())
+            Rule(rule_id=rule_id, tenant_id=who.tenant_id, **req.model_dump()),
+            actor=Actor.api_key(who.key_id or "unknown"),
         )
 
     @app.put("/pages", status_code=204)
@@ -364,7 +365,7 @@ def create_app() -> FastAPI:
         if rule is None:
             raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
         rule.enabled = False
-        svc.rules.put(rule)
+        svc.rules.put(rule, actor=Actor.api_key(who.key_id or "unknown"))
 
     # ---------- feed ingestion ----------
 
@@ -431,7 +432,8 @@ def create_app() -> FastAPI:
         set_id: str, req: SynonymRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
         services().synonyms.put(
-            SynonymSet(set_id=set_id, tenant_id=who.tenant_id, **req.model_dump())
+            SynonymSet(set_id=set_id, tenant_id=who.tenant_id, **req.model_dump()),
+            actor=Actor.api_key(who.key_id or "unknown"),
         )
 
     @app.get("/synonyms")

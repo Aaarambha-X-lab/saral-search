@@ -22,14 +22,33 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 from sqlalchemy import create_engine  # noqa: E402
 
+from csearch.audit.log import PostgresAuditLog  # noqa: E402
+from csearch.audit.model import Actor  # noqa: E402
 from csearch.auth.model import Scope  # noqa: E402
 from csearch.auth.service import AuthService  # noqa: E402
 from csearch.auth.store import PostgresApiKeyStore  # noqa: E402
 
 
-def _service() -> AuthService:
+def _engine():
     dsn = os.environ.get("CSEARCH_DSN", "postgresql+psycopg://localhost/csearch_test")
-    return AuthService(PostgresApiKeyStore(create_engine(dsn, future=True)))
+    return create_engine(dsn, future=True)
+
+
+def _service() -> AuthService:
+    engine = _engine()
+    return AuthService(PostgresApiKeyStore(engine, audit=PostgresAuditLog(engine)))
+
+
+def _operator() -> Actor:
+    """Who ran this command.
+
+    The shell's user, so a key minted from the box is attributable to a person
+    rather than to "the CLI". Falls back to a named system actor -- never to
+    nothing, because an unattributed grant of access is the entry an audit most
+    needs.
+    """
+    who = os.environ.get("SUDO_USER") or os.environ.get("USER") or ""
+    return Actor.workbench(who) if who else Actor.system("apikey-cli")
 
 
 def _issue(args) -> int:
@@ -39,6 +58,7 @@ def _issue(args) -> int:
         else None
     )
     key, secret = _service().issue(
+        actor=_operator(),
         tenant_id=args.tenant,
         scopes=[Scope(s) for s in args.scopes],
         sites=args.sites,
@@ -60,9 +80,7 @@ def _issue(args) -> int:
 
 
 def _list(args) -> int:
-    dsn = os.environ.get("CSEARCH_DSN", "postgresql+psycopg://localhost/csearch_test")
-    store = PostgresApiKeyStore(create_engine(dsn, future=True))
-    keys = store.list_for_tenant(args.tenant)
+    keys = PostgresApiKeyStore(_engine()).list_for_tenant(args.tenant)
     if not keys:
         print(f"no keys for tenant {args.tenant!r}")
         return 0
@@ -84,7 +102,7 @@ def _list(args) -> int:
 
 
 def _revoke(args) -> int:
-    if _service().revoke(args.key_id):
+    if _service().revoke(args.key_id, actor=_operator()):
         print(f"revoked {args.key_id}")
         return 0
     # Distinguished on purpose: "already revoked" and "no such key" are

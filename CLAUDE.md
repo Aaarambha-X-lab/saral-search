@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 646 tests
+uv run pytest                 # 655 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -103,8 +103,10 @@ may name `sites`; a request for a site it does not list is **403, never an empty
 indistinguishable), because differing responses let an attacker enumerate valid key ids.
 
 ⚠️ **Every page write is AUDITED and the actor is REQUIRED** — `PageService.save(page, actor)` has
-no default, because "we could not determine who" must never look like a real actor. The API records
-`api_key:<key_id>`, the workbench records `workbench:<username>`. The trail is append-only
+no default, because "we could not determine who" must never look like a real actor. The API records `api_key:<key_id>`, the workbench
+`workbench:<username>`, and `apikey.py` the shell user. Audited: **pages, rules, synonyms and
+API key issue/revoke** — issuing a key GRANTS ACCESS, so it matters more than any page edit, and the
+trail never records `key_hash`. The trail is append-only
 (`tests/audit/test_append_only.py` scans `src/` and fails on any `audit_log.update/delete`), and it
 is written in the SAME transaction as the change — a separate connection would leave records of
 changes that rolled back. ⚠️ That is an application guarantee, not a database one; a customer who

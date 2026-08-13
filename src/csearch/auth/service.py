@@ -56,6 +56,7 @@ class AuthService:
         sites: list[str] | None = None,
         label: str = "",
         expires_at: datetime | None = None,
+        actor=None,
     ) -> tuple[ApiKey, str]:
         """Mint a key. Returns the record AND the plaintext, once.
 
@@ -73,7 +74,7 @@ class AuthService:
             created_at=self._now(),
             expires_at=expires_at,
         )
-        self._store.put(key)
+        self._store.put(key, actor=actor)
         return key, generated.secret_value
 
     def authenticate(self, credential: str | None) -> Principal:
@@ -114,8 +115,8 @@ class AuthService:
             key_id=key.key_id,
         )
 
-    def revoke(self, key_id: str) -> bool:
-        return self._store.revoke(key_id, self._now())
+    def revoke(self, key_id: str, actor=None) -> bool:
+        return self._store.revoke(key_id, self._now(), actor=actor)
 
     @staticmethod
     def _parse(credential: str) -> tuple[str, str]:

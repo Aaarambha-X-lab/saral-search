@@ -1,8 +1,8 @@
 from sqlalchemy import Engine, select
 from sqlalchemy.dialects.postgresql import insert
 
-from csearch.audit.log import NullAuditLog, now
-from csearch.audit.model import Action, Actor, AuditEvent
+from csearch.audit.log import NullAuditLog, record_change
+from csearch.audit.model import Actor
 from csearch.experience.model import Page
 from csearch.experience.schema import pages
 from csearch.experience.trigger import PageTrigger
@@ -56,21 +56,11 @@ class PostgresPageStore:
             # be there a moment earlier.
             before = self._payload_of(conn, page.tenant_id, page.site_id, page.trigger.key())
             conn.execute(stmt)
-            if actor is not None:
-                self._audit.record(
-                    conn,
-                    AuditEvent.of(
-                        actor=actor,
-                        tenant_id=page.tenant_id,
-                        action=Action.UPDATE if before else Action.CREATE,
-                        object_type="page",
-                        object_id=page.trigger.key(),
-                        at=now(),
-                        before=before,
-                        after=payload,
-                        note=f"site={page.site_id}",
-                    ),
-                )
+            record_change(
+                self._audit, conn, actor=actor, tenant_id=page.tenant_id,
+                object_type="page", object_id=page.trigger.key(),
+                before=before, after=payload, note=f"site={page.site_id}",
+            )
 
     @staticmethod
     def _payload_of(conn, tenant_id: str, site_id: str, trigger_key: str) -> dict | None:
@@ -155,17 +145,8 @@ class PostgresPageStore:
             # Only when something was actually removed: a delete of a page that
             # was never there is not an event, and logging it would fill the
             # trail with noise that hides the real deletions.
-            if actor is not None and before is not None:
-                self._audit.record(
-                    conn,
-                    AuditEvent.of(
-                        actor=actor,
-                        tenant_id=tenant_id,
-                        action=Action.DELETE,
-                        object_type="page",
-                        object_id=trigger.key(),
-                        at=now(),
-                        before=before,
-                        note=f"site={site_id}",
-                    ),
-                )
+            record_change(
+                self._audit, conn, actor=actor, tenant_id=tenant_id,
+                object_type="page", object_id=trigger.key(),
+                before=before, after=None, note=f"site={site_id}",
+            )

@@ -84,18 +84,18 @@ class Services:
         self.settings = settings or Settings()
         self.engine = create_engine(self.settings.dsn, future=True, pool_pre_ping=True)
         self.adapter = SolrAdapter(self.settings.solr_url)
-        self.rules = RuleStore(self.engine)
-        self.synonyms = SynonymStore(self.engine)
+        self.audit = PostgresAuditLog(self.engine)
+        self.rules = RuleStore(self.engine, audit=self.audit)
+        self.synonyms = SynonymStore(self.engine, audit=self.audit)
         # Typed as the Protocol, not the class, so replacing the backing store
         # is a one-line change here and nothing downstream moves.
-        self.audit = PostgresAuditLog(self.engine)
         self.pages: PageRepository = PostgresPageStore(self.engine, audit=self.audit)
         # The ONE validated write path. Every writer -- the API and the
         # workbench -- goes through this rather than touching `pages` directly.
         self.page_service = PageService(self.pages, default_registry())
         # Credential verification. Every API request goes through this; the
         # workbench uses its Django session instead (spec D2).
-        self.auth = AuthService(PostgresApiKeyStore(self.engine))
+        self.auth = AuthService(PostgresApiKeyStore(self.engine, audit=self.audit))
 
         self._ingest: IngestService | None = None
         self.embedder = None

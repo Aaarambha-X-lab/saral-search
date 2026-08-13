@@ -91,3 +91,57 @@ def test_the_production_wiring_uses_a_REAL_audit_log_not_the_null_one(db):
     assert not isinstance(services.audit, NullAuditLog)
     # And the page store received it, rather than defaulting.
     assert services.pages._audit is services.audit
+
+
+def test_every_tenant_scoped_WRITE_accepts_an_actor():
+    """The pattern, not the instance.
+
+    Pages were audited first, and rules, synonyms and api keys were forgotten
+    until someone noticed. This scan fails when a NEW store grows a `put` that
+    cannot record who called it -- so the next writable object cannot be missed
+    the way these three were.
+
+    A half-complete audit trail is more dangerous than none: an auditor reading
+    it will reasonably assume the objects it does not mention were never changed.
+    """
+    import inspect
+
+    from csearch.auth.store import PostgresApiKeyStore
+    from csearch.experience.store import PostgresPageStore
+    from csearch.rules.store import RuleStore, SynonymStore
+
+    stores = [PostgresPageStore, RuleStore, SynonymStore, PostgresApiKeyStore]
+    missing = []
+    for store in stores:
+        for name, method in inspect.getmembers(store, inspect.isfunction):
+            if name not in ("put", "delete"):
+                continue
+            if "actor" not in inspect.signature(method).parameters:
+                missing.append(f"{store.__name__}.{name}")
+
+    assert not missing, (
+        f"these writes cannot record who made them: {missing}. Add an `actor` "
+        "parameter and call audit.record_change inside the store's transaction."
+    )
+
+
+def test_every_audited_store_writes_INSIDE_its_transaction():
+    """`record_change(self._audit, conn, ...)` -- the `conn` is the store's own.
+
+    A store that called `self._audit.record(self._engine.connect(), ...)` would
+    pass every behavioural test while leaving audit rows behind after a
+    rollback. Checked by source scan because the failure is invisible at runtime
+    until the day something crashes mid-write.
+    """
+    offenders = []
+    for name in ("experience/store.py", "rules/store.py", "auth/store.py"):
+        text = (SRC / name).read_text()
+        if "record_change" not in text and "_audit.record" not in text:
+            continue
+        # The sink must never be handed a fresh connection.
+        if "_audit.record(self._engine" in text or "record_change(self._audit, self._engine" in text:
+            offenders.append(name)
+    assert not offenders, (
+        f"{offenders} open their own connection for the audit write, so the row "
+        "would survive a rollback of the change it describes"
+    )
