@@ -236,14 +236,59 @@ The experiment *is* the trigger. Nothing else exists.
 4. **A segment sync mechanism is in scope; a segment *computation* engine is not.** That is a large
    scope reduction, and it should be stated plainly in the design.
 
+### 5.1a 🔴 nav_state resolves to a CATEGORY ID, not a string path
+
+**Ajay, 2026-08-13:** *"mens>shoes generates a category id."*
+
+The SEO URL resolves to a **category identifier**, and the trigger matches on that
+identifier. It does not match on the string segments. Our current model treats
+`nav_state` as a tuple of strings, which is a simplification of what actually
+happens:
+
+```
+/mens/shoes/running   ── SEO resolve ──►  category_id = cat_4471
+                                              │
+                                    trigger matches THIS
+```
+
+**Three consequences, and they are not small:**
+
+1. **Specificity comes from the CATEGORY TREE, not from string path length.** The
+   walk goes up the taxonomy's parent chain, not up a path by dropping segments.
+   Our `PageTrigger.depth` is currently `len(nav_state)` -- string length standing
+   in for taxonomy depth. It happens to agree when the URL mirrors the taxonomy,
+   and silently disagrees when it does not.
+
+2. **Commerce taxonomy is a GRAPH, not a tree.** "Running Shoes" can sit under
+   both "Sportswear" and "Footwear" -- flagged independently by both consults. If
+   the trigger keys on a category id, several URLs collapse to ONE page, which is
+   the behaviour a merchandiser wants. Keying on the string path would give them
+   two pages to keep in sync, and they would drift.
+
+3. **The parent chain may not be unique.** If a category has two parents, "walk
+   up" has two answers. Endeca must have had a rule for this -- primary parent,
+   or the path the shopper actually navigated. **Unresolved, and it blocks the
+   resolver rewrite.**
+
+The CPD already carries what this needs: `taxonomy.category_paths`,
+`taxonomy.primary_category`, and `taxonomy.position_in_category`. The trigger
+does not use any of it yet.
+
+🔴 **OPEN:** when a category has multiple parents, which chain does the walk
+follow -- the primary category, or the path the shopper arrived by?
+
 ### 5.2 The complete trigger
 
 ```
-trigger = page_type + nav_state + profile
+trigger = page_type + category_id + profile
 ```
 
 Three dimensions, all resolved before the rule engine runs. Two of the three (page_type,
-nav_state) come from SEO URL resolution; the third (profile) comes in with the request.
+category_id) come from SEO URL resolution; the third (profile) comes in with the request.
+
+⚠️ The implementation currently uses a string `nav_state` tuple in place of `category_id`
+(§5.1a). That is a known simplification, not the model. It is correct only while the URL
+path mirrors the taxonomy exactly.
 
 ---
 
