@@ -86,8 +86,9 @@ workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the Fas
 **Workbench:** `/workbench/inspector/` (S1, why a page resolves) · `/workbench/tree/` (S2, the
 nav_state hierarchy) · `/workbench/editor/` (S3+S4, Lego page editor) · `/workbench/admin/`
 (Wagtail's own admin, for logins). A login needs a `WorkbenchProfile` binding it to one tenant, or
-it is **403** — the tenant comes from the session and a `?tenant=` in the URL is ignored. This is
-the first non-spoofable tenancy in the repo; `X-Tenant-Id` on the API side is unchanged.
+it is **403** — the tenant comes from the session and a `?tenant=` in the URL is ignored. The
+workbench and the API authenticate DIFFERENTLY on purpose: a session cookie for humans, a bearer key
+for machines. A Django login is not an API credential.
 
 **API auth is a bearer API key.** `Authorization: Bearer sk_live_<key_id>_<secret>`; the tenant comes
 from the KEY and there is no input that can change it. `X-Tenant-Id` is **deleted** — a request
