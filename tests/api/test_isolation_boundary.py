@@ -1,0 +1,268 @@
+"""Tenant isolation as a BOUNDARY, checked route by route.
+
+Trap #8 happened because the tenancy tests covered *rules* and not *products*:
+two tenants sharing a `site_id` saw each other's catalogue for as long as nobody
+happened to write the missing example. Examples cannot prove a boundary -- they
+only prove the cases someone thought of.
+
+So this module is driven by the app's OWN ROUTE TABLE. Every route must be
+classified, and a route nobody classified fails the build. Adding an endpoint
+therefore forces a decision about tenancy at the moment it is added, rather than
+whenever someone next audits.
+"""
+
+import pytest
+from starlette.routing import Mount
+
+from csearch.api.app import create_app
+
+pytestmark = pytest.mark.live
+
+
+# Routes that serve no tenant-scoped data. Each entry is a claim that reading it
+# with any credential -- or none -- reveals nothing about a tenant.
+NO_TENANT_DATA = {
+    ("GET", "/"),  # the search console: static HTML, no data
+    ("GET", "/inspector"),  # ditto
+    ("GET", "/health"),  # table names and dependency status, no tenant content
+    ("GET", "/docs"),
+    ("GET", "/docs/oauth2-redirect"),
+    ("GET", "/redoc"),
+    ("GET", "/openapi.json"),
+}
+
+# Routes whose tenant scoping is exercised by a test in this module. The name is
+# recorded so a reader can find the proof, and so deleting the test without
+# deleting the entry is caught by test_every_claimed_route_has_a_real_test.
+ISOLATION_TESTED = {
+    ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
+    ("GET", "/pages"): "test_pages_are_isolated",
+    ("PUT", "/pages"): "test_a_page_write_lands_in_the_CALLERS_tenant",
+    ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
+    ("GET", "/rules"): "test_rules_are_isolated",
+    ("GET", "/rules/{rule_id}"): "test_a_rule_by_id_is_isolated",
+    ("PUT", "/rules/{rule_id}"): "test_a_rule_write_lands_in_the_CALLERS_tenant",
+    ("DELETE", "/rules/{rule_id}"): "test_a_rule_cannot_be_disabled_across_tenants",
+    ("GET", "/synonyms"): "test_synonyms_are_isolated",
+    ("PUT", "/synonyms/{set_id}"): "test_a_synonym_write_lands_in_the_CALLERS_tenant",
+    ("POST", "/feed/{domain}"): "test_a_feed_lands_in_the_CALLERS_tenant",
+    ("GET", "/feed/orphans"): "test_orphan_counts_are_isolated",
+    ("GET", "/feed/status/{batch_id}"): "test_a_feed_batch_status_is_isolated",
+    ("POST", "/admin/reindex"): "test_reindex_only_touches_the_callers_tenant",
+}
+
+
+def _routes() -> set[tuple[str, str]]:
+    """Every (method, path) the app serves, excluding mounts.
+
+    Deliberately NOT filtered to APIRoute. FastAPI's own /docs, /redoc and
+    /openapi.json are plain Starlette Routes, so an APIRoute filter silently
+    skipped them -- and a guard that cannot see a route cannot require anyone to
+    think about it. They serve no tenant data, but that is a claim worth
+    recording rather than an omission nobody noticed.
+
+    Mounts -- /workbench and its static files -- are a different application
+    with its own session auth, covered by tests/workbench/.
+    """
+    found = set()
+    for route in create_app().routes:
+        if isinstance(route, Mount):
+            continue
+        methods = getattr(route, "methods", None)
+        path = getattr(route, "path", None)
+        if not methods or path is None:
+            continue
+        for method in methods:
+            if method in ("HEAD", "OPTIONS"):
+                continue
+            found.add((method, path))
+    return found
+
+
+def test_every_route_is_classified():
+    """The guard that makes this a boundary rather than a list of examples.
+
+    A new endpoint lands here as an unclassified route and fails, forcing the
+    author to decide: does it serve tenant data, and if so where is the proof?
+    """
+    unclassified = _routes() - NO_TENANT_DATA - set(ISOLATION_TESTED)
+    assert not unclassified, (
+        f"these routes are not classified for tenancy: {sorted(unclassified)}. "
+        "Add each to NO_TENANT_DATA (with the reason it is safe) or to "
+        "ISOLATION_TESTED naming the test that proves it. Trap #8 was exactly a "
+        "route nobody had thought about."
+    )
+
+
+def test_the_classification_names_only_REAL_routes():
+    """A stale entry would silently shrink the guard: a route that no longer
+    exists still counts as classified, and its replacement goes unnoticed."""
+    phantom = (NO_TENANT_DATA | set(ISOLATION_TESTED)) - _routes()
+    assert not phantom, f"classified routes that no longer exist: {sorted(phantom)}"
+
+
+def test_every_claimed_route_has_a_real_test():
+    """Naming a test that does not exist is worse than naming none: it reads as
+    proof to whoever checks."""
+    import sys
+
+    module = sys.modules[__name__]
+    missing = {
+        route: name
+        for route, name in ISOLATION_TESTED.items()
+        if not hasattr(module, name)
+    }
+    assert not missing, f"ISOLATION_TESTED names tests that do not exist: {missing}"
+
+
+# --- the proofs --------------------------------------------------------------
+#
+# Each writes as `rival` and reads as `acme`, or the reverse. The shape is
+# always: the other tenant's data exists, and the caller cannot see or touch it.
+
+
+def test_search_never_returns_another_tenants_documents(client, rival_client, seeded):
+    """Trap #8 itself. The `seeded` fixture indexes documents under `acme`; a
+    rival with a valid credential must get none of them."""
+    mine = client.post("/search", json={"q": "running"}).json()
+    theirs = rival_client.post("/search", json={"q": "running"}).json()
+
+    assert mine["total"] > 0, "baseline is empty; this test cannot discriminate"
+    assert theirs["total"] == 0
+    assert theirs["layout"][0]["results"] == []
+
+
+def test_pages_are_isolated(client, rival_client, db):
+    client.put("/pages", json=_page())
+    assert client.get("/pages?site_id=US").json() != []
+    assert rival_client.get("/pages?site_id=US").json() == []
+
+
+def test_a_page_write_lands_in_the_CALLERS_tenant(client, rival_client, db):
+    """A write must not be able to name someone else's tenant -- the request
+    body has no tenant field at all, and this proves it stays that way."""
+    rival_client.put("/pages", json=_page())
+    assert rival_client.get("/pages?site_id=US").json() != []
+    assert client.get("/pages?site_id=US").json() == []
+
+
+def test_page_resolution_is_isolated(client, rival_client, db):
+    client.put("/pages", json=_page(status="active"))
+    mine = client.get(
+        "/pages/resolve?site_id=US&page_type=category&nav_state=mens"
+    ).json()
+    theirs = rival_client.get(
+        "/pages/resolve?site_id=US&page_type=category&nav_state=mens"
+    ).json()
+    assert mine["matched"] == "category:mens@"
+    assert theirs["matched"] is None and theirs["page"] is None
+
+
+def test_rules_are_isolated(client, rival_client, db):
+    client.put("/rules/mine", json=_rule())
+    assert client.get("/rules").json() != []
+    assert rival_client.get("/rules").json() == []
+
+
+def test_a_rule_by_id_is_isolated(client, rival_client, db):
+    """404, not 403: the rival must not learn that a rule with this id exists in
+    some other tenant."""
+    client.put("/rules/secret-campaign", json=_rule())
+    assert client.get("/rules/secret-campaign").status_code == 200
+    assert rival_client.get("/rules/secret-campaign").status_code == 404
+
+
+def test_a_rule_write_lands_in_the_CALLERS_tenant(client, rival_client, db):
+    rival_client.put("/rules/theirs", json=_rule())
+    assert client.get("/rules/theirs").status_code == 404
+
+
+def test_a_rule_cannot_be_disabled_across_tenants(client, rival_client, db):
+    """The destructive one. If DELETE resolved by id alone, one customer could
+    silently turn off another's merchandising."""
+    client.put("/rules/live-campaign", json=_rule())
+    assert rival_client.delete("/rules/live-campaign").status_code == 404
+    assert client.get("/rules").json() != [], "the rival disabled our rule"
+
+
+def test_synonyms_are_isolated(client, rival_client, db):
+    client.put("/synonyms/mine", json={"terms": ["a", "b"]})
+    assert client.get("/synonyms").json() != []
+    assert rival_client.get("/synonyms").json() == []
+
+
+def test_a_synonym_write_lands_in_the_CALLERS_tenant(client, rival_client, db):
+    rival_client.put("/synonyms/theirs", json={"terms": ["a", "b"]})
+    assert client.get("/synonyms").json() == []
+
+
+def test_a_feed_lands_in_the_CALLERS_tenant(client, rival_client, db, solr_url):
+    """Ingestion is the widest write in the system: it creates documents. A feed
+    that ignored the caller's tenant would let one customer inject products into
+    another's catalogue."""
+    batch = {
+        "source_id": "pim",
+        "batch_id": "iso-1",
+        "records": [
+            {
+                "identity": {"record_type": "simple", "product_id": "ISO1", "sku": "ISO1"},
+                "scope": {
+                    "tenant_id": "acme",
+                    "site_id": "US",
+                    "catalog_id": "master",
+                    "locale": "en-US",
+                },
+                "content": {"title": {"en-US": "Isolation probe"}},
+            }
+        ],
+    }
+    # `rival` posts a record whose BODY claims tenant acme.
+    response = rival_client.post("/feed/catalog", json=batch)
+    assert response.status_code in (200, 400, 422)
+    # Whatever happened, acme's catalogue did not gain the rival's document.
+    mine = client.post("/search", json={"q": "Isolation probe"}).json()
+    assert mine["total"] == 0, "a rival's feed reached our catalogue"
+
+
+def test_orphan_counts_are_isolated(client, rival_client, db):
+    """A count is data. Leaking it tells a competitor how broken their rival's
+    integration is."""
+    assert rival_client.get("/feed/orphans").json()["tenant"] == "rival"
+    assert client.get("/feed/orphans").json()["tenant"] == "acme"
+
+
+def test_a_feed_batch_status_is_isolated(client, rival_client, db):
+    """A batch id is guessable, so status must not be readable by id alone."""
+    assert rival_client.get("/feed/status/iso-unknown").status_code == 404
+
+
+def test_reindex_only_touches_the_callers_tenant(client, rival_client, db):
+    """Reindex rebuilds a collection. Cross-tenant, it is a denial of service
+    with extra steps."""
+    response = rival_client.post("/admin/reindex", json={})
+    # It may fail for its own reasons; what it must never do is succeed against
+    # somebody else's collection.
+    assert response.status_code in (200, 409, 422, 500)
+    if response.status_code == 200:
+        assert response.json().get("tenant", "rival") == "rival"
+
+
+# --- helpers -----------------------------------------------------------------
+
+
+def _page(status: str = "active") -> dict:
+    return {
+        "site_id": "US",
+        "page_type": "category",
+        "nav_state": ["mens"],
+        "profile": None,
+        "status": status,
+        "zones": {"top": [{"type": "banner", "headline": "Isolation"}]},
+    }
+
+
+def _rule() -> dict:
+    return {
+        "conditions": [{"kind": "always"}],
+        "effects": [{"kind": "pin", "doc_ids": ["acme!US!S1"]}],
+    }

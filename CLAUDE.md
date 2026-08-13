@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 655 tests
+uv run pytest                 # 680 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -115,6 +115,16 @@ must resist database access needs INSERT+SELECT-only grants (see `docs/SECURITY.
 ⚠️ **A page may only be written through `PageService.save`**, which validates then puts.
 `validate_page` used to live in `api/app.py`, which was correct only while the API was the sole
 writer. `tests/test_single_write_path.py` scans `src/` and fails if anything else calls `pages.put`.
+
+**Tenant isolation is a checked BOUNDARY, at two layers.**
+`tests/api/test_isolation_boundary.py` is driven by the app's own route table: every route must be
+classified as `NO_TENANT_DATA` or `ISOLATION_TESTED` (naming its proof), so a NEW endpoint fails the
+build until someone decides. `tests/test_tenant_scoping.py` works one layer down, over every store
+method taking a `tenant_id`.
+
+🔴 **Both layers are needed, and that was demonstrated, not assumed.** Removing the tenant filter
+from `PostgresPageStore.list_all` left all 17 route tests GREEN — `list_all` is reachable only from
+the workbench, whose tenancy tests use the IN-MEMORY repo and cannot see a broken SQL filter.
 
 **`tests/test_layering.py` enforces these boundaries.** Adding a module means adding it to
 `FORBIDDEN`. `EXEMPT` holds `(module, import)` pairs, deliberately tiny — `rules/store.py` and
