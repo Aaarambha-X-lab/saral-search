@@ -284,8 +284,40 @@ The CPD already carries what this needs: `taxonomy.category_paths`,
 `taxonomy.primary_category`, and `taxonomy.position_in_category`. The trigger
 does not use any of it yet.
 
-🔴 **OPEN:** when a category has multiple parents, which chain does the walk
-follow -- the primary category, or the path the shopper arrived by?
+### 5.1b DECIDED: text-based now, category id later
+
+**Ajay, 2026-08-13:** *"we generally have hierarchical category and we give
+traversal options in the trigger, and internally it resolves with category id --
+but we will see, else keep text based."*
+
+**Decision: the trigger stays TEXT-BASED. Category id is deferred.**
+
+Two things follow, and both are good:
+
+1. **The multi-parent problem goes away for now.** A text path has exactly one
+   parent chain -- drop the last segment. The graph problem only appears when
+   the trigger keys on a category id, and that is deferred with it. What was
+   blocking the resolver rewrite no longer blocks it.
+
+2. **`PageTrigger.depth = len(nav_state)` is CORRECT, not a stand-in.** The
+   earlier note in §5.1a called it a simplification. Under a text-based trigger
+   it is simply the definition, and the shipped implementation is right.
+
+"Traversal options in the trigger" is the match-mode dimension (§7.1): exact,
+partial, any are ways of traversing the hierarchy from a trigger's path. That
+dimension is still real and still unimplemented -- only the id-versus-text
+dimension is deferred.
+
+**What is still to build,** narrowed from two dimensions to one:
+
+```
+candidates() must enumerate  exact · partial · any   over TEXT paths.
+It must NOT yet handle category ids.
+```
+
+When category id arrives, the escape route is already visible: the trigger gains
+a `match_on: text | category_id` field, and `candidates()` branches once. The
+multi-parent question returns at that point and not before.
 
 ### 5.2 The complete trigger
 
