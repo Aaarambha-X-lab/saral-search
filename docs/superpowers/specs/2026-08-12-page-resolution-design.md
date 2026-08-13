@@ -195,10 +195,64 @@ were day-one, the other said months 9–12, and neither knew that A/B is segment
 
 ---
 
-## 7. Open
+## 7. Answered 2026-08-13 (Ajay)
 
-1. **`redirect` and `filter`** — widgets, or page-level properties? `redirect` short-circuits
-   rendering, so it does not behave like a widget.
+### 7.1 `nav_state` matching has MODES, not a boolean
+
+Not exact-versus-prefix. It mirrors the query match modes already in the product:
+**exact · partial · any**. A page's trigger declares which mode it matches under.
+
+```
+trigger nav_state = mens > shoes
+
+  exact    matches ONLY mens>shoes
+  partial  matches mens>shoes and anything beneath it (mens>shoes>running)
+  any      matches any path CONTAINING these segments
+```
+
+This is a real change to `candidates()`, which today generates exact keys only and
+looks each one up. Under modes the store must be QUERIED for matching triggers
+rather than probed key by key, because `partial` and `any` cannot be enumerated
+from the request alone.
+
+🔴 **Still needs pinning down before implementation:** the precedence between a
+deep `exact` page and a shallow `partial` one, and whether `any` is ordered by
+how many segments matched. Depth-wins is defined for exact keys; it is not yet
+defined across modes.
+
+### 7.2 `redirect` is a PAGE PROPERTY, not a widget
+
+Confirmed. It short-circuits rendering entirely, so it never behaved like a
+widget, and the palette is the wrong place for it. It belongs on the page form
+beside status and schedule.
+
+### 7.3 Widget content: inline AND by reference — BOTH
+
+A `banner` may carry its copy inline, or reference CMS content. Both are
+supported; neither replaces the other.
+
+Consequence for the field design: every content-bearing widget needs a source
+discriminator, not two rival schemas. Roughly:
+
+```
+{"type": "banner", "source": "inline",    "headline": "...", "cta_url": "..."}
+{"type": "banner", "source": "reference", "content_id": "wagtail:42"}
+```
+
+The inline form is what phase 1 already ships. The reference form is what phase
+4 adds, and because it is a discriminated union rather than a migration, no
+existing page has to be rewritten when it lands.
+
+### 7.4 Profiles are managed from the admin
+
+Segments are integrated and manageable from the admin window, so the workbench
+holds a real list rather than free text. The profile dropdown in the context bar
+reads from it. Whether that list is authored there or synced from the commerce
+platform and merely displayed is not yet stated.
+
+## 8. Still open
+
+1. **`filter` effect** — widget or page property? `redirect` is settled (§7.2); `filter` is not.
 2. **Type-ahead as a template.** It is a surface with widgets, but its latency budget is a few
    milliseconds. Does it go through the same resolver, or a precomputed path?
 3. **How is `nav_state` matched against a page's trigger** — exact path equality, or prefix? The
