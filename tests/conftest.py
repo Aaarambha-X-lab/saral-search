@@ -43,3 +43,39 @@ def solr_url():
     except Exception as exc:  # pragma: no cover
         pytest.skip(f"Solr not available at {SOLR_URL}: {exc}")
     return SOLR_URL
+
+
+class InMemoryPageRepository:
+    """A PageRepository that is not Postgres.
+
+    Lives in conftest so both the protocol tests and the PageStage tests can use
+    it: `tests` is not a package, so one test module cannot import another.
+
+    Not a mock -- it is a real, working store. Having two genuine
+    implementations of PageRepository from day one is the only way to find out
+    whether the interface was drawn in the right place.
+    """
+
+    def __init__(self) -> None:
+        self._pages: dict[tuple[str, str, str], object] = {}
+
+    def put(self, page) -> None:
+        self._pages[(page.tenant_id, page.site_id, page.trigger.key())] = page
+
+    def get_by_trigger(self, tenant_id: str, site_id: str, trigger):
+        return self._pages.get((tenant_id, site_id, trigger.key()))
+
+    def list_active(self, tenant_id: str, site_id: str) -> list:
+        return sorted(
+            (
+                page
+                for (tenant, site, _), page in self._pages.items()
+                if tenant == tenant_id and site == site_id and page.status.value == "active"
+            ),
+            key=lambda p: p.trigger.key(),
+        )
+
+
+@pytest.fixture()
+def pages_repo() -> InMemoryPageRepository:
+    return InMemoryPageRepository()

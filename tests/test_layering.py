@@ -29,6 +29,13 @@ FORBIDDEN = {
     # nav/ is pure computation over facet counts. It has NO exemptions below,
     # and if one ever seems necessary the design has gone wrong.
     "nav": ("csearch.index", "csearch.fragments", "csearch.query", "sqlalchemy", "httpx"),
+    # experience/ is cartridge and page DATA plus its registry. It must not
+    # reach the engine, the pipeline or the rule engine. Only its store and
+    # table may speak SQL -- the same arrangement as rules/, and for the same
+    # reason: "the page model knows nothing about storage" has to be a checked
+    # statement rather than a hope.
+    "experience": ("csearch.index", "csearch.query", "csearch.rules",
+                   "csearch.fragments", "httpx", "sqlalchemy"),
 }
 
 # (module path relative to src/csearch, import) pairs that are allowed despite
@@ -40,6 +47,9 @@ EXEMPT = {
     ("rules/store.py", "sqlalchemy"),
     ("rules/schema.py", "sqlalchemy"),
     ("rules/schema.py", "csearch.fragments"),
+    ("experience/store.py", "sqlalchemy"),
+    ("experience/schema.py", "sqlalchemy"),
+    ("experience/schema.py", "csearch.fragments"),
 }
 
 

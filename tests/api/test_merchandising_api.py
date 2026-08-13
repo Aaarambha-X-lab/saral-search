@@ -115,7 +115,14 @@ def test_a_banner_rule_places_content_in_a_zone(client, seeded):
                     "kind": "content",
                     "zone": "top",
                     "style": "banner",
-                    "payload": {"title": "Summer Sale", "url": "/sale"},
+                    # Typed since the cartridge registry landed: a content
+                    # payload must now name a registered `type`. The old
+                    # free-form {"title", "url"} shape is a 422 at write time.
+                    "payload": {
+                        "type": "banner",
+                        "headline": "Summer Sale",
+                        "cta_url": "/sale",
+                    },
                 }
             ],
         },
@@ -123,5 +130,5 @@ def test_a_banner_rule_places_content_in_a_zone(client, seeded):
     )
     body = client.post("/search", json={"q": "running"}, headers=TENANT).json()
     top = [s for s in body["layout"] if s["slot"] == "top"]
-    assert top and top[0]["payload"]["title"] == "Summer Sale"
+    assert top and top[0]["payload"]["headline"] == "Summer Sale"
     assert top[0]["rule_id"] == "banner", "the banner must name the rule that placed it"

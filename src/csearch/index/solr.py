@@ -262,3 +262,16 @@ class SolrAdapter:
         r.raise_for_status()
         flat = r.json().get("terms", {}).get(field, [])
         return dict(zip(flat[::2], flat[1::2], strict=False))
+
+    def facet_values(self, field: str, collection: str, min_count: int = 1,
+                     limit: int = 300) -> dict[str, int]:
+        """Distinct values of one field, with counts. The vocabulary a
+        catalogue actually holds, as opposed to one somebody wrote down."""
+        r = self._client.post(
+            f"{self._base}/{collection}/select",
+            data={"q": "*:*", "rows": 0, "facet": "true", "facet.field": field,
+                  "facet.mincount": min_count, "facet.limit": limit, "wt": "json"},
+        )
+        r.raise_for_status()
+        flat = r.json().get("facet_counts", {}).get("facet_fields", {}).get(field, [])
+        return dict(zip(flat[::2], flat[1::2], strict=False))

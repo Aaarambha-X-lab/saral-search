@@ -10,12 +10,17 @@ from csearch.api.deps import Services
 from csearch.api.schemas import (
     FeedBatch,
     HealthResponse,
+    PageRequest,
     ReindexRequest,
     RuleRequest,
     SearchRequest,
     SearchResponse,
     SynonymRequest,
 )
+from csearch.experience.model import Page
+from csearch.experience.registry import default_registry, validate_page
+from csearch.experience.resolver import PageResolver
+from csearch.experience.trigger import PageTrigger
 from csearch.feed.service import UnknownSourceError
 from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
@@ -109,6 +114,9 @@ def create_app() -> FastAPI:
             raw=req.q, tenant_id=tenant_id, site_id=req.site_id, locale=req.locale
         )
         ctx.input.match_mode = req.match_mode
+        ctx.input.page_type = req.page_type
+        ctx.input.nav_state = tuple(req.nav_state)
+        ctx.input.profile = req.profile
         ctx.input.sort_stack = list(req.sort_stack)
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows
@@ -151,9 +159,73 @@ def create_app() -> FastAPI:
         during request parsing, so a pin with no doc_ids is a 422 to the
         merchandiser who wrote it.
         """
+        # Content effects additionally validate their payload against the
+        # cartridge registry. Effect's own validator only checks that a zone and
+        # a payload are present; it cannot know whether the payload renders.
+        for effect in req.effects:
+            if effect.kind != "content":
+                continue
+            try:
+                default_registry().validate(effect.payload)
+            except Exception as exc:
+                # 422, not 500: the merchandiser's input is what is wrong, and
+                # the message names the cartridge type they got wrong.
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+
         services().rules.put(
             Rule(rule_id=rule_id, tenant_id=tenant_id, **req.model_dump())
         )
+
+    @app.put("/pages", status_code=204)
+    def put_page(
+        req: PageRequest, tenant_id: Annotated[str, Depends(tenant)]
+    ) -> None:
+        """Validation happens HERE, at write time, for the same reason as rules:
+        an unrenderable cartridge stored now would fail on a shopper's request
+        with no clue which page caused it."""
+        body = req.model_dump()
+        trigger = PageTrigger(
+            page_type=body.pop("page_type"),
+            nav_state=tuple(body.pop("nav_state")),
+            profile=body.pop("profile"),
+        )
+        page = Page(tenant_id=tenant_id, trigger=trigger, **body)
+        try:
+            validate_page(page, default_registry())
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        services().pages.put(page)
+
+    @app.get("/pages/resolve")
+    def resolve_page(
+        site_id: str,
+        tenant_id: Annotated[str, Depends(tenant)],
+        page_type: str = "search",
+        nav_state: str = "",
+        profile: str | None = None,
+    ) -> dict:
+        """Ask which page WOULD render, and why. This is the merchandiser's
+        answer to "why is this page showing?" without running a search."""
+        from datetime import UTC, datetime
+
+        trigger = PageTrigger(
+            page_type=page_type,
+            nav_state=tuple(x for x in nav_state.split(">") if x),
+            profile=profile,
+        )
+        res = PageResolver(services().pages).resolve(
+            tenant_id, site_id, trigger, datetime.now(UTC)
+        )
+        return {
+            "considered": res.considered,
+            "matched": res.matched,
+            "reason": res.reason,
+            "page": res.page.model_dump() if res.page else None,
+        }
+
+    @app.get("/pages")
+    def list_pages(site_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:
+        return [p.model_dump() for p in services().pages.list_active(tenant_id, site_id)]
 
     @app.get("/rules")
     def list_rules(tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:

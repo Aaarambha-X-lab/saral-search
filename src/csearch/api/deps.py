@@ -3,14 +3,19 @@ import pathlib
 from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
+from csearch.experience.repository import PageRepository
+from csearch.experience.store import PostgresPageStore
 from csearch.feed.service import IngestService
 from csearch.fragments.precedence import PrecedenceConfig
 from csearch.fragments.store import FragmentStore
 from csearch.index.solr import SolrAdapter
 from csearch.model.enums import Domain
+from csearch.query.attributes import discover
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
+from csearch.query.stages.attributes import AttributeResolveStage
 from csearch.query.stages.navigate import NavigateStage
+from csearch.query.stages.page import PageStage
 from csearch.query.stages.parse import ParseStage
 from csearch.query.stages.present import PresentStage
 from csearch.query.stages.retrieve import RetrieveStage
@@ -35,6 +40,9 @@ class Services:
         self.adapter = SolrAdapter(self.settings.solr_url)
         self.rules = RuleStore(self.engine)
         self.synonyms = SynonymStore(self.engine)
+        # Typed as the Protocol, not the class, so replacing the backing store
+        # is a one-line change here and nothing downstream moves.
+        self.pages: PageRepository = PostgresPageStore(self.engine)
 
         self._ingest: IngestService | None = None
         self.embedder = None
@@ -87,6 +95,14 @@ class Services:
             self.adapter.terms("title_en", self.settings.collection)
         )
 
+    # Facet fields worth resolving query words against. Colour and brand are
+    # what this catalogue carries; a feed bringing size or material needs only
+    # the field name added here, NOT a list of values -- those are discovered.
+    RESOLVABLE = ("attr_s_color", "brand_exact", "attr_s_size", "attr_s_material")
+
+    def vocabularies(self):
+        return discover(self.adapter, self.settings.collection, list(self.RESOLVABLE))
+
     def pipeline(self) -> PipelineRunner:
         """Stage ORDER is the design, not a list.
 
@@ -98,14 +114,27 @@ class Services:
         spell    -> triggers on zero results, so after retrieve
         present  -> builds the layout last
         """
+        vocab = self.vocabulary()
         return PipelineRunner(
             [
                 ParseStage(),
                 SynonymStage(self.synonyms),
+                # Pages BEFORE rules: a page is the baseline layout and rules
+                # layer on top. Reversed, a page would append after a rule and a
+                # merchandiser's override would sit below the thing it was meant
+                # to override.
+                PageStage(self.pages),
                 RulesStage(self.rules),
                 RetrieveStage(self.adapter, self.settings.collection),
                 NavigateStage(),
-                SpellStage(self.vocabulary()),
+                # Before the speller: "blackish" is a spelling variant of a
+                # catalogue VALUE, not a typo, and the speller would suggest
+                # "blackest" (2 edits) over "black" (3).
+                AttributeResolveStage(
+                    self.adapter, self.settings.collection, self.embedder,
+                    self.vocabularies(), set(vocab.terms),
+                ),
+                SpellStage(vocab),
                 PresentStage(),
             ]
         )
