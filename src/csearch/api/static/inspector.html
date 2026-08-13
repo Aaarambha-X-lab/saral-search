@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Page Resolution Inspector</title>
+<!--
+  Why is this page showing?
+
+  A DEV/QA surface, not the merchandiser workbench. The workbench is Phase 1 of
+  docs/superpowers/specs/2026-08-13-merchandiser-workbench-phases.md and lives
+  inside Wagtail (D0). Wagtail is not integrated yet, and this exists so the
+  trigger model can be validated NOW rather than after that integration.
+
+  One file, no build step, same convention as console.html: a deployment that
+  needs npm on the server is a deployment that breaks on the server.
+
+  Built with createElement/textContent throughout, never innerHTML. Trigger keys
+  and reasons come from the database, so they are untrusted: a page whose
+  nav_state contained markup would otherwise inject it into this screen.
+-->
+<style>
+  :root { --ink:#1c2b3a; --dim:#6b7c8c; --hit:#0a7f5f; --miss:#b0bcc6; --line:#dfe5ea; }
+  body { font:14px/1.5 ui-sans-serif,-apple-system,system-ui,sans-serif; color:var(--ink);
+         margin:0; padding:24px 32px; max-width:1000px; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  form { display:flex; gap:10px; flex-wrap:wrap; align-items:end;
+         padding:14px; border:1px solid var(--line); border-radius:8px; }
+  label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--dim); }
+  input,select { font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:5px; }
+  button { font:inherit; padding:6px 14px; border:0; border-radius:5px;
+           background:var(--ink); color:#fff; cursor:pointer; }
+  .walk { margin-top:22px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .cand { display:flex; align-items:center; gap:10px; padding:9px 14px;
+          border-bottom:1px solid var(--line); font-family:ui-monospace,monospace; }
+  .cand:last-child { border-bottom:0 }
+  .cand.skip { color:var(--miss) }
+  .cand.win  { background:#f0faf6; color:var(--hit); font-weight:600 }
+  .cand.after{ color:var(--miss); font-style:italic }
+  .mark { width:16px; text-align:center }
+  .depth { margin-left:auto; font-size:11px; color:var(--dim); font-weight:400 }
+  .why { margin-top:14px; padding:12px 14px; background:#f7f9fa;
+         border-left:3px solid var(--ink); border-radius:0 6px 6px 0 }
+  .why b { display:block; font-size:11px; text-transform:uppercase;
+           letter-spacing:.05em; color:var(--dim); margin-bottom:3px }
+  pre { background:#f7f9fa; padding:12px; border-radius:6px; overflow:auto; font-size:12px }
+  .none { padding:16px; color:var(--dim) }
+  .err { color:#b3261e }
+</style>
+
+<h1>Page Resolution Inspector</h1>
+<p class="sub">Why is this page showing? Every candidate considered, in order, and which one won.</p>
+
+<form id="f">
+  <label>Tenant<input id="tenant" value="acme" size="8"></label>
+  <label>Site<input id="site" value="US" size="5"></label>
+  <label>Page type
+    <select id="ptype">
+      <option>category</option><option>search</option>
+      <option>plp</option><option>pdp</option><option>typeahead</option>
+    </select>
+  </label>
+  <label>Nav state (a &gt; b &gt; c)<input id="nav" value="mens>shoes>running" size="26"></label>
+  <label>Profile (segment)<input id="profile" placeholder="none" size="10"></label>
+  <button>Resolve</button>
+</form>
+
+<div id="out"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;   // never innerHTML: this data is untrusted
+  return n;
+}
+
+function depthOf(key) {
+  const path = (key.split(":")[1] || "").split("@")[0];
+  return path.split(">").filter(Boolean).length;
+}
+
+/* The walk is ORDERED, so rendering is positional: everything before the winner
+   was checked and missed, everything after was never reached.
+
+   Showing all three states is the whole point. "not configured" and "never
+   looked at" are different answers to "why is my page not applying", and
+   collapsing them is exactly the confusion this screen exists to remove. */
+function render(d) {
+  const out = $("out");
+  out.replaceChildren();
+
+  if (d.error) { out.append(el("p", "err", String(d.error))); return; }
+
+  const hit = d.matched ? d.considered.indexOf(d.matched) : -1;
+  const walk = el("div", "walk");
+
+  d.considered.forEach((key, i) => {
+    const state = hit < 0 || i < hit ? "skip" : i === hit ? "win" : "after";
+    const row = el("div", "cand " + state);
+    row.append(
+      el("span", "mark", state === "win" ? "✓" : state === "skip" ? "·" : ""),
+      el("span", null, key),
+      el("span", "depth", `depth ${depthOf(key)} · ` + (
+        state === "skip" ? "not configured, or not live"
+        : state === "win" ? "RENDERS" : "never reached")),
+    );
+    walk.append(row);
+  });
+  out.append(walk);
+
+  const why = el("div", "why");
+  why.append(el("b", null, "Why"), document.createTextNode(String(d.reason ?? "")));
+  out.append(why);
+
+  out.append(d.page
+    ? el("pre", null, JSON.stringify(d.page, null, 2))
+    : el("p", "none", "No page resolved. A default page should exist — a deployment "
+        + "without one is a configuration error, not a 404."));
+}
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const q = new URLSearchParams({
+    site_id: $("site").value,
+    page_type: $("ptype").value,
+    nav_state: $("nav").value.replace(/\s*>\s*/g, ">").trim(),
+  });
+  if ($("profile").value.trim()) q.set("profile", $("profile").value.trim());
+
+  $("out").replaceChildren(el("p", "none", "resolving…"));
+  try {
+    const r = await fetch("/pages/resolve?" + q, {headers: {"X-Tenant-Id": $("tenant").value}});
+    const d = await r.json();
+    render(r.ok ? d : {error: d.detail || ("HTTP " + r.status)});
+  } catch (err) {
+    render({error: String(err)});
+  }
+};
+$("f").dispatchEvent(new Event("submit"));
+</script>

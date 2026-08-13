@@ -68,6 +68,21 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="console.html not deployed")
         return HTMLResponse(_CONSOLE.read_text(encoding="utf-8"))
 
+    _INSPECTOR = pathlib.Path(__file__).parent / "static" / "inspector.html"
+
+    @app.get("/inspector", response_class=HTMLResponse)
+    def inspector() -> HTMLResponse:
+        """Page Resolution Inspector -- "why is this page showing?".
+
+        A DEV surface alongside the console, not the merchandiser workbench:
+        that is Phase 1 of the workbench spec and lives inside Wagtail (D0).
+        This exists so the trigger model can be validated before Wagtail is
+        integrated, which is its own piece of work.
+        """
+        if not _INSPECTOR.exists():
+            raise HTTPException(status_code=404, detail="inspector.html not deployed")
+        return HTMLResponse(_INSPECTOR.read_text(encoding="utf-8"))
+
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         """Actually probes its dependencies.

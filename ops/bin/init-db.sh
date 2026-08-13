@@ -10,7 +10,7 @@ set -euo pipefail
 # PipelineRunner records a stage exception in diag and keeps going. Merchandising
 # silently did nothing.
 #
-# Both schema modules must be imported before create_all: rules/schema.py adds
+# EVERY schema module must be imported before create_all: rules/schema.py adds
 # its tables to fragments/schema.py's MetaData, so importing only one creates
 # half the schema.
 
@@ -24,6 +24,7 @@ from sqlalchemy import create_engine, inspect
 
 from csearch.fragments.schema import metadata
 import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `metadata`
+import csearch.experience.schema  # noqa: F401  -- registers pages on the same `metadata`
 
 engine = create_engine(sys.argv[1], future=True)
 metadata.create_all(engine)
