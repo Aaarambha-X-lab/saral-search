@@ -57,31 +57,36 @@ for that reason as much as for engineering.
 
 ## 1 · Blockers — these prevent a sale, not merely an audit
 
-Ranked. Each one is verified in the code today.
+Ranked, with status as of 2026-08-13. The original finding is kept under each one: what was wrong
+matters as much as what is fixed, and a document that erases its own history stops being evidence.
 
-### 1.1 🔴 There is no authentication at all
+### 1.1 ✅ FIXED — authentication (`7e25e30`, deployed)
 
-`X-Tenant-Id` is a plain header (`api/app.py`). Anyone who gets past Apache can read and write **any
-tenant's** catalogue, rules, synonyms and pages. Tenant isolation is a query filter, not a boundary
-— and that filter has already failed once: two tenants sharing a `site_id` saw each other's products
-until 2026-08-12 (trap #8), and the tenancy tests missed it because they covered *rules* and not
-*products*.
+*Was:* `X-Tenant-Id` was a plain header. Anyone past Apache could read and write **any tenant's**
+catalogue, rules, synonyms and pages, and that filter had already failed once (trap #8).
 
-The workbench's Django session (`WorkbenchProfile`) is the first non-spoofable identity in the repo.
-**The API needs the same treatment: a verified token claim, not a header.**
+*Now:* `Authorization: Bearer sk_live_...`. The tenant comes from the credential and there is no
+input that can change it; `X-Tenant-Id` is deleted, not deprecated. Scopes `search`/`admin`, with
+`admin` deliberately NOT implying `search`. Verified on production: old header → 401.
 
-### 1.2 🔴 Shared credentials, so no identity and no audit
+### 1.2 🟠 PARTLY FIXED — shared credentials
+
+*Was:* Apache Basic auth is one shared password, so no per-user identity and no offboarding.
+
+*Now:* API callers hold individually revocable, per-tenant keys, and the workbench has per-user
+Django logins. **Apache Basic auth is still a shared password in front of both** — that is item 1b
+(OIDC) plus a decision about whether the outer layer stays at all.
 
 Apache Basic auth is one shared password (`/etc/apache2/.saral-search-htpasswd`). No per-user
 identity means no "who changed this", and offboarding one person means rotating everyone.
 
-### 1.3 🔴 No audit trail
+### 1.3 ✅ FIXED — audit trail (`5547897`, deployed)
 
-`PostgresPageStore.put` overwrites. There is no record of who changed a page, a rule or a synonym,
-or when. This is non-negotiable for SOC 2 CC7 and ISO A.12.4, and it is the first thing a
-merchandising customer asks after their first accidental deletion.
+*Was:* `PostgresPageStore.put` simply overwrote; no record of who changed what, or when.
 
-Wagtail brings the machinery; nothing is wired to it.
+*Now:* append-only `audit_log` covering pages, rules, synonyms and API key issue/revoke, with the
+row written **inside the changing store's transaction** so a change and its record commit together.
+The actor is required with no default. The trail never records `key_hash`.
 
 ### 1.4 🔴 Solr has no authentication
 
@@ -89,10 +94,11 @@ Anything reaching `:8983` can delete every collection. It binds to `127.0.0.1` a
 sole door — one misconfigured `ProxyPass` or one container on the same host, and the index is gone.
 Defence in depth is missing, and a self-hosted customer *will* run it differently than we do.
 
-### 1.5 🟠 No rate limiting
+### 1.5 🟠 STILL OPEN — no rate limiting (item #5)
 
-Verified: no CORS policy, no rate limiter, no request logging. The entire catalogue can be
-enumerated through `/search`, and there is nothing to notice it happening.
+No CORS policy, no rate limiter, no request logging. The entire catalogue can be enumerated through
+`/search` — now requiring a valid key, which bounds *who* can do it but not *how fast* — and there is
+still nothing to notice it happening.
 
 ### 1.6 🟠 Secrets hygiene
 
@@ -102,11 +108,13 @@ enumerated through `/search`, and there is nothing to notice it happening.
 - On VPS3, `tools/load_esci.py` carries a database password as a tracked-modified file.
 - No secret rotation procedure exists.
 
-### 1.7 🟠 No dependency or CVE process
+### 1.7 ✅ FIXED — dependency and CVE process (see §5)
 
-The workbench added roughly ten transitive dependencies including Pillow, which has a long CVE
-history. For self-hosted software this is the single most-asked question after auth: **what is your
-SBOM, and how fast do you ship a patch?**
+*Was:* no SBOM, no scanning, no patch commitment, after the workbench added ~10 transitive
+dependencies including Pillow.
+
+*Now:* CycloneDX SBOM (66 runtime components), `pip-audit` on every push **and weekly**, and a stated
+patch SLA. Currently zero known vulnerabilities. ⚠️ Solr and the JVM are **not** covered — see §5.
 
 ---
 
@@ -134,10 +142,10 @@ Sequenced so each step is worth doing even if the next never happens.
 
 | # | Work | Why here |
 |---|---|---|
-| 1 | **Real authentication on the API** — verified token claim, tenant from the claim, `X-Tenant-Id` deleted | Everything else is decoration until this exists. Nothing can be sold before it. |
-| 2 | **Audit trail** on pages, rules, synonyms — who, when, what, immutable | Cheap now, extremely expensive to backfill. Asked for in every questionnaire. |
-| 3 | **Tenant isolation as a tested boundary** — a test that a token for tenant A cannot reach tenant B on *every* endpoint | It has failed once. A property, not an example. |
-| 4 | **SBOM + CVE scanning in CI**, supported-version policy | Self-hosted buyers ask this second. |
+| 1 | ✅ **Real authentication on the API** — DONE — verified token claim, tenant from the claim, `X-Tenant-Id` deleted | Everything else is decoration until this exists. Nothing can be sold before it. |
+| 2 | ✅ **Audit trail** — DONE, on pages, rules, synonyms, API keys — who, when, what, immutable | Cheap now, extremely expensive to backfill. Asked for in every questionnaire. |
+| 3 | ✅ **Tenant isolation as a tested boundary** — DONE — a test that a token for tenant A cannot reach tenant B on *every* endpoint | It has failed once. A property, not an example. |
+| 4 | ✅ **SBOM + CVE scanning in CI**, supported-version policy — DONE, see §5 | Self-hosted buyers ask this second. |
 | 5 | **Rate limiting + request logging** | Also the foundation for Query Health, so it pays twice. |
 | 6 | **Solr auth**, secret rotation, hardening guide | Defence in depth; the customer will deploy it differently than we do. |
 | 7 | **Event capture, designed with §D1 built in** | Do not start before 1–3, or the personal data lands in a system with no identity and no audit. |
@@ -152,3 +160,72 @@ I can build items 1–7 and produce the SBOM, the hardening guide and the questi
 I cannot certify anything. SOC 2 and ISO 27001 need an accredited auditor; DPDP and GDPR positions
 need a lawyer, particularly the controller/processor question in §D0 — that one is a *contractual*
 determination and should not rest on an engineer's reading, including mine.
+
+
+---
+
+## 5 · Supply chain: SBOM, scanning and the patch commitment
+
+Added 2026-08-13. `./ops/bin/sbom.sh` locally; `.github/workflows/security.yml` in CI.
+
+### What is produced
+
+| | |
+|---|---|
+| **SBOM** | CycloneDX 1.6 JSON, **66 runtime components**, published as a build artefact and retained 90 days |
+| **Scanner** | `pip-audit` against the OSV database |
+| **Current state** | **No known vulnerabilities** (checked 2026-08-13) |
+
+**Runtime dependencies only.** `pytest` and `ruff` do not run on a customer's
+infrastructure, so auditing them produces findings nobody can act on — and that is
+how everyone learns to ignore the report, which is how a real finding gets missed.
+A dev-dependency CVE is still a supply-chain risk to *us*, but it threatens our
+build rather than their deployment, and it does not belong in the artefact handed
+to a customer.
+
+### The schedule is the point, not the push trigger
+
+A scan that runs only on commit tells us about the code we just wrote.
+Vulnerabilities are disclosed **after** a release: the version a customer is
+running today was clean the day it shipped and may not be clean now. We sell
+self-hosted software, so nobody upgrades it for them.
+
+- **Commit-time scanning** stops us shipping a known-vulnerable dependency.
+- **Scheduled scanning** (Mondays 06:00 UTC) is how we find out we already did.
+
+Weekly rather than daily, deliberately: a report nobody reads is worse than no
+report, and daily noise is how that happens.
+
+### Supported versions and patch SLA
+
+This is the commitment a self-hosted buyer is actually asking for. **It is a
+proposal until someone can staff it** — an SLA we miss is worse than one we never
+offered.
+
+| Severity (CVSS v3.1) | Target |
+|---|---|
+| Critical (9.0–10.0), exploitable in our configuration | patch release within **72 hours** of a fix being available upstream |
+| High (7.0–8.9) | within **7 days** |
+| Medium (4.0–6.9) | next scheduled release |
+| Low, or not reachable in our configuration | documented, not patched out of band |
+
+"Exploitable in our configuration" is doing real work in that table. Most
+dependency CVEs are not reachable from how we use the library, and shipping an
+emergency release for an unreachable one spends the customer's change-management
+budget on nothing. **The reachability assessment must be written down per CVE**,
+because "we decided it did not apply" is not an answer six months later.
+
+- **Supported versions:** the current minor and the one before it.
+- **Notification:** customers on a supported version are told about Critical and
+  High findings whether or not a patch is ready, because they may need a
+  mitigation before a fix exists.
+
+### What this does NOT cover
+
+- **Solr and the JVM.** They are the largest attack surface in the deployment and
+  are not Python packages, so `pip-audit` never sees them. A Solr CVE needs a
+  separate watch. This is currently a **gap**, not a decision.
+- **The base image / OS packages.** The customer's, in a self-hosted deployment —
+  but the hardening guide must say so explicitly rather than leave it implied.
+- **Our own code.** An SBOM says nothing about the vulnerabilities we wrote. That
+  is what the pen-test is for.
