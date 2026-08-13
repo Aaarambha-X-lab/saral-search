@@ -139,7 +139,11 @@ def test_every_audited_store_writes_INSIDE_its_transaction():
         if "record_change" not in text and "_audit.record" not in text:
             continue
         # The sink must never be handed a fresh connection.
-        if "_audit.record(self._engine" in text or "record_change(self._audit, self._engine" in text:
+        opens_own = (
+            "_audit.record(self._engine" in text
+            or "record_change(self._audit, self._engine" in text
+        )
+        if opens_own:
             offenders.append(name)
     assert not offenders, (
         f"{offenders} open their own connection for the audit write, so the row "
