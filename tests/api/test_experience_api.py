@@ -195,3 +195,52 @@ def test_resolve_candidates_carry_their_depth(db):
         ("category:mens@", 1),
         ("category:@", 0),
     ]
+
+
+def _result_order(client) -> list[str]:
+    """doc_ids from the product grid slot, in rendered order.
+
+    The layout is a LIST of slots, not a dict -- PresentStage emits a
+    `product_grid` slot followed by one slot per content zone.
+    """
+    body = client.post("/search", json={"q": "running", "site_id": "US"}, headers=HDR).json()
+    grid = next(s for s in body["layout"] if s["type"] == "product_grid")
+    return [row["doc_id"] for row in grid["results"]]
+
+
+def test_a_PAGE_pin_actually_reorders_real_search_results(db, client, seeded):
+    """End to end, against real Solr: authoring a pin widget on a page changes
+    what a shopper sees.
+
+    Until 2026-08-13 it did not. PageStage composed every widget into
+    output.zones and never touched the plan, so a `pinned_products` or
+    `boost_bury` widget was stored, validated, shown in the editor -- and
+    changed no ranking. It looked configured and did nothing.
+
+    Asserting the BASELINE first is what makes this discriminating: without it
+    the test would pass on a query where S2 already ranked first, proving
+    nothing about the pin.
+    """
+    order = _result_order(client)
+    assert order and order[0] != "acme!US!S2", (
+        f"baseline already ranks S2 first ({order}); this test cannot show the "
+        "pin did anything"
+    )
+
+    client.put(
+        "/pages",
+        json={
+            "page_type": "search",
+            "nav_state": [],
+            "profile": None,
+            "site_id": "US",
+            "status": "active",
+            "zones": {"main": [{"type": "pinned_products", "doc_ids": ["acme!US!S2"]}]},
+        },
+        headers=HDR,
+    )
+
+    new_order = _result_order(client)
+    assert new_order[0] == "acme!US!S2", (
+        f"the page's pin did not reach retrieval; order is still {new_order}"
+    )

@@ -47,6 +47,27 @@ def get_services() -> "Services":
     return _INSTANCE
 
 
+def set_services(services: "Services | None") -> None:
+    """Replace the process-wide Services. For TESTS and nothing else.
+
+    An explicit function rather than letting callers assign a module attribute:
+    when the singleton moved here from api/app.py, `tests/api/conftest.py` went
+    on setting `app_module._services`, which nothing read any more. The suite
+    stayed green because the ambient Services happened to be built from the same
+    dev defaults the fixture asked for -- so the tests were not exercising the
+    fixture's configuration at all, and would not have noticed if it were wrong.
+
+    tests/api/test_services_override.py fails if this stops taking effect.
+    """
+    global _INSTANCE
+    _INSTANCE = services
+
+
+def reset_services() -> None:
+    """Drop the override so the next caller builds from the environment again."""
+    set_services(None)
+
+
 class Services:
     """Process-wide singletons.
 

@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from csearch.api import app as app_module
+from csearch.api import deps
 from csearch.api.config import Settings
 from csearch.api.deps import Services
 from csearch.model.document import CPD, Content, Identity, Scope
@@ -19,10 +20,16 @@ def services(db, solr_url) -> Services:
     of these tests is that the wiring works, and wiring is exactly what a mock
     replaces."""
     svc = Services(Settings(dsn=str(db.url), solr_url=solr_url, collection=COLLECTION))
-    # Point the module-level singleton at the test instance for the duration.
-    app_module._services = svc
+    # Point the process-wide singleton at the test instance for the duration.
+    #
+    # deps.set_services, NOT `app_module._services = svc`. That attribute was
+    # read by app.py until the singleton moved into deps for the workbench to
+    # share; afterwards the assignment was dead and these tests silently ran
+    # against the AMBIENT Services instead. They stayed green only because the
+    # dev defaults matched what the fixture asked for.
+    deps.set_services(svc)
     yield svc
-    app_module._services = None
+    deps.reset_services()
 
 
 @pytest.fixture()
