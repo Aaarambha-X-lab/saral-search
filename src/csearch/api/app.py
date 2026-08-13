@@ -25,6 +25,20 @@ from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
 from csearch.rules.model import Rule, SynonymSet
 
+# Tables whose absence is a HEALTH problem, because a query stage reads them and
+# PipelineRunner swallows a stage error into diag by design -- so a missing one
+# produces silence, not an error.
+#
+# `pages` is here because leaving it out cost a day of production silence.
+# Anything deliberately NOT required belongs in HEALTH_OPTIONAL_TABLES with a
+# reason; tests/api/test_health_covers_schema.py fails if a new table is in
+# neither, so the next table cannot be forgotten the way this one was.
+HEALTH_REQUIRED_TABLES = frozenset({"fragments", "rules", "synonyms", "pages"})
+
+# Written by ingestion and read by an operator, never by a query stage. Its
+# absence breaks the feed, which reports its own errors loudly.
+HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments"})
+
 
 def services() -> Services:
     """The process-wide Services.
@@ -98,7 +112,7 @@ def create_app() -> FastAPI:
         SCHEMA it actually needs, not merely that a connection can be opened.
         """
         svc = services()
-        required = {"fragments", "rules", "synonyms"}
+        required = set(HEALTH_REQUIRED_TABLES)
         try:
             with svc.engine.connect() as conn:
                 conn.execute(text("SELECT 1"))

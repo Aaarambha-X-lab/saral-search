@@ -94,3 +94,31 @@ def test_the_console_never_interpolates_api_data_into_markup(client):
     fed by whoever supplies the catalogue."""
     body = client.get("/").text
     assert "innerHTML" not in body
+
+
+def test_health_reports_a_missing_PAGES_table(client, services):
+    """MEASURED ON PRODUCTION 2026-08-13: `pages` did not exist on VPS3 and
+    /health answered all-green for a day, because the required set named only
+    fragments, rules and synonyms.
+
+    PageStage records its exception in diag and keeps going (PipelineRunner's
+    design), so every page-based merchandising rule silently did nothing while
+    search looked perfectly healthy. This is the same failure the test above
+    exists for, in the one table that test does not cover.
+
+    Dropping ONLY `pages` -- not the whole schema -- is what makes this
+    discriminating: it fails if `pages` is absent from the required set, and
+    passes for the wrong reason if the whole schema is dropped instead.
+    """
+    from csearch.experience.schema import pages
+
+    pages.drop(services.engine)
+    try:
+        body = client.get("/health").json()
+        assert "pages" in body["missing_tables"], (
+            "health did not notice a missing `pages` table; merchandising would "
+            "silently do nothing while this reported healthy"
+        )
+        assert body["postgres"] is False
+    finally:
+        pages.create(services.engine)

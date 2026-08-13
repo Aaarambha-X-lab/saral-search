@@ -55,9 +55,25 @@ def fuse(lexical: ResultSet, vector: ResultSet, fusion: Fusion) -> ResultSet:
 
     # doc_id breaks score ties so the order is deterministic across requests.
     ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+
+    # `total` means "documents that MATCH", not "documents returned".
+    #
+    # It used to be len(scores), which is the size of the fused PAGE. Measured on
+    # production 2026-08-13: "ceiling fan" reported 79 results with semantic off
+    # and 36 with it on -- 24 lexical hits + 24 vector hits - 12 overlap -- so
+    # turning semantic on appeared to lose two thirds of the catalogue. Each
+    # branch's own `total` is Solr's numFound and is not page-bounded, so
+    # comparing len(scores) against them was comparing two different quantities.
+    #
+    # The TRUE union is unknowable without a third query: the branches overlap by
+    # an unknown amount beyond the pages we fetched. So this is a documented
+    # LOWER BOUND -- at least the larger branch, and never fewer than we actually
+    # return. It errs low, which is the safe direction: claiming results that
+    # cannot be paged to is worse than understating.
+    total = max(lexical.total, vector.total, len(scores))
+
     return ResultSet(
         hits=[Hit(doc_id=d, score=s, fields=fields.get(d, {})) for d, s in ordered],
-        # The union, not the sum: a document found by both branches is ONE result.
-        total=len(scores),
+        total=total,
         facets=lexical.facets,
     )
