@@ -146,7 +146,7 @@ Sequenced so each step is worth doing even if the next never happens.
 | 2 | ✅ **Audit trail** — DONE, on pages, rules, synonyms, API keys — who, when, what, immutable | Cheap now, extremely expensive to backfill. Asked for in every questionnaire. |
 | 3 | ✅ **Tenant isolation as a tested boundary** — DONE — a test that a token for tenant A cannot reach tenant B on *every* endpoint | It has failed once. A property, not an example. |
 | 4 | ✅ **SBOM + CVE scanning in CI**, supported-version policy — DONE, see §5 | Self-hosted buyers ask this second. |
-| 5 | **Rate limiting + request logging** | Also the foundation for Query Health, so it pays twice. |
+| 5 | ✅ **Rate limiting + request logging** — DONE, see §6 | Also the foundation for Query Health, so it pays twice. |
 | 6 | **Solr auth**, secret rotation, hardening guide | Defence in depth; the customer will deploy it differently than we do. |
 | 7 | **Event capture, designed with §D1 built in** | Do not start before 1–3, or the personal data lands in a system with no identity and no audit. |
 | 8 | Pen-test → SIG/CAIQ answers → ISO/SOC 2 if a customer requires it | Only worth money once the above is true. |
@@ -229,3 +229,68 @@ because "we decided it did not apply" is not an answer six months later.
   but the hardening guide must say so explicitly rather than leave it implied.
 - **Our own code.** An SBOM says nothing about the vulnerabilities we wrote. That
   is what the pen-test is for.
+
+
+---
+
+## 6 · Rate limiting and telemetry — including what they do NOT cover
+
+Added 2026-08-13.
+
+### Rate limiting
+
+A **token bucket per credential**, checked on every scoped endpoint, returning
+**429 with `Retry-After`**. Default 600/minute (`CSEARCH_RATE_LIMIT_PER_MINUTE`);
+`0` means unlimited, stated explicitly because reading `0` as "block everything"
+would turn a typo into a total outage.
+
+Keyed by `key_id`, **not by IP**. A storefront sits behind its own servers, so an
+IP limit would either throttle a whole customer as a single caller or be set so
+high it limits nothing.
+
+A bucket rather than a fixed window: a fixed window lets a caller spend its whole
+allowance in the last second of one window and again in the first second of the
+next — twice the intended rate at the worst moment.
+
+🔴 **Gap 1: the limiter is IN-PROCESS.** Counters live in one process's memory,
+so **N uvicorn workers permit N times the configured rate**, and a restart
+forgives everyone. VPS3 runs `--workers 1`, which is the only reason this is
+honest today; nothing will warn you if that changes. The fix when it matters is a
+shared counter (Redis), not a larger number here.
+
+🔴 **Gap 2: unauthenticated floods are NOT rate limited.** Authentication runs
+first, so a request with a bad credential is refused before it reaches the
+limiter — cheap to serve, but unbounded. Bounding it belongs at the proxy
+(`mod_ratelimit`/`mod_evasive` or the customer's WAF), which makes it a
+**hardening-guide item (#6)**, not an application one. It is a gap either way
+until that guide exists.
+
+### Query telemetry
+
+`query_log` records the query, match mode, whether the strict pass fell back,
+result count, the page that served it, latency and the **credential**. It is the
+foundation for Query Health (screens spec S7) — zero-result queries measured
+against real traffic were 133 of 191 before the match-mode default was fixed.
+
+**Best effort, and deliberately the opposite of the audit trail:**
+
+| | Guarantee | Why |
+|---|---|---|
+| `audit_log` | **Atomic** with the change it records | It is *evidence*. A write that cannot be recorded must not happen. |
+| `query_log` | **Never fails the request** | It is *telemetry*. A shopper's search must not fail because a log table is full. |
+
+Conflating them yields one of two wrong systems: an audit that silently loses
+records, or a search that goes down when a log table does.
+
+### Privacy stance
+
+Recorded: query text, counts, latency, `key_id`.
+**Not recorded, and structurally impossible without a reviewed schema change:**
+user id, session id, IP address, cookie. A test asserts those columns do not
+exist, so nobody can quietly start linking queries to people.
+
+⚠️ **Free-text queries can still contain personal data.** People search their own
+name, an order number, occasionally an email. That is why retention is bounded
+and `ops/bin/purge-query-log.py` is a real operation run from cron — an
+unenforced retention policy is the finding an auditor writes up, and the thing a
+DSAR cannot be answered against.

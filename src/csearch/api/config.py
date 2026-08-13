@@ -29,6 +29,18 @@ class Settings:
     # Semantic search needs the ONNX session. Degrading to lexical-only when the
     # model is absent means the service still starts and still answers queries,
     # instead of refusing to boot over a feature not every deployment wants.
+    # Requests per minute per CREDENTIAL. 0 means unlimited, stated explicitly:
+    # reading 0 as "block everything" would turn a misconfiguration into a total
+    # outage, and 0 is far likelier to be a mistake than an intent to block.
+    rate_limit_per_minute: int = field(
+        default_factory=lambda: int(os.environ.get("CSEARCH_RATE_LIMIT_PER_MINUTE", "600"))
+    )
+    # How long query telemetry is kept. Free-text queries can contain personal
+    # data, so this is enforced by ops/bin/purge-query-log.py, not by a policy
+    # sentence.
+    query_log_retention_days: int = field(
+        default_factory=lambda: int(os.environ.get("CSEARCH_QUERY_LOG_DAYS", "90"))
+    )
     semantic: bool = field(
         default_factory=lambda: os.environ.get("CSEARCH_SEMANTIC", "1") != "0"
     )

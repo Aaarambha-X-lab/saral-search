@@ -15,6 +15,8 @@ from csearch.fragments.precedence import PrecedenceConfig
 from csearch.fragments.store import FragmentStore
 from csearch.index.solr import SolrAdapter
 from csearch.model.enums import Domain
+from csearch.observe.querylog import PostgresQueryLog
+from csearch.observe.ratelimit import RateLimiter
 from csearch.query.attributes import discover
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
@@ -85,6 +87,12 @@ class Services:
         self.engine = create_engine(self.settings.dsn, future=True, pool_pre_ping=True)
         self.adapter = SolrAdapter(self.settings.solr_url)
         self.audit = PostgresAuditLog(self.engine)
+        # Telemetry, deliberately separate from the audit trail: best effort,
+        # and never allowed to fail a shopper's search.
+        self.query_log = PostgresQueryLog(self.engine)
+        self.rate_limiter = RateLimiter(
+            default_per_minute=self.settings.rate_limit_per_minute
+        )
         self.rules = RuleStore(self.engine, audit=self.audit)
         self.synonyms = SynonymStore(self.engine, audit=self.audit)
         # Typed as the Protocol, not the class, so replacing the backing store

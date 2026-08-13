@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 680 tests
+uv run pytest                 # 709 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -115,6 +115,16 @@ must resist database access needs INSERT+SELECT-only grants (see `docs/SECURITY.
 ⚠️ **A page may only be written through `PageService.save`**, which validates then puts.
 `validate_page` used to live in `api/app.py`, which was correct only while the API was the sole
 writer. `tests/test_single_write_path.py` scans `src/` and fails if anything else calls `pages.put`.
+
+**Rate limiting is per CREDENTIAL** (token bucket, 429 + `Retry-After`, `CSEARCH_RATE_LIMIT_PER_MINUTE`,
+`0` = unlimited). 🔴 **In-process** — N uvicorn workers permit N× the rate; VPS3 runs 1 worker, and
+nothing warns you if that changes. Unauthenticated floods are NOT limited (auth runs first) — that
+belongs at the proxy.
+
+**`query_log` is BEST EFFORT and `audit_log` is ATOMIC** — the contrast is deliberate. Telemetry must
+never fail a shopper's search; evidence must never be lost. `query_log` has no user/session/IP column
+and a test enforces that, but free-text queries can still contain PII, so
+`ops/bin/purge-query-log.py` enforces retention from cron.
 
 **Tenant isolation is a checked BOUNDARY, at two layers.**
 `tests/api/test_isolation_boundary.py` is driven by the app's own route table: every route must be

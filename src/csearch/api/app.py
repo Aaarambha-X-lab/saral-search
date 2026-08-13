@@ -1,5 +1,6 @@
 import logging
 import pathlib
+import time
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -32,6 +33,7 @@ from csearch.experience.trigger import PageTrigger
 from csearch.feed.service import UnknownSourceError
 from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
+from csearch.observe.querylog import QueryRecord
 from csearch.rules.model import Rule, SynonymSet
 
 # Tables whose absence is a HEALTH problem: either a query stage reads them --
@@ -54,7 +56,9 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # write fails, rather than quietly going unrecorded. Reconsider if a customer's
 # compliance regime says "no write without an audit record", which is a real
 # posture but a different one.
-HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments", "audit_log"})
+# `query_log` joins audit_log as optional: search must keep serving when
+# telemetry is unavailable, which is the whole point of recording it best-effort.
+HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments", "audit_log", "query_log"})
 
 
 def services() -> Services:
@@ -93,6 +97,36 @@ def principal(
         ) from exc
 
 
+def rate_limited(who: Principal) -> None:
+    """429 when a credential exceeds its allowance.
+
+    Applied AFTER authentication, not before, so the bucket is keyed by the
+    credential rather than by IP. A storefront sits behind its own servers, so
+    an IP limit would either throttle a whole customer as one caller or be set
+    so high it limits nothing.
+
+    An unauthenticated request is refused by `principal` before reaching here,
+    which means a flood of bad credentials is NOT rate limited -- a real gap,
+    recorded in docs/SECURITY.md rather than papered over.
+    """
+    import time
+
+    svc = services()
+    allowed, retry_after = svc.rate_limiter.check(
+        who.key_id or "anonymous", time.monotonic()
+    )
+    if allowed:
+        return
+    raise HTTPException(
+        status_code=429,
+        detail="rate limit exceeded",
+        # Without Retry-After a well-behaved client has no way to back off
+        # correctly, and retries as fast as it can -- which is the traffic the
+        # limit exists to stop.
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 def _scoped(scope: Scope):
     """Build a dependency that authenticates AND checks one scope.
 
@@ -102,6 +136,7 @@ def _scoped(scope: Scope):
     """
 
     def dependency(who: Annotated[Principal, Depends(principal)]) -> Principal:
+        rate_limited(who)
         try:
             require(who, scope)
         except AuthorizationError as exc:
@@ -225,8 +260,30 @@ def create_app() -> FastAPI:
         if req.semantic and svc.embedder is not None:
             ctx.input.query_vector = svc.embedder.embed_query(req.q)
 
+        started = time.monotonic()
         out = svc.pipeline().run(ctx)
         results = out.output.results
+        latency_ms = int((time.monotonic() - started) * 1000)
+
+        # Telemetry, best effort. `record` never raises: a shopper's search must
+        # not fail because a log table is full, and the caller could do nothing
+        # with the error anyway. Contrast the audit trail, which is evidence and
+        # shares the transaction of the change it describes.
+        notes = out.diag.notes
+        svc.query_log.record(
+            QueryRecord(
+                tenant_id=who.tenant_id,
+                site_id=req.site_id,
+                query=req.q,
+                match_mode=str(notes.get("match_mode", req.match_mode or "")),
+                fell_back=bool(notes.get("match_fallback")),
+                result_count=results.total if results else 0,
+                page_matched=(notes.get("page_resolution") or {}).get("matched"),
+                latency_ms=latency_ms,
+                key_id=who.key_id,
+            )
+        )
+
         return SearchResponse(
             total=results.total if results else 0,
             layout=out.output.layout,
