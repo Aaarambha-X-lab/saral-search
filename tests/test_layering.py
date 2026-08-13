@@ -46,6 +46,14 @@ FORBIDDEN = {
     # csearch for data; it does not fetch its own.
     "workbench": ("csearch.api", "csearch.index", "csearch.fragments",
                   "csearch.rules", "sqlalchemy", "httpx"),
+    # auth/ is credentials and permission checks. It must not know about the
+    # engine, the pipeline, merchandising or pages -- an authorisation decision
+    # that depended on a search result would be impossible to reason about, and
+    # impossible to audit. Only its store and table may speak SQL, the same
+    # arrangement as rules/ and experience/.
+    "auth": ("csearch.index", "csearch.query", "csearch.rules",
+             "csearch.fragments", "csearch.experience", "csearch.api",
+             "httpx", "sqlalchemy"),
 }
 
 # (module path relative to src/csearch, import) pairs that are allowed despite
@@ -63,6 +71,9 @@ EXEMPT = {
     # The ONE bridge from the workbench into csearch. Every view goes through
     # this, so there is a single place to audit what the admin can reach.
     ("workbench/services.py", "csearch.api"),
+    ("auth/store.py", "sqlalchemy"),
+    ("auth/schema.py", "sqlalchemy"),
+    ("auth/schema.py", "csearch.fragments"),
 }
 
 

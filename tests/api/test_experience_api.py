@@ -1,21 +1,20 @@
 """Pages and cartridges through the HTTP surface.
 
-Covers plan tasks 6, 7 and 8 in one module because they share a client and a
-tenant header, and splitting them would triple the fixture setup for no gain.
+Covers plan tasks 6, 7 and 8 in one module because they share a client, and
+splitting them would triple the fixture setup for no gain.
+
+These used to build their own TestClient via a local `_client()` helper, which
+bypassed the `services` fixture entirely and ran against the AMBIENT Services --
+passing only because the dev defaults happened to match. They now take the
+`client` fixture, which is both configured and authenticated.
 """
 
 import pytest
-from fastapi.testclient import TestClient
-
-from csearch.api.app import create_app
 
 pytestmark = pytest.mark.live
 
-HDR = {"X-Tenant-Id": "acme"}
-
-
-def _client() -> TestClient:
-    return TestClient(create_app())
+# Tenancy comes from the client's credential now, not from a header.
+HDR: dict[str, str] = {}
 
 
 def _page_body(headline: str = "Winter sale", **over) -> dict:
@@ -42,8 +41,7 @@ def _content_rule(payload: dict) -> dict:
 # --- Task 8: page CRUD -------------------------------------------------------
 
 
-def test_put_then_get_round_trips(db):
-    client = _client()
+def test_put_then_get_round_trips(client, db):
     assert client.put("/pages", json=_page_body(), headers=HDR).status_code == 204
     got = client.get(
         "/pages/resolve?site_id=US&page_type=category&nav_state=mens", headers=HDR
@@ -52,42 +50,43 @@ def test_put_then_get_round_trips(db):
     assert got["page"]["zones"]["top"][0]["headline"] == "Winter sale"
 
 
-def test_resolving_with_no_pages_explains_the_miss(db):
+def test_resolving_with_no_pages_explains_the_miss(client, db):
     """A deployment with no default page must not 500 on a shopper request."""
-    got = _client().get(
+    got = client.get(
         "/pages/resolve?site_id=US&page_type=category&nav_state=nope", headers=HDR
     ).json()
     assert got["matched"] is None and got["page"] is None
 
 
-def test_unknown_cartridge_type_is_422_and_names_the_zone(db):
+def test_unknown_cartridge_type_is_422_and_names_the_zone(client, db):
     bad = _page_body()
     bad["zones"] = {"top": [{"type": "bannner", "headline": "x"}]}
-    r = _client().put("/pages", json=bad, headers=HDR)
+    r = client.put("/pages", json=bad, headers=HDR)
     assert r.status_code == 422
     assert "top" in r.text
 
 
-def test_malformed_known_cartridge_is_422(db):
+def test_malformed_known_cartridge_is_422(client, db):
     bad = _page_body(headline="")
-    assert _client().put("/pages", json=bad, headers=HDR).status_code == 422
+    assert client.put("/pages", json=bad, headers=HDR).status_code == 422
 
 
-def test_tenant_header_is_required(db):
-    assert _client().put("/pages", json=_page_body()).status_code == 400
+def test_an_unauthenticated_page_write_is_401(anonymous_client, db):
+    """Was a 400 for a missing header, which framed a security failure as a
+    formatting mistake. Tenancy now comes from a verified credential."""
+    assert anonymous_client.put("/pages", json=_page_body()).status_code == 401
 
 
-def test_list_is_scoped_to_the_header_tenant(db):
-    client = _client()
+def test_list_is_scoped_to_the_CREDENTIALS_tenant(client, rival_client, db):
     client.put("/pages", json=_page_body(), headers=HDR)
-    assert client.get("/pages?site_id=US", headers={"X-Tenant-Id": "rival"}).json() == []
+    assert client.get("/pages?site_id=US").json() != []
+    assert rival_client.get("/pages?site_id=US").json() == []
 
 
 # --- Task 6: composition into the search response ----------------------------
 
 
-def test_search_with_a_page_id_returns_its_cartridges_in_layout(db):
-    client = _client()
+def test_search_with_a_page_id_returns_its_cartridges_in_layout(client, db):
     client.put("/pages", json=_page_body(), headers=HDR)
     body = client.post(
         "/search",
@@ -106,8 +105,8 @@ def test_search_with_a_page_id_returns_its_cartridges_in_layout(db):
     assert body["diag"]["notes"]["page_resolution"]["matched"] == "category:mens@"
 
 
-def test_search_without_a_page_id_is_unchanged(db):
-    body = _client().post(
+def test_search_without_a_page_id_is_unchanged(client, db):
+    body = client.post(
         "/search",
         json={"q": "shoes", "site_id": "US", "locale": "en-US"},
         headers=HDR,
@@ -118,8 +117,8 @@ def test_search_without_a_page_id_is_unchanged(db):
 # --- Task 7: rule content effects validate at write time ---------------------
 
 
-def test_valid_cartridge_on_a_rule_is_accepted(db):
-    r = _client().put(
+def test_valid_cartridge_on_a_rule_is_accepted(client, db):
+    r = client.put(
         "/rules/promo",
         json=_content_rule({"type": "banner", "headline": "Winter sale"}),
         headers=HDR,
@@ -127,24 +126,24 @@ def test_valid_cartridge_on_a_rule_is_accepted(db):
     assert r.status_code == 204
 
 
-def test_unknown_cartridge_on_a_rule_is_rejected_at_write_time(db):
-    r = _client().put(
+def test_unknown_cartridge_on_a_rule_is_rejected_at_write_time(client, db):
+    r = client.put(
         "/rules/promo", json=_content_rule({"type": "bannner", "headline": "x"}), headers=HDR
     )
     assert r.status_code == 422
     assert "bannner" in r.text
 
 
-def test_malformed_cartridge_on_a_rule_is_rejected(db):
-    r = _client().put(
+def test_malformed_cartridge_on_a_rule_is_rejected(client, db):
+    r = client.put(
         "/rules/promo", json=_content_rule({"type": "banner", "headline": ""}), headers=HDR
     )
     assert r.status_code == 422
 
 
-def test_non_content_effects_are_untouched(db):
+def test_non_content_effects_are_untouched(client, db):
     """A pin has no cartridge and must not start failing because this exists."""
-    r = _client().put(
+    r = client.put(
         "/rules/pin",
         json={
             "conditions": [{"kind": "query_is", "value": "shoes"}],
@@ -155,13 +154,12 @@ def test_non_content_effects_are_untouched(db):
     assert r.status_code == 204
 
 
-def test_resolve_reports_a_verdict_per_candidate(db):
+def test_resolve_reports_a_verdict_per_candidate(client, db):
     """"Not configured" and "configured but never published" are different
     answers with different fixes -- create a page, versus publish the one that
     exists. The endpoint used to report both as a bare key, leaving the caller
     to guess.
     """
-    client = _client()
     draft = _page_body()
     draft["nav_state"] = ["mens", "shoes"]
     draft["status"] = "draft"
@@ -185,8 +183,8 @@ def test_resolve_reports_a_verdict_per_candidate(db):
     assert got["matched"] == "category:mens@"
 
 
-def test_resolve_candidates_carry_their_depth(db):
-    got = _client().get(
+def test_resolve_candidates_carry_their_depth(client, db):
+    got = client.get(
         "/pages/resolve?site_id=US&page_type=category&nav_state=mens>shoes",
         headers=HDR,
     ).json()

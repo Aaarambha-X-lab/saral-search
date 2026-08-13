@@ -5,12 +5,16 @@ from csearch.api import app as app_module
 from csearch.api import deps
 from csearch.api.config import Settings
 from csearch.api.deps import Services
+from csearch.auth.model import Scope as AuthScope
 from csearch.model.document import CPD, Content, Identity, Scope
 from csearch.model.enums import RecordType
 
 pytestmark = pytest.mark.live
 
-TENANT = {"X-Tenant-Id": "acme"}
+# Kept as an EMPTY dict so the many `headers=TENANT` call sites still read
+# correctly after authentication moved to the client fixture. Tenancy is no
+# longer something a request can state -- it comes from the credential.
+TENANT: dict[str, str] = {}
 COLLECTION = "catalog_test_v1"
 
 
@@ -32,8 +36,60 @@ def services(db, solr_url) -> Services:
     deps.reset_services()
 
 
+def _bearer(services, tenant_id: str, scopes, sites=None) -> dict[str, str]:
+    """Issue a real key and return the header that presents it.
+
+    A real key, not a stub: these tests should exercise the same verification
+    path production does, and a fake principal would prove nothing about it.
+    """
+    _, secret = services.auth.issue(tenant_id, scopes, sites=sites)
+    return {"Authorization": f"Bearer {secret}"}
+
+
 @pytest.fixture()
 def client(services) -> TestClient:
+    """Authenticated as tenant `acme` with both scopes.
+
+    Auth lives on the CLIENT rather than on each request so that the several
+    hundred existing tests stay about what they were testing. The auth
+    behaviour itself -- missing, wrong, scoped, site-restricted -- is covered
+    explicitly in test_tenancy.py, where it can be seen.
+    """
+    return TestClient(
+        app_module.create_app(),
+        headers=_bearer(services, "acme", [AuthScope.SEARCH, AuthScope.ADMIN]),
+    )
+
+
+@pytest.fixture()
+def rival_client(services) -> TestClient:
+    """A different tenant, fully authorised WITHIN its own tenant."""
+    return TestClient(
+        app_module.create_app(),
+        headers=_bearer(services, "rival", [AuthScope.SEARCH, AuthScope.ADMIN]),
+    )
+
+
+@pytest.fixture()
+def search_only_client(services) -> TestClient:
+    """What a storefront actually holds: read, and nothing else."""
+    return TestClient(
+        app_module.create_app(), headers=_bearer(services, "acme", [AuthScope.SEARCH])
+    )
+
+
+@pytest.fixture()
+def us_only_client(services) -> TestClient:
+    """A key restricted to one site."""
+    return TestClient(
+        app_module.create_app(),
+        headers=_bearer(services, "acme", [AuthScope.SEARCH, AuthScope.ADMIN], sites=["US"]),
+    )
+
+
+@pytest.fixture()
+def anonymous_client(services) -> TestClient:
+    """No credential at all."""
     return TestClient(app_module.create_app())
 
 

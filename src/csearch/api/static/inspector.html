@@ -50,7 +50,7 @@
 <p class="sub">Why is this page showing? Every candidate considered, in order, and which one won.</p>
 
 <form id="f">
-  <label>Tenant<input id="tenant" value="acme" size="8"></label>
+  <label>API key<input id="apikey" type="password" placeholder="sk_live_..." size="22" autocomplete="off"></label>
   <label>Site<input id="site" value="US" size="5"></label>
   <label>Page type
     <select id="ptype">
@@ -130,7 +130,7 @@ $("f").onsubmit = async e => {
 
   $("out").replaceChildren(el("p", "none", "resolving…"));
   try {
-    const r = await fetch("/pages/resolve?" + q, {headers: {"X-Tenant-Id": $("tenant").value}});
+    const r = await fetch("/pages/resolve?" + q, {headers: {authorization: "Bearer " + $("apikey").value.trim()}});
     const d = await r.json();
     render(r.ok ? d : {error: d.detail || ("HTTP " + r.status)});
   } catch (err) {

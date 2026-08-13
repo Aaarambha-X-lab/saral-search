@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 525 tests
+uv run pytest                 # 623 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -60,6 +60,8 @@ asserts the field is live afterwards.
 ## Architecture
 
 ```
+auth/       API keys and permission checks. Credential -> Principal, and nothing
+            downstream touches a key -- that seam is where OIDC will arrive.
 model/      pure data. Engine-agnostic plans and contexts. Imports nothing.
 fragments/  owns Postgres. Source of truth; Solr is a disposable projection.
 enrich/     the enrichment DAG. e5-small under ONNX Runtime, hash-gated.
@@ -87,9 +89,15 @@ nav_state hierarchy) · `/workbench/editor/` (S3+S4, Lego page editor) · `/work
 it is **403** — the tenant comes from the session and a `?tenant=` in the URL is ignored. This is
 the first non-spoofable tenancy in the repo; `X-Tenant-Id` on the API side is unchanged.
 
-On the API, tenancy comes from the `X-Tenant-Id` header, **never the body** — a `tenant_id` in the
-body is a 422, not a silently ignored field. ⚠️ That header is a placeholder for real auth: it must
-be set by an authenticating gateway and never accepted from the public internet.
+**API auth is a bearer API key.** `Authorization: Bearer sk_live_<key_id>_<secret>`; the tenant comes
+from the KEY and there is no input that can change it. `X-Tenant-Id` is **deleted** — a request
+carrying it gets 401 like any other unauthenticated one. Mint keys with `./ops/bin/apikey.py issue`.
+
+Scopes are `search` and `admin`, and **`admin` does NOT imply `search`** — a key's grants are exactly
+what was written on it. A storefront holds `search` alone, so it cannot rewrite merchandising. A key
+may name `sites`; a request for a site it does not list is **403, never an empty result**.
+401 never says which part was wrong (missing / unknown / wrong secret / expired / revoked are
+indistinguishable), because differing responses let an attacker enumerate valid key ids.
 
 ⚠️ **A page may only be written through `PageService.save`**, which validates then puts.
 `validate_page` used to live in `api/app.py`, which was correct only while the API was the sole

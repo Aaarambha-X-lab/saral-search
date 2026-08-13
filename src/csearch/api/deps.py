@@ -3,6 +3,8 @@ import pathlib
 from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
+from csearch.auth.service import AuthService
+from csearch.auth.store import PostgresApiKeyStore
 from csearch.experience.registry import default_registry
 from csearch.experience.repository import PageRepository
 from csearch.experience.service import PageService
@@ -89,6 +91,9 @@ class Services:
         # The ONE validated write path. Every writer -- the API and the
         # workbench -- goes through this rather than touching `pages` directly.
         self.page_service = PageService(self.pages, default_registry())
+        # Credential verification. Every API request goes through this; the
+        # workbench uses its Django session instead (spec D2).
+        self.auth = AuthService(PostgresApiKeyStore(self.engine))
 
         self._ingest: IngestService | None = None
         self.embedder = None

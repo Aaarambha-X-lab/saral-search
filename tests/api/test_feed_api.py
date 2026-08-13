@@ -80,9 +80,9 @@ def test_a_price_feed_over_http_cannot_overwrite_a_title(client, services):
     assert client.post("/search", headers=TENANT, json={"q": "laguna"}).json()["total"] == 1
 
 
-def test_a_tenant_cannot_feed_another_tenants_catalogue(client, services):
+def test_a_tenant_cannot_feed_another_tenants_catalogue(client, rival_client, services):
     services.adapter.delete_by_query("catalog_test_v1", "*:*")
-    client.post("/feed/catalog", headers={"X-Tenant-Id": "rival"}, json=_batch(records=[
+    rival_client.post("/feed/catalog", json=_batch(records=[
         {"resolution_key": "GTIN:1", "source_version": 1,
          "payload": _catalog("S1", "Rival Product")}]))
     assert client.post("/search", headers=TENANT, json={"q": "rival"}).json()["total"] == 0
@@ -91,7 +91,7 @@ def test_a_tenant_cannot_feed_another_tenants_catalogue(client, services):
 def test_reindex_returns_409_when_there_is_nothing_to_build(client, services):
     """409, not 500: nothing is broken, the build simply did not meet the bar
     and the old collection is still serving."""
-    r = client.post("/admin/reindex", headers={"X-Tenant-Id": "empty-tenant"},
+    r = client.post("/admin/reindex",
                     json={"alias": "catalog_never"})
     assert r.status_code == 409
     assert r.json()["detail"]["swapped"] is False

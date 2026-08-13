@@ -90,10 +90,15 @@ def test_the_mount_does_not_shadow_the_api():
     assert client.get("/").status_code == 200
 
 
-def test_the_api_still_requires_a_tenant_header():
+def test_the_api_still_requires_ITS_OWN_credential():
     """Adding Django sessions to the process must not have introduced an
-    alternative way to be authenticated to the API."""
-    assert _client().get("/pages?site_id=US").status_code == 400
+    alternative way to be authenticated to the API.
+
+    The workbench and the API authenticate DIFFERENTLY on purpose -- a session
+    cookie for humans, a bearer key for machines -- and a Django login must not
+    become an API credential by accident.
+    """
+    assert _client().get("/pages?site_id=US").status_code == 401
 
 
 @pytest.mark.django_db(transaction=True)

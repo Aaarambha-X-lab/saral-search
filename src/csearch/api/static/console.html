@@ -137,7 +137,7 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--rule);color
       <button class="go" id="go">search</button>
     </div>
     <div class="knobs">
-      <div class="knob"><label for="tenant">tenant</label><input type="text" id="tenant" value="acme" style="width:80px"></div>
+      <div class="knob"><label for="apikey">api key</label><input type="password" id="apikey" placeholder="sk_live_..." style="width:170px" autocomplete="off"></div>
       <div class="knob"><label for="mode">match</label>
         <select id="mode"><option>any</option><option>all</option><option>partial</option><option>all_partial</option></select>
       </div>
@@ -267,7 +267,10 @@ async function run(){
   try{
     const r = await fetch("/search", {
       method: "POST",
-      headers: {"content-type":"application/json", "X-Tenant-Id": $("#tenant").value.trim() || "acme"},
+      // The tenant is NOT stated by the caller any more -- it comes from the
+      // credential. A key that does not carry the `search` scope gets a 403,
+      // which is what a storefront key would get if it tried to write.
+      headers: {"content-type":"application/json", "authorization": "Bearer " + $("#apikey").value.trim()},
       body: JSON.stringify(body)
     });
     d = await r.json();

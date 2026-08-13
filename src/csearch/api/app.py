@@ -1,3 +1,4 @@
+import logging
 import pathlib
 from typing import Annotated
 
@@ -16,6 +17,13 @@ from csearch.api.schemas import (
     SearchResponse,
     SynonymRequest,
 )
+from csearch.auth.model import Principal, Scope
+from csearch.auth.service import (
+    AuthenticationError,
+    AuthorizationError,
+    bearer_token,
+    require,
+)
 from csearch.experience.model import Page
 from csearch.experience.registry import default_registry
 from csearch.experience.resolver import PageResolver
@@ -25,15 +33,18 @@ from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
 from csearch.rules.model import Rule, SynonymSet
 
-# Tables whose absence is a HEALTH problem, because a query stage reads them and
-# PipelineRunner swallows a stage error into diag by design -- so a missing one
-# produces silence, not an error.
+# Tables whose absence is a HEALTH problem: either a query stage reads them --
+# and PipelineRunner swallows a stage error into diag by design, so a missing
+# one produces SILENCE rather than an error -- or the service cannot serve a
+# single request without them, as with `api_keys`.
 #
 # `pages` is here because leaving it out cost a day of production silence.
 # Anything deliberately NOT required belongs in HEALTH_OPTIONAL_TABLES with a
 # reason; tests/api/test_health_covers_schema.py fails if a new table is in
 # neither, so the next table cannot be forgotten the way this one was.
-HEALTH_REQUIRED_TABLES = frozenset({"fragments", "rules", "synonyms", "pages"})
+HEALTH_REQUIRED_TABLES = frozenset(
+    {"fragments", "rules", "synonyms", "pages", "api_keys"}
+)
 
 # Written by ingestion and read by an operator, never by a query stage. Its
 # absence breaks the feed, which reports its own errors loudly.
@@ -50,18 +61,66 @@ def services() -> Services:
     return get_services()
 
 
-def tenant(x_tenant_id: Annotated[str | None, Header()] = None) -> str:
-    """Tenancy, from a header only.
+def principal(
+    authorization: Annotated[str | None, Header()] = None,
+) -> Principal:
+    """Who is calling, from a verified credential.
 
-    ⚠️ THIS IS A PLACEHOLDER FOR REAL AUTHENTICATION. `X-Tenant-Id` must be set
-    by a gateway that has already authenticated the caller, and must never be
-    accepted from the public internet -- anyone who can set it can read and
-    write any tenant's data. Replace with a verified token claim before this is
-    exposed anywhere real.
+    This REPLACED `X-Tenant-Id`, which was a plain header: anyone past the proxy
+    could read and write any tenant's data. Tenancy now comes from the
+    credential and there is no input that can change it.
+
+    The 401 body is deliberately uniform. Missing, malformed, unknown, wrong,
+    expired and revoked all produce the same response, because distinguishing
+    them lets an attacker enumerate valid key ids. The specific reason goes to
+    OUR log, never to the caller.
     """
-    if not x_tenant_id:
-        raise HTTPException(status_code=400, detail="X-Tenant-Id header is required")
-    return x_tenant_id
+    try:
+        return services().auth.authenticate(bearer_token(authorization))
+    except AuthenticationError as exc:
+        logging.getLogger(__name__).info("authentication failed: %s", exc.reason)
+        raise HTTPException(
+            status_code=401,
+            detail="invalid or missing credential",
+            # RFC 7235: a 401 must say how to authenticate.
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def _scoped(scope: Scope):
+    """Build a dependency that authenticates AND checks one scope.
+
+    A dependency per scope rather than a check inside each endpoint: an
+    authorisation check that must be remembered at every call site is one that
+    will eventually be forgotten at one of them.
+    """
+
+    def dependency(who: Annotated[Principal, Depends(principal)]) -> Principal:
+        try:
+            require(who, scope)
+        except AuthorizationError as exc:
+            # 403, not 401: the credential is genuine, the permission is not.
+            # Collapsing them would send a customer to rotate a working key.
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return who
+
+    return dependency
+
+
+searcher = _scoped(Scope.SEARCH)
+administrator = _scoped(Scope.ADMIN)
+
+
+def check_site(who: Principal, site_id: str) -> None:
+    """403 for a site this credential may not touch -- never an empty result.
+
+    An empty result set reads as "no products matched" and would send a customer
+    to debug their catalogue instead of their credential.
+    """
+    try:
+        require(who, Scope.SEARCH if who.allows(Scope.SEARCH) else Scope.ADMIN, site_id)
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 def create_app() -> FastAPI:
@@ -136,11 +195,12 @@ def create_app() -> FastAPI:
 
     @app.post("/search", response_model=SearchResponse)
     def search(
-        req: SearchRequest, tenant_id: Annotated[str, Depends(tenant)]
+        req: SearchRequest, who: Annotated[Principal, Depends(searcher)]
     ) -> SearchResponse:
+        check_site(who, req.site_id)
         svc = services()
         ctx = QueryContext.new(
-            raw=req.q, tenant_id=tenant_id, site_id=req.site_id, locale=req.locale
+            raw=req.q, tenant_id=who.tenant_id, site_id=req.site_id, locale=req.locale
         )
         ctx.input.match_mode = req.match_mode
         ctx.input.page_type = req.page_type
@@ -168,7 +228,7 @@ def create_app() -> FastAPI:
             did_you_mean=out.output.did_you_mean,
             redirect=out.output.redirect,
             diag={
-                "tenant": tenant_id,
+                "tenant": who.tenant_id,
                 "stages": out.diag.stages,
                 "rules_fired": out.diag.rules_fired,
                 "notes": out.diag.notes,
@@ -179,7 +239,7 @@ def create_app() -> FastAPI:
 
     @app.put("/rules/{rule_id}", status_code=204)
     def put_rule(
-        rule_id: str, req: RuleRequest, tenant_id: Annotated[str, Depends(tenant)]
+        rule_id: str, req: RuleRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
         """Validation happens HERE, at write time.
 
@@ -202,12 +262,12 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         services().rules.put(
-            Rule(rule_id=rule_id, tenant_id=tenant_id, **req.model_dump())
+            Rule(rule_id=rule_id, tenant_id=who.tenant_id, **req.model_dump())
         )
 
     @app.put("/pages", status_code=204)
     def put_page(
-        req: PageRequest, tenant_id: Annotated[str, Depends(tenant)]
+        req: PageRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
         """Validation happens at write time, for the same reason as rules: an
         unrenderable cartridge stored now would fail on a shopper's request with
@@ -218,13 +278,14 @@ def create_app() -> FastAPI:
         only writer -- the merchandiser workbench is the second one, and it must
         not be able to store a page this endpoint would refuse.
         """
+        check_site(who, req.site_id)
         body = req.model_dump()
         trigger = PageTrigger(
             page_type=body.pop("page_type"),
             nav_state=tuple(body.pop("nav_state")),
             profile=body.pop("profile"),
         )
-        page = Page(tenant_id=tenant_id, trigger=trigger, **body)
+        page = Page(tenant_id=who.tenant_id, trigger=trigger, **body)
         try:
             services().page_service.save(page)
         except Exception as exc:
@@ -234,13 +295,14 @@ def create_app() -> FastAPI:
     @app.get("/pages/resolve")
     def resolve_page(
         site_id: str,
-        tenant_id: Annotated[str, Depends(tenant)],
+        who: Annotated[Principal, Depends(searcher)],
         page_type: str = "search",
         nav_state: str = "",
         profile: str | None = None,
     ) -> dict:
         """Ask which page WOULD render, and why. This is the merchandiser's
         answer to "why is this page showing?" without running a search."""
+        check_site(who, site_id)
         from datetime import UTC, datetime
 
         trigger = PageTrigger(
@@ -249,7 +311,7 @@ def create_app() -> FastAPI:
             profile=profile,
         )
         res = PageResolver(services().pages).resolve(
-            tenant_id, site_id, trigger, datetime.now(UTC)
+            who.tenant_id, site_id, trigger, datetime.now(UTC)
         )
         return {
             # Each candidate carries WHY it did not win. "Not configured" and
@@ -267,29 +329,32 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/pages")
-    def list_pages(site_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:
-        return [p.model_dump() for p in services().pages.list_active(tenant_id, site_id)]
+    def list_pages(
+        site_id: str, who: Annotated[Principal, Depends(administrator)]
+    ) -> list[dict]:
+        check_site(who, site_id)
+        return [p.model_dump() for p in services().pages.list_active(who.tenant_id, site_id)]
 
     @app.get("/rules")
-    def list_rules(tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:
-        return [r.model_dump() for r in services().rules.list_active(tenant_id)]
+    def list_rules(who: Annotated[Principal, Depends(administrator)]) -> list[dict]:
+        return [r.model_dump() for r in services().rules.list_active(who.tenant_id)]
 
     @app.get("/rules/{rule_id}")
-    def get_rule(rule_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> dict:
-        rule = services().rules.get(tenant_id, rule_id)
+    def get_rule(rule_id: str, who: Annotated[Principal, Depends(administrator)]) -> dict:
+        rule = services().rules.get(who.tenant_id, rule_id)
         if rule is None:
             raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
         return rule.model_dump()
 
     @app.delete("/rules/{rule_id}", status_code=204)
-    def delete_rule(rule_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> None:
+    def delete_rule(rule_id: str, who: Annotated[Principal, Depends(administrator)]) -> None:
         """Disables rather than deletes.
 
         A merchandiser who turns a rule off usually wants it back next season,
         and an audit trail of what was live matters more than a tidy table.
         """
         svc = services()
-        rule = svc.rules.get(tenant_id, rule_id)
+        rule = svc.rules.get(who.tenant_id, rule_id)
         if rule is None:
             raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
         rule.enabled = False
@@ -299,7 +364,7 @@ def create_app() -> FastAPI:
 
     @app.post("/feed/{domain}")
     def feed(
-        domain: Domain, batch: FeedBatch, tenant_id: Annotated[str, Depends(tenant)]
+        domain: Domain, batch: FeedBatch, who: Annotated[Principal, Depends(administrator)]
     ) -> dict:
         """One domain per request.
 
@@ -312,7 +377,7 @@ def create_app() -> FastAPI:
         """
         try:
             report = services().ingest().ingest(
-                tenant_id=tenant_id,
+                tenant_id=who.tenant_id,
                 source_id=batch.source_id,
                 domain=domain,
                 batch_id=batch.batch_id,
@@ -323,30 +388,30 @@ def create_app() -> FastAPI:
         return report.model_dump()
 
     @app.get("/feed/status/{batch_id}")
-    def feed_status(batch_id: str, tenant_id: Annotated[str, Depends(tenant)]) -> dict:
+    def feed_status(batch_id: str, who: Annotated[Principal, Depends(administrator)]) -> dict:
         report = services().ingest().status(batch_id)
         if report is None:
             raise HTTPException(status_code=404, detail=f"no batch {batch_id!r}")
         return report.model_dump()
 
     @app.get("/feed/orphans")
-    def feed_orphans(tenant_id: Annotated[str, Depends(tenant)]) -> dict:
+    def feed_orphans(who: Annotated[Principal, Depends(administrator)]) -> dict:
         """Orphan count is a HEALTH number, not a debug table.
 
         A count that keeps growing means two sources use different resolution
         keys for the same product. Their feeds will never meet, every search
         shows a product missing its price, and nothing raises an error.
         """
-        return {"tenant": tenant_id, "orphans": services().ingest().orphan_count(tenant_id)}
+        return {"tenant": who.tenant_id, "orphans": services().ingest().orphan_count(who.tenant_id)}
 
     @app.post("/admin/reindex")
     def reindex(
-        req: ReindexRequest, tenant_id: Annotated[str, Depends(tenant)]
+        req: ReindexRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> dict:
         """Blue/green rebuild. The live collection serves throughout, and the
         alias is swapped only after the new collection is verified."""
         report = services().ingest().reindex(
-            tenant_id, alias=req.alias, configset=req.configset
+            who.tenant_id, alias=req.alias, configset=req.configset
         )
         if not report.swapped:
             # 409, not 500: nothing is broken. The build did not meet the bar
@@ -357,15 +422,15 @@ def create_app() -> FastAPI:
 
     @app.put("/synonyms/{set_id}", status_code=204)
     def put_synonyms(
-        set_id: str, req: SynonymRequest, tenant_id: Annotated[str, Depends(tenant)]
+        set_id: str, req: SynonymRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
         services().synonyms.put(
-            SynonymSet(set_id=set_id, tenant_id=tenant_id, **req.model_dump())
+            SynonymSet(set_id=set_id, tenant_id=who.tenant_id, **req.model_dump())
         )
 
     @app.get("/synonyms")
-    def list_synonyms(tenant_id: Annotated[str, Depends(tenant)]) -> list[dict]:
-        return [s.model_dump() for s in services().synonyms.list_active(tenant_id)]
+    def list_synonyms(who: Annotated[Principal, Depends(administrator)]) -> list[dict]:
+        return [s.model_dump() for s in services().synonyms.list_active(who.tenant_id)]
 
     _mount_workbench(app)
 

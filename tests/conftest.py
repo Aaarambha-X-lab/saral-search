@@ -42,6 +42,7 @@ def db(engine):
     live in the same database (see csearch/workbench/settings.py) and must
     survive; tests/workbench/test_shared_test_database.py asserts that they do.
     """
+    import csearch.auth.schema  # noqa: F401 -- registers `api_keys`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
     import csearch.rules.schema  # noqa: F401 -- registers `rules` + `synonyms`
     from csearch.fragments.schema import metadata
