@@ -40,6 +40,7 @@ class PageResolver:
     ) -> Resolution:
         walk = candidates(trigger)
         considered = [c.key() for c in walk]
+        skipped_exact: list[str] = []
 
         for candidate in walk:
             page = self._pages.get_by_trigger(tenant_id, site_id, candidate)
@@ -51,16 +52,31 @@ class PageResolver:
             # shopper.
             if not page.is_live_at(when):
                 continue
+            # An `exact` page applies to its own path and nothing beneath it. It
+            # must be SKIPPED rather than block the walk, so a shallower page
+            # still wins -- otherwise authoring an exact page would silently
+            # blank every descendant.
+            if page.trigger.match_mode == "exact" and candidate.depth != trigger.depth:
+                skipped_exact.append(candidate.key())
+                continue
             return Resolution(
                 page=page,
                 considered=considered,
                 matched=candidate.key(),
-                reason=f"first live page in the walk, at depth {candidate.depth}",
+                reason=(
+                    f"first live page in the walk, at depth {candidate.depth}"
+                    + (f"; skipped {len(skipped_exact)} exact-only page(s): "
+                       + ", ".join(skipped_exact) if skipped_exact else "")
+                ),
             )
 
         return Resolution(
             page=None,
             considered=considered,
             matched=None,
-            reason="no configured page matched; a default page should exist",
+            reason=(
+                "no configured page matched; a default page should exist"
+                + (f"; skipped {len(skipped_exact)} exact-only page(s): "
+                   + ", ".join(skipped_exact) if skipped_exact else "")
+            ),
         )

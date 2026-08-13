@@ -4,6 +4,21 @@ from pydantic import BaseModel
 
 PageType = Literal["search", "plp", "pdp", "category", "typeahead"]
 
+# How far a page's trigger reaches DOWN the hierarchy. Not the query match modes
+# (all/any/partial on TERMS) -- these traverse the category path.
+#
+#   partial  applies to this path and everything beneath it. The default,
+#            because it is the behaviour every page shipped before modes
+#            existed, and changing the default would silently stop them all
+#            from inheriting downward.
+#   exact    applies to this path ONLY.
+#
+# `any` -- segments matching anywhere rather than as a prefix -- is deliberately
+# ABSENT rather than accepted-and-ignored. It cannot be enumerated from the
+# request, so it needs a store query. Accepting it and quietly treating it as
+# partial would let merchandisers author pages that do not do what they say.
+TriggerMatchMode = Literal["exact", "partial"]
+
 
 class PageTrigger(BaseModel):
     """What selects a page: page type, navigation path, and user segment.
@@ -26,6 +41,7 @@ class PageTrigger(BaseModel):
     page_type: PageType
     nav_state: tuple[str, ...] = ()
     profile: str | None = None
+    match_mode: TriggerMatchMode = "partial"
 
     @property
     def depth(self) -> int:
