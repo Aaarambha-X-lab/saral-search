@@ -88,11 +88,17 @@ identity means no "who changed this", and offboarding one person means rotating 
 row written **inside the changing store's transaction** so a change and its record commit together.
 The actor is required with no default. The trail never records `key_hash`.
 
-### 1.4 🔴 Solr has no authentication
+### 1.4 🟠 SUPPORTED, but OFF by default — Solr authentication
 
-Anything reaching `:8983` can delete every collection. It binds to `127.0.0.1` and Apache is the
-sole door — one misconfigured `ProxyPass` or one container on the same host, and the index is gone.
-Defence in depth is missing, and a self-hosted customer *will* run it differently than we do.
+*Was:* Solr had no authentication and the adapter could not send any.
+
+*Now:* `SolrAdapter` carries HTTP basic auth from `CSEARCH_SOLR_USER`/`CSEARCH_SOLR_PASSWORD`, and
+`ops/bin/enable-solr-auth.sh` installs `security.json` with `blockUnknown: true`.
+
+⚠️ **It is OFF unless someone turns it on**, and that is a deliberate trade: requiring credentials
+would mean every contributor configures a password to run the tests. So this is now a
+*hardening-guide step* rather than a missing capability — which is a genuinely weaker guarantee than
+"secure by default", and `docs/HARDENING.md` §2 says so.
 
 ### 1.5 🟠 STILL OPEN — no rate limiting (item #5)
 
@@ -100,13 +106,16 @@ No CORS policy, no rate limiter, no request logging. The entire catalogue can be
 `/search` — now requiring a valid key, which bounds *who* can do it but not *how fast* — and there is
 still nothing to notice it happening.
 
-### 1.6 🟠 Secrets hygiene
+### 1.6 🟠 PARTLY FIXED — secrets hygiene
 
 - `WORKBENCH_SECRET_KEY` has a **public default in the repo**. It now logs an error when unset
   outside dev, but a self-hosted customer who ignores that log is signing session cookies with a key
   printed in our source.
 - On VPS3, `tools/load_esci.py` carries a database password as a tracked-modified file.
-- No secret rotation procedure exists.
+- A rotation procedure now exists for every secret — `docs/HARDENING.md` §5, including which ones
+  cause an outage or log everyone out when rotated.
+- ⚠️ Still true: the `WORKBENCH_SECRET_KEY` default is public in our source, and on VPS3
+  `tools/load_esci.py` carries a database password as a tracked-modified file.
 
 ### 1.7 ✅ FIXED — dependency and CVE process (see §5)
 
@@ -147,7 +156,7 @@ Sequenced so each step is worth doing even if the next never happens.
 | 3 | ✅ **Tenant isolation as a tested boundary** — DONE — a test that a token for tenant A cannot reach tenant B on *every* endpoint | It has failed once. A property, not an example. |
 | 4 | ✅ **SBOM + CVE scanning in CI**, supported-version policy — DONE, see §5 | Self-hosted buyers ask this second. |
 | 5 | ✅ **Rate limiting + request logging** — DONE, see §6 | Also the foundation for Query Health, so it pays twice. |
-| 6 | **Solr auth**, secret rotation, hardening guide | Defence in depth; the customer will deploy it differently than we do. |
+| 6 | ✅ **Solr auth**, secret rotation, hardening guide — DONE, see `docs/HARDENING.md` | Defence in depth; the customer will deploy it differently than we do. |
 | 7 | **Event capture, designed with §D1 built in** | Do not start before 1–3, or the personal data lands in a system with no identity and no audit. |
 | 8 | Pen-test → SIG/CAIQ answers → ISO/SOC 2 if a customer requires it | Only worth money once the above is true. |
 

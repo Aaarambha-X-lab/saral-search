@@ -85,7 +85,11 @@ class Services:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or Settings()
         self.engine = create_engine(self.settings.dsn, future=True, pool_pre_ping=True)
-        self.adapter = SolrAdapter(self.settings.solr_url)
+        self.adapter = SolrAdapter(
+            self.settings.solr_url,
+            user=self.settings.solr_user,
+            password=self.settings.solr_password,
+        )
         self.audit = PostgresAuditLog(self.engine)
         # Telemetry, deliberately separate from the audit trail: best effort,
         # and never allowed to fail a shopper's search.

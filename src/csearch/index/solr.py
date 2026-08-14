@@ -25,9 +25,30 @@ class SortRerankConflictError(ValueError):
 class SolrAdapter:
     """The only module that knows Solr syntax exists."""
 
-    def __init__(self, base_url: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 30.0,
+        user: str | None = None,
+        password: str | None = None,
+    ) -> None:
+        """Optional HTTP basic auth for Solr.
+
+        Optional rather than required, because a dev machine runs Solr with no
+        auth at all and forcing credentials there would mean every contributor
+        configures a password to run the tests. Absent credentials therefore
+        behave exactly as before.
+
+        ⚠️ That default is safe for DEV and dangerous for a deployment: Solr with
+        no auth means anything reaching :8983 can delete every collection. The
+        hardening guide says so and `ops/bin/enable-solr-auth.sh` closes it.
+        """
         self._base = base_url.rstrip("/")
-        self._client = httpx.Client(timeout=timeout)
+        auth = (user, password) if user and password else None
+        self._client = httpx.Client(timeout=timeout, auth=auth)
+        # Recorded so /health and a test can assert credentials are in use
+        # without reading them back out of the client.
+        self.authenticated = auth is not None
 
     # ---------- write ----------
 

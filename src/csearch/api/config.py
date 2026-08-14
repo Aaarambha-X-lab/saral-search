@@ -18,6 +18,14 @@ class Settings:
             "CSEARCH_SOLR_URL", "http://localhost:8983/solr"
         )
     )
+    # Solr basic auth. Absent means no auth, which is correct for a dev machine
+    # and a hole in a deployment -- see ops/bin/enable-solr-auth.sh.
+    solr_user: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_SOLR_USER") or None
+    )
+    solr_password: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_SOLR_PASSWORD") or None
+    )
     collection: str = field(
         default_factory=lambda: os.environ.get("CSEARCH_COLLECTION", "catalog_test_v1")
     )
