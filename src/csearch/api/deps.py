@@ -27,6 +27,7 @@ from csearch.query.stages.navigate import NavigateStage
 from csearch.query.stages.page import PageStage
 from csearch.query.stages.parse import ParseStage
 from csearch.query.stages.present import PresentStage
+from csearch.query.stages.rerank import RerankStage
 from csearch.query.stages.retrieve import RetrieveStage
 from csearch.query.stages.rules import RulesStage
 from csearch.query.stages.spell import SpellStage
@@ -116,12 +117,22 @@ class Services:
 
         self._ingest: IngestService | None = None
         self.embedder = None
+        self.reranker = None
         if self.settings.semantic:
             model_dir = pathlib.Path(self.settings.model_dir)
             if (model_dir / "model.onnx").exists():
                 from csearch.enrich.embedder import TextEmbedder
 
                 self.embedder = TextEmbedder(model_dir)
+
+        # Loaded only if the model is on disk, the same arrangement as the
+        # embedder: a deployment that does not want to pay ~9x latency simply
+        # does not ship the model, and the service still starts.
+        rerank_dir = pathlib.Path(self.settings.reranker_dir)
+        if (rerank_dir / "model.onnx").exists():
+            from csearch.enrich.reranker import CrossEncoderReranker
+
+            self.reranker = CrossEncoderReranker(rerank_dir)
 
     def ingest(self) -> IngestService:
         """Feed ingestion, sharing this process's adapter and enrichers.
@@ -196,6 +207,10 @@ class Services:
                 PageStage(self.pages),
                 RulesStage(self.rules),
                 RetrieveStage(self.adapter, self.settings.collection),
+                # AFTER retrieve, so it reorders what was found rather than
+                # changing what was found -- facet counts, `total` and guided
+                # navigation all describe the match set and survive untouched.
+                RerankStage(self.reranker, depth=self.settings.rerank_depth),
                 NavigateStage(),
                 # Before the speller: "blackish" is a spelling variant of a
                 # catalogue VALUE, not a typo, and the speller would suggest

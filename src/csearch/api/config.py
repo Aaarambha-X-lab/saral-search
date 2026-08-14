@@ -58,6 +58,17 @@ class Settings:
     event_retention_days: int = field(
         default_factory=lambda: int(os.environ.get("CSEARCH_EVENT_RETENTION_DAYS", "180"))
     )
+    reranker_dir: str = field(
+        default_factory=lambda: os.environ.get(
+            "CSEARCH_RERANKER_DIR", "models/ms-marco-MiniLM-L6-v2-onnx"
+        )
+    )
+    # Cost is LINEAR in this. 25 is the default because 25 is what was
+    # MEASURED (+0.035 nDCG@10); deeper was not, and a number nobody measured is
+    # not a default.
+    rerank_depth: int = field(
+        default_factory=lambda: int(os.environ.get("CSEARCH_RERANK_DEPTH", "25"))
+    )
     semantic: bool = field(
         default_factory=lambda: os.environ.get("CSEARCH_SEMANTIC", "1") != "0"
     )

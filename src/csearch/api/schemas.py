@@ -34,6 +34,9 @@ class SearchRequest(BaseModel):
     # for the numbers and why `any` was not chosen instead.
     match_mode: MatchMode = "all_partial"
     semantic: bool = False
+    # Cross-encoder reranking. Measured at +0.035 nDCG@10 for ~9x the latency,
+    # so the caller opts in per request.
+    rerank: bool = False
     sort_stack: list[SortClause] = Field(default_factory=list)
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
     start: int = Field(default=0, ge=0)

@@ -32,6 +32,9 @@ class QueryInput(BaseModel):
     # real shopper queries. Two passes -- strict, then loosened only on zero
     # results -- keeps MatchAll semantics while still returning something.
     match_mode: MatchMode = "all_partial"
+    # Cross-encoder reranking. Off by default: measured at +0.035 nDCG@10 for
+    # ~9x the latency, so a deployment should choose to pay for it.
+    rerank: bool = False
     # An embedded query. Present means "also run the vector branch and fuse";
     # absent means a single lexical branch, which is the cheap default.
     query_vector: list[float] = Field(default_factory=list)

@@ -249,6 +249,7 @@ def create_app() -> FastAPI:
             raw=req.q, tenant_id=who.tenant_id, site_id=req.site_id, locale=req.locale
         )
         ctx.input.match_mode = req.match_mode
+        ctx.input.rerank = req.rerank
         ctx.input.page_type = req.page_type
         ctx.input.nav_state = tuple(req.nav_state)
         ctx.input.profile = req.profile
