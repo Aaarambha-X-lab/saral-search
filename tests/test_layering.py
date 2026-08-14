@@ -44,8 +44,15 @@ FORBIDDEN = {
     #
     # It is also forbidden from speaking SQL or HTTP directly. The workbench asks
     # csearch for data; it does not fetch its own.
+    #
+    # NOTE the precision on rules/: the STORE and the ENGINE are banned, the
+    # MODEL is not. The workbench EDITS synonyms, so it legitimately constructs a
+    # SynonymSet -- exactly as it constructs a Page from experience/model. Banning
+    # `csearch.rules` wholesale was inconsistent with that and forced an
+    # exemption, which would have hidden the real rule instead of stating it.
     "workbench": ("csearch.api", "csearch.index", "csearch.fragments",
-                  "csearch.rules", "sqlalchemy", "httpx"),
+                  "csearch.rules.store", "csearch.rules.engine",
+                  "sqlalchemy", "httpx"),
     # auth/ is credentials and permission checks. It must not know about the
     # engine, the pipeline, merchandising or pages -- an authorisation decision
     # that depended on a search result would be impossible to reason about, and

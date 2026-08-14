@@ -39,6 +39,8 @@ SCOPED_METHODS = {
     ("RuleStore", "get"): "test_rules_are_scoped",
     ("RuleStore", "list_active"): "test_rules_are_scoped",
     ("SynonymStore", "list_active"): "test_synonyms_are_scoped",
+    ("SynonymStore", "list_all"): "test_synonyms_are_scoped",
+    ("SynonymStore", "get"): "test_synonyms_are_scoped",
     ("PostgresApiKeyStore", "list_for_tenant"): "test_api_keys_are_scoped",
 }
 
@@ -154,6 +156,11 @@ def test_synonyms_are_scoped(db):
 
     assert [s.terms for s in store.list_active("acme")] == [["a", "b"]]
     assert [s.terms for s in store.list_active("rival")] == [["c", "d"]]
+    # list_all and get are the workbench's reads, and were added with the
+    # synonyms screen -- the guard caught them the moment they existed.
+    assert [s.terms for s in store.list_all("acme")] == [["a", "b"]]
+    assert store.get("acme", "shared").terms == ["a", "b"]
+    assert store.get("rival", "shared").terms == ["c", "d"]
 
 
 def test_api_keys_are_scoped(db):

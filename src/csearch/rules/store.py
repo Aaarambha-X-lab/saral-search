@@ -128,6 +128,11 @@ class SynonymStore:
             )
 
     def list_active(self, tenant_id: str) -> list[SynonymSet]:
+        """Enabled sets. What the QUERY PIPELINE calls.
+
+        Must never widen to include disabled ones: a merchandiser who turned a
+        synonym off expects it to stop expanding queries immediately.
+        """
         stmt = (
             select(synonyms.c.payload)
             .where(synonyms.c.tenant_id == tenant_id, synonyms.c.enabled.is_(True))
@@ -135,3 +140,30 @@ class SynonymStore:
         )
         with self._engine.connect() as conn:
             return [SynonymSet.model_validate(r[0]) for r in conn.execute(stmt)]
+
+    def list_all(self, tenant_id: str) -> list[SynonymSet]:
+        """EVERY set, enabled or not. For the WORKBENCH only.
+
+        A separate method rather than a flag, the same arrangement as
+        PostgresPageStore: a boolean argument puts "should this caller see
+        disabled ones?" at every call site, and the site that gets it wrong
+        silently expands queries a merchandiser had switched off.
+
+        The editor needs this because a disabled set is invisible to
+        list_active, so there would be no way to find it and turn it back on.
+        """
+        stmt = (
+            select(synonyms.c.payload)
+            .where(synonyms.c.tenant_id == tenant_id)
+            .order_by(synonyms.c.set_id)
+        )
+        with self._engine.connect() as conn:
+            return [SynonymSet.model_validate(r[0]) for r in conn.execute(stmt)]
+
+    def get(self, tenant_id: str, set_id: str) -> SynonymSet | None:
+        stmt = select(synonyms.c.payload).where(
+            synonyms.c.tenant_id == tenant_id, synonyms.c.set_id == set_id
+        )
+        with self._engine.connect() as conn:
+            row = conn.execute(stmt).first()
+        return SynonymSet.model_validate(row[0]) if row else None

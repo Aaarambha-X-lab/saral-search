@@ -1,0 +1,101 @@
+{% extends "workbench/base.html" %}
+{% block title %}Synonyms{% endblock %}
+
+{% block body %}
+<h1>Synonyms</h1>
+<p class="sub">
+  Query-side, so an edit takes effect on the <b>next search</b> — no reindex.
+  This is the fix for “customers search for trainers and get nothing”.
+</p>
+
+<div class="lego">
+  <div>
+    <div class="tree">
+      {% for s in sets %}
+        <div class="tnode">
+          <span class="dot">{% if s.enabled %}●{% else %}○{% endif %}</span>
+          <span class="name">{{ s.set_id }}</span>
+          <span class="meta">
+            {% if s.expansion == "one_way" %}
+              <span class="badge">{{ s.source }} → {{ s.terms|join:", " }}</span>
+            {% else %}
+              <span class="badge">{{ s.terms|join:" ↔ " }}</span>
+            {% endif %}
+            {% if not s.enabled %}<span class="badge draft">disabled</span>{% endif %}
+            <a href="?{{ ctx.query }}&amp;edit={{ s.set_id|urlencode }}">edit</a>
+          </span>
+        </div>
+      {% empty %}
+        <p class="none">
+          No synonym sets yet. Query Health lists searches that found nothing —
+          each of those is a candidate.
+        </p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <aside class="palette">
+    <h3>{% if current %}Edit {{ current.set_id }}{% else %}New set{% endif %}</h3>
+
+    {% if prefill and not current %}
+      <p style="font-size:11px;color:var(--warn);margin:0 0 8px">
+        Prefilled from a query that found nothing. Add what the shopper meant.
+      </p>
+    {% endif %}
+
+    <form method="post" action="{% url 'workbench_synonyms_save' %}?{{ ctx.query }}" class="wfields">
+      {% csrf_token %}
+      <label>Set id
+        <input name="set_id" value="{{ current.set_id|default:suggested_id }}"
+               {% if current %}readonly{% endif %} placeholder="footwear" required>
+      </label>
+
+      <label>Expansion
+        <select name="expansion" id="expansion">
+          <option value="equivalent" {% if current.expansion == "equivalent" %}selected{% endif %}>
+            equivalent — any term finds the others
+          </option>
+          <option value="one_way" {% if current.expansion == "one_way" %}selected{% endif %}>
+            one_way — source finds the terms, not the reverse
+          </option>
+        </select>
+      </label>
+
+      <label>Source <span style="color:var(--dim)">(one_way only)</span>
+        {% comment %}
+          The placeholder was a fixed example, "trainers" -- which, arriving from
+          Query Health for the query "trainers", read as though the field was
+          already filled in. A placeholder that can be mistaken for a value is
+          worse than none on a prefilled form.
+        {% endcomment %}
+        <input name="source" value="{{ current.source|default:'' }}"
+               placeholder="the word shoppers type">
+      </label>
+
+      <label>Terms <span style="color:var(--dim)">one per line</span>
+        <textarea name="terms" rows="5" required>{{ terms_text }}</textarea>
+      </label>
+
+      <label style="flex-direction:row;align-items:center;gap:6px">
+        <input type="checkbox" name="enabled" {% if not current or current.enabled %}checked{% endif %}>
+        enabled
+      </label>
+
+      <button type="submit">Save</button>
+    </form>
+
+    {% comment %}
+      Trap #6, stated where someone can act on it. `mm` and explicit boolean
+      operators do not mix: `(shoe OR sneakers)` under mm=100% demands BOTH and
+      returns zero. Expansion emits `+(shoe OR sneakers)` when all terms are
+      required, which is why enabling a synonym does not silently break the very
+      query it was meant to fix.
+    {% endcomment %}
+    <p style="font-size:11px;color:var(--dim);margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+      Expansion <b>broadens recall and costs precision</b>. Multi-word terms stay
+      quoted so they remain phrases, but a catalogue needing heavy multi-word
+      synonymy should revisit index-side.
+    </p>
+  </aside>
+</div>
+{% endblock %}

@@ -1,7 +1,7 @@
 import pytest
 
-from csearch.rules.model import Condition, Effect, Rule
-from csearch.rules.store import RuleStore
+from csearch.rules.model import Condition, Effect, Rule, SynonymSet
+from csearch.rules.store import RuleStore, SynonymStore
 
 pytestmark = pytest.mark.live
 
@@ -54,3 +54,24 @@ def test_rules_are_tenant_scoped(db):
 
 def test_get_returns_none_for_an_unknown_rule(db):
     assert RuleStore(db).get("acme", "nope") is None
+
+
+def test_list_all_includes_disabled_but_list_active_does_not(db):
+    """A disabled set is invisible to list_active, so the editor would have no
+    way to find it and turn it back on. Both assertions matter: if list_active
+    widened, the QUERY PIPELINE would start expanding queries a merchandiser had
+    switched off.
+    """
+    store = SynonymStore(db)
+    store.put(SynonymSet(set_id="live", tenant_id="acme", terms=["a", "b"]))
+    store.put(SynonymSet(set_id="off", tenant_id="acme", terms=["c", "d"], enabled=False))
+
+    assert [s.set_id for s in store.list_all("acme")] == ["live", "off"]
+    assert [s.set_id for s in store.list_active("acme")] == ["live"]
+
+
+def test_synonym_get_is_tenant_scoped(db):
+    store = SynonymStore(db)
+    store.put(SynonymSet(set_id="shared", tenant_id="acme", terms=["a", "b"]))
+    assert store.get("acme", "shared") is not None
+    assert store.get("rival", "shared") is None

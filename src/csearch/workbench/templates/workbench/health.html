@@ -57,6 +57,7 @@
         {{ row.hits }} time{{ row.hits|pluralize }} ·
         avg {{ row.avg_results|floatformat:0 }} results
         <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}">inspect</a>
+        <a href="{% url 'workbench_synonyms' %}?{{ ctx.query }}&amp;q={{ row.query|urlencode }}">synonym</a>
       </span>
     </div>
   {% empty %}
@@ -69,7 +70,13 @@
   {% for row in zeros %}
     <div class="tnode">
       <span class="name">{{ row.query }}</span>
-      <span class="meta">{{ row.hits }} time{{ row.hits|pluralize }} · last {{ row.last_seen }}</span>
+      <span class="meta">
+        {{ row.hits }} time{{ row.hits|pluralize }} · last {{ row.last_seen }}
+        {% comment %} Screens spec S8: a zero-result query links to the synonym
+           editor PREFILLED. A screen you cannot reach from the screen that found
+           the problem does not get used. {% endcomment %}
+        <a href="{% url 'workbench_synonyms' %}?{{ ctx.query }}&amp;q={{ row.query|urlencode }}">add synonym</a>
+      </span>
     </div>
   {% empty %}
     <p class="none">
