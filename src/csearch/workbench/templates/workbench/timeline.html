@@ -1,0 +1,67 @@
+{% extends "workbench/base.html" %}
+{% block title %}Schedule{% endblock %}
+
+{% block body %}
+<h1>Schedule</h1>
+<p class="sub">
+  The tree cannot show time. Several pages may be scheduled to overlap, and this
+  is which one wins on a given day. Click a date to move <b>As of</b> — every
+  other screen follows it.
+</p>
+
+<form class="controls" method="get">
+  <input type="hidden" name="site" value="{{ ctx.site }}">
+  <input type="hidden" name="as_of" value="{{ ctx.as_of_raw }}">
+  <input type="hidden" name="profile" value="{{ ctx.profile|default:'' }}">
+  <label>Page type
+    <select name="page_type" onchange="this.form.submit()">
+      {% for pt in page_types %}<option {% if pt == page_type %}selected{% endif %}>{{ pt }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Span
+    <select name="span" onchange="this.form.submit()">
+      {% for s in spans %}<option {% if s == span %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+
+<p class="sub" style="margin-top:14px">
+  {{ start|date:"j M Y" }} → {{ end|date:"j M Y" }} · marker at <b>{{ centre|date:"j M Y" }}</b>
+</p>
+
+<div class="tree" style="padding:10px 0">
+  {% for row in rows %}
+    <div class="tnode" style="align-items:center">
+      <span class="name" style="width:38%;flex:none;font-size:12px">
+        {% if row.live_now %}●{% else %}○{% endif %}
+        {{ row.nav_state|default:"(default)" }}{% if row.profile %}<span class="badge variant">@{{ row.profile }}</span>{% endif %}
+        {% if row.status != "active" %}<span class="badge draft">{{ row.status }}</span>{% endif %}
+      </span>
+      <span style="flex:1;position:relative;height:16px;background:var(--bg);border-radius:3px">
+        <span style="position:absolute;left:{{ row.offset_pct }}%;width:{{ row.width_pct }}%;
+                     top:0;bottom:0;border-radius:3px;
+                     background:{% if row.live_now %}var(--hit){% else %}var(--miss){% endif %}"></span>
+        {% comment %}
+          The as-of marker lives INSIDE the track, at the same percentage basis
+          as the bars. Positioned against the outer container with a hand-tuned
+          offset it drifted ~80px out of alignment -- so a bar that had not
+          started yet appeared to be live today, on the one screen whose job is
+          answering exactly that. Same parent, same percentages, no arithmetic.
+        {% endcomment %}
+        <span style="position:absolute;left:{{ centre_pct }}%;top:-4px;bottom:-4px;
+                     width:2px;background:var(--warn);opacity:.85"></span>
+      </span>
+      <span class="meta" style="width:150px;flex:none;justify-content:flex-end">
+        {% if row.always %}always{% else %}{{ row.start_time|date:"j M"|default:"…" }}–{{ row.end_time|date:"j M"|default:"…" }}{% endif %}
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">No pages for this page type in this window.</p>
+  {% endfor %}
+</div>
+
+<p class="sub" style="margin-top:12px">
+  ● live at the selected date · ○ scheduled but not live then.
+  A page with no dates is <b>always</b> live and spans the whole window.
+</p>
+{% endblock %}

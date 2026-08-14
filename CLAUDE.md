@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 750 tests
+uv run pytest                 # 766 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -86,7 +86,7 @@ workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the Fas
 `POST /feed/{domain}` · `GET /feed/status/{batch_id}` · `GET /feed/orphans` · `POST /admin/reindex`.
 
 **Workbench:** `/workbench/inspector/` (S1, why a page resolves) · `/workbench/tree/` (S2, the
-nav_state hierarchy) · `/workbench/editor/` (S3+S4, Lego page editor) · `/workbench/health/` (S7, **leads with FALLBACK RATE**) · `/workbench/admin/`
+nav_state hierarchy) · `/workbench/editor/` (S3+S4, Lego page editor) · `/workbench/preview/` (S5) · `/workbench/timeline/` (S6) · `/workbench/health/` (S7, **leads with FALLBACK RATE**) · `/workbench/admin/`
 (Wagtail's own admin, for logins). A login needs a `WorkbenchProfile` binding it to one tenant, or
 it is **403** — the tenant comes from the session and a `?tenant=` in the URL is ignored. The
 workbench and the API authenticate DIFFERENTLY on purpose: a session cookie for humans, a bearer key
@@ -143,6 +143,11 @@ count it was specced around.
 never fail a shopper's search; evidence must never be lost. `query_log` has no user/session/IP column
 and a test enforces that, but free-text queries can still contain PII, so
 `ops/bin/purge-query-log.py` enforces retention from cron.
+
+🔴 **`PageResolver.resolve(include_drafts=True)` is for the workbench PREVIEW ONLY.** It defaults to
+False so the query pipeline keeps the property that a draft can never reach a shopper. The
+resolution walk is ONE component (`workbench/resolution.py`) shared by S1 and S5 — the screens spec
+requires that, so the two cannot disagree about why a page won.
 
 **Tenant isolation is a checked BOUNDARY, at two layers.**
 `tests/api/test_isolation_boundary.py` is driven by the app's own route table: every route must be

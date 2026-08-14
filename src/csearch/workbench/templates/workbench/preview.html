@@ -1,0 +1,108 @@
+{% extends "workbench/base.html" %}
+{% block title %}Preview{% endblock %}
+
+{% block body %}
+<h1>Preview</h1>
+<p class="sub">
+  What a shopper sees at this path, on this date, as this segment.
+  Change <b>As of</b> or <b>Profile</b> in the bar above — both are triggers.
+</p>
+
+<form class="controls" method="get">
+  <input type="hidden" name="site" value="{{ ctx.site }}">
+  <input type="hidden" name="as_of" value="{{ ctx.as_of_raw }}">
+  <input type="hidden" name="profile" value="{{ ctx.profile|default:'' }}">
+  <label>Page type
+    <select name="page_type">
+      {% for pt in page_types %}<option {% if pt == page_type %}selected{% endif %}>{{ pt }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Nav state<input name="nav_state" value="{{ nav_state }}" size="26"></label>
+  <label>Drafts
+    <select name="drafts">
+      <option value="">published only</option>
+      <option value="1" {% if include_drafts %}selected{% endif %}>draft included</option>
+    </select>
+  </label>
+  <button type="submit">Preview</button>
+</form>
+
+{% if showing_unpublished %}
+  <div class="msg error" style="margin-top:14px">
+    ⚠️ This page is <b>{{ page.status.value }}</b>. You are seeing it because
+    “draft included” is on — <b>a shopper cannot see this.</b>
+  </div>
+{% endif %}
+
+<div class="lego" style="margin-top:18px">
+  <div>
+    {% if page %}
+      {% for zone in zones %}
+        <section class="zone">
+          <header><span>{{ zone.name }}</span><span class="count">{{ zone.widgets|length }}</span></header>
+          <div class="drop">
+            {% for w in zone.widgets %}
+              {% if w.behavioural %}
+                {% comment %}
+                  A boost or a pin has NO visual form. Rendering nothing would
+                  leave a merchandiser wondering whether it saved; saying what it
+                  does is the honest preview.
+                {% endcomment %}
+                <div class="chip" style="border-style:dashed">
+                  <span class="kind">{{ w.type }}</span>
+                  <span class="meta" style="margin-left:auto;font-size:11px;color:var(--dim)">
+                    affects RANKING, not layout — nothing to see here
+                  </span>
+                </div>
+              {% elif w.type == "banner" %}
+                <div style="padding:14px;background:var(--bg);border-radius:6px">
+                  <div style="font-size:17px;font-weight:600">{{ w.payload.headline }}</div>
+                  {% if w.payload.cta_label %}
+                    <a class="btn" style="margin-top:8px" href="{{ w.payload.cta_url|default:'#' }}">{{ w.payload.cta_label }}</a>
+                  {% endif %}
+                </div>
+              {% elif w.type == "rich_text" %}
+                {% comment %} textContent, never innerHTML: this is merchandiser
+                   input and rendering it raw would be stored XSS. {% endcomment %}
+                <pre style="white-space:pre-wrap;margin:0">{{ w.payload.html }}</pre>
+              {% elif w.type == "product_carousel" %}
+                <div>
+                  <b>{{ w.payload.title }}</b>
+                  <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+                    {% for d in w.payload.doc_ids %}
+                      <span class="badge">{{ d }}</span>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% else %}
+                <div class="chip"><span class="kind">{{ w.type }}</span></div>
+              {% endif %}
+            {% empty %}
+              <div class="empty">empty</div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <p class="none">
+        No page resolves here. A shopper would get the default layout with no
+        authored content.
+      </p>
+    {% endif %}
+  </div>
+
+  {% comment %} The SAME component as S1, not a reimplementation. {% endcomment %}
+  <aside class="palette">
+    <h3>Why this page</h3>
+    {% for row in rows %}
+      <div class="cand v-{{ row.verdict }}" style="padding:5px 0;font-size:11px;border:0">
+        <span class="mark">{% if row.verdict == 'matched' %}✓{% else %}·{% endif %}</span>
+        <span style="font-family:ui-monospace,monospace">{{ row.key }}</span>
+      </div>
+    {% endfor %}
+    <p style="font-size:11px;color:var(--dim);margin-top:8px">{{ resolution.reason }}</p>
+    <a class="btn ghost" style="margin-top:8px"
+       href="{% url 'workbench_inspector' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ nav_state|urlencode }}">Open inspector</a>
+  </aside>
+</div>
+{% endblock %}

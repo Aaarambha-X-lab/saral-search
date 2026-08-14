@@ -96,8 +96,21 @@ class PageResolver:
         self._pages = pages
 
     def resolve(
-        self, tenant_id: str, site_id: str, trigger: PageTrigger, when: datetime
+        self,
+        tenant_id: str,
+        site_id: str,
+        trigger: PageTrigger,
+        when: datetime,
+        include_drafts: bool = False,
     ) -> Resolution:
+        """Walk the candidates and return the first live page, with reasoning.
+
+        🔴 `include_drafts` is for the workbench PREVIEW and nothing else. It
+        defaults to False so every path that does not deliberately opt in --
+        above all the query pipeline -- keeps the property that a draft can never
+        reach a shopper. It is an argument rather than a constructor flag so a
+        resolver cannot be built once in "drafts visible" mode and then reused.
+        """
         walk = candidates(trigger)
         considered: list[Candidate] = []
         skipped_exact: list[str] = []
@@ -123,7 +136,7 @@ class PageResolver:
             # not-yet-live page simply loses and the walk continues to the next
             # candidate. No special casing, and no way for a draft to reach a
             # shopper.
-            if not page.is_live_at(when):
+            if not page.is_live_at(when) and not include_drafts:
                 considered.append(
                     Candidate(
                         candidate.key(), candidate.depth, _not_live_verdict(page, when)

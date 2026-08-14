@@ -13,12 +13,14 @@ from django.urls import include, path
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
-from csearch.workbench.views import editor, health, inspector, tree
+from csearch.workbench.views import editor, health, inspector, preview, timeline, tree
 
 urlpatterns = [
     path("", inspector.home, name="workbench_home"),
     path("inspector/", inspector.inspector, name="workbench_inspector"),
     path("tree/", tree.tree, name="workbench_tree"),
+    path("preview/", preview.preview, name="workbench_preview"),
+    path("timeline/", timeline.timeline, name="workbench_timeline"),
     path("health/", health.health, name="workbench_health"),
     path("editor/", editor.editor, name="workbench_editor"),
     path("editor/save/", editor.save, name="workbench_editor_save"),
