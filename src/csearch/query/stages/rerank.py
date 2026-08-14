@@ -74,11 +74,27 @@ class RerankStage:
         )]
         results.hits = head + ranked + remainder
 
-        ctx.diag.notes["rerank"] = {
+        note = {
             "depth": self._depth,
             "scored": len(window),
             "pinned_preserved": len(head),
         }
+        # 🔴 The pool IS `rows`: this stage reorders what retrieval returned and
+        # cannot fetch more. So asking for fewer rows than the rerank depth
+        # quietly buys less than the measurement promised -- the +0.035 was
+        # measured over a pool of 25, and reranking 10 documents cannot pull a
+        # better one up from rank 18.
+        #
+        # Said in diag rather than silently: under-delivering a ranking feature
+        # while reporting success is precisely the failure this codebase keeps
+        # paying for. The default rows (24) is ~the measured depth, so the
+        # default configuration is honest.
+        if len(tail) < self._depth:
+            note["shallow_pool"] = (
+                f"only {len(tail)} candidates to score for depth {self._depth}; "
+                "request more rows to get the measured benefit"
+            )
+        ctx.diag.notes["rerank"] = note
         return ctx
 
     @staticmethod

@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 784 tests
+uv run pytest                 # 798 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -148,6 +148,14 @@ and a test enforces that, but free-text queries can still contain PII, so
 False so the query pipeline keeps the property that a draft can never reach a shopper. The
 resolution walk is ONE component (`workbench/resolution.py`) shared by S1 and S5 — the screens spec
 requires that, so the two cannot disagree about why a page won.
+
+🟢 **Cross-encoder reranking is WIRED and OPT-IN** (`rerank: true` per request; model absent = stage
+does nothing). **MEASURED before wiring: nDCG@10 0.533 → 0.569 (+0.035)** on 5,482 human judgements —
+3x the gain fusion earned. Cost on VPS3 (4 cores, no GPU): **112ms → 266ms**.
+🔴 **Pinned docs are NOT reranked and not even scored** — a model reordering a pin would silently
+overrule a merchandiser. 🔴 **The pool IS `rows`**, so `rows` < `rerank_depth` under-delivers; diag
+says `shallow_pool` when that happens. The earlier "gated GO at depth 50" came from RECALL and only
+showed the ceiling exists — it did NOT show the reranker reaches it.
 
 **Tenant isolation is a checked BOUNDARY, at two layers.**
 `tests/api/test_isolation_boundary.py` is driven by the app's own route table: every route must be

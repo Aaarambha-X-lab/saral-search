@@ -125,9 +125,11 @@ def test_a_MODEL_FAILURE_degrades_to_the_fusion_order_and_SAYS_SO():
 
 
 def test_diag_records_what_was_done():
+    """Depth 2 against a 3-document pool, so the pool is NOT shallow and the
+    note carries exactly these keys -- an exact assertion stays meaningful."""
     ctx = _ctx(["a", "b", "c"], elevate=["a"])
-    RerankStage(FakeReranker({"b": 0.9, "c": 0.1}), depth=10).run(ctx)
-    assert ctx.diag.notes["rerank"] == {"depth": 10, "scored": 2, "pinned_preserved": 1}
+    RerankStage(FakeReranker({"b": 0.9, "c": 0.1}), depth=2).run(ctx)
+    assert ctx.diag.notes["rerank"] == {"depth": 2, "scored": 2, "pinned_preserved": 1}
 
 
 def test_a_hit_with_NO_TITLE_does_not_silently_become_an_empty_string():
@@ -140,3 +142,24 @@ def test_a_hit_with_NO_TITLE_does_not_silently_become_an_empty_string():
     RerankStage(reranker).run(ctx)
     assert "recovered" in reranker.calls[0]
     assert _order(ctx) == ["a", "b"]
+
+
+def test_a_pool_SHALLOWER_than_the_depth_says_so_in_diag():
+    """The pool IS `rows` -- this stage reorders what retrieval returned and
+    cannot fetch more. Asking for 10 rows with depth 25 quietly buys less than
+    the +0.035 the measurement promised, because reranking 10 documents cannot
+    pull a better one up from rank 18.
+
+    Under-delivering a ranking feature while reporting success is the failure
+    this codebase keeps paying for, so it is stated rather than left implied.
+    """
+    ctx = _ctx(["a", "b", "c"])
+    RerankStage(FakeReranker({}), depth=25).run(ctx)
+    assert "shallow_pool" in ctx.diag.notes["rerank"]
+    assert "more rows" in ctx.diag.notes["rerank"]["shallow_pool"]
+
+
+def test_a_pool_AT_the_depth_does_not_warn():
+    ctx = _ctx([str(i) for i in range(30)])
+    RerankStage(FakeReranker({}), depth=25).run(ctx)
+    assert "shallow_pool" not in ctx.diag.notes["rerank"]
