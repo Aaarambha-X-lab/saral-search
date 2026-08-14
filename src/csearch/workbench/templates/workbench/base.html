@@ -40,6 +40,7 @@
   <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}" class="{% if active == 'inspector' %}on{% endif %}">Inspector</a>
   <a href="{% url 'workbench_tree' %}?{{ ctx.query }}" class="{% if active == 'tree' %}on{% endif %}">Trigger tree</a>
   <a href="{% url 'workbench_editor' %}?{{ ctx.query }}" class="{% if active == 'editor' %}on{% endif %}">Editor</a>
+  <a href="{% url 'workbench_health' %}?{{ ctx.query }}" class="{% if active == 'health' %}on{% endif %}">Query health</a>
 </nav>
 
 <div class="wrap">

@@ -1,0 +1,93 @@
+{% extends "workbench/base.html" %}
+{% block title %}Query health{% endblock %}
+
+{% block body %}
+<h1>Query health</h1>
+<p class="sub">What searches are doing. Last {{ window }}.</p>
+
+<form class="controls" method="get">
+  <input type="hidden" name="site" value="{{ ctx.site }}">
+  <label>Window
+    <select name="window" onchange="this.form.submit()">
+      {% for w in windows %}<option {% if w == window %}selected{% endif %}>{{ w }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+
+<div style="display:flex;gap:14px;margin-top:18px;flex-wrap:wrap">
+  <div class="why" style="flex:1;min-width:160px;border-left-color:var(--warn)">
+    <b>Fallback rate</b>
+    <span style="font-size:22px;font-weight:600">{{ summary.fallback_pct|floatformat:1 }}%</span>
+    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+      {{ summary.fell_back }} of {{ summary.queries }} only matched after the
+      strict pass gave up
+    </div>
+  </div>
+  <div class="why" style="flex:1;min-width:160px">
+    <b>Zero results</b>
+    <span style="font-size:22px;font-weight:600">{{ summary.zero_result }}</span>
+    <div style="font-size:11px;color:var(--dim);margin-top:4px">returned nothing at all</div>
+  </div>
+  <div class="why" style="flex:1;min-width:160px">
+    <b>Queries</b>
+    <span style="font-size:22px;font-weight:600">{{ summary.queries }}</span>
+  </div>
+  <div class="why" style="flex:1;min-width:160px">
+    <b>Avg latency</b>
+    <span style="font-size:22px;font-weight:600">{{ summary.avg_latency_ms }} ms</span>
+  </div>
+</div>
+
+{% comment %}
+  Fallback FIRST, and that ordering is the finding rather than a layout choice.
+  Measured on production: a nonsense query returned 207 results with
+  fell_back=yes. On this configuration a failing query comes back full of the
+  wrong things rather than empty -- which no zero-result report can ever show.
+{% endcomment %}
+<h3 style="margin-top:26px">Queries that only matched after falling back</h3>
+<p class="sub">
+  The strict pass found nothing, so the pipeline loosened. These returned results —
+  but probably not the right ones, and nobody will report them as broken.
+</p>
+<div class="tree">
+  {% for row in fallbacks %}
+    <div class="tnode">
+      <span class="name">{{ row.query }}</span>
+      <span class="meta">
+        {{ row.hits }} time{{ row.hits|pluralize }} ·
+        avg {{ row.avg_results|floatformat:0 }} results
+        <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}">inspect</a>
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">No fallbacks in this window.</p>
+  {% endfor %}
+</div>
+
+<h3 style="margin-top:26px">Queries that returned nothing</h3>
+<div class="tree">
+  {% for row in zeros %}
+    <div class="tnode">
+      <span class="name">{{ row.query }}</span>
+      <span class="meta">{{ row.hits }} time{{ row.hits|pluralize }} · last {{ row.last_seen }}</span>
+    </div>
+  {% empty %}
+    <p class="none">
+      Nothing returned zero results in this window.
+      {% if summary.fell_back %}
+      That is not necessarily good — {{ summary.fell_back }} queries only matched
+      because the strict pass gave up, and a fallback hides what would otherwise
+      be an empty result.
+      {% endif %}
+    </p>
+  {% endfor %}
+</div>
+
+{% if not ctr_available %}
+  <p class="none" style="margin-top:22px">
+    <b>Click-through data is not shown.</b> Behavioural capture is off or has produced
+    no data yet. A CTR column of zeros reads as “nobody clicked” rather than
+    “not measured”, so it is omitted rather than filled in.
+  </p>
+{% endif %}
+{% endblock %}

@@ -149,6 +149,80 @@ class PostgresQueryLog:
         with self._engine.connect() as conn:
             return [dict(row) for row in conn.execute(stmt).mappings()]
 
+    def fallback_queries(self, tenant_id: str, since: datetime, limit: int = 100):
+        """Queries that only returned anything because the strict pass gave up.
+
+        🔴 THIS, not the zero-result count, is the headline on the current
+        default. Measured on production 2026-08-13: a nonsense query returned
+        207 results with fell_back=yes. With `all_partial` plus fallback, a
+        failing query rarely comes back EMPTY -- it comes back FULL OF THE WRONG
+        THINGS, which is worse, because nobody reports it as broken.
+
+        The screens spec was written around zero-result counts (133 of 191,
+        measured before the match-mode default changed). That number was true of
+        the older configuration; on this one the fallback rate is the honest
+        signal.
+        """
+        stmt = (
+            select(
+                query_log.c.query,
+                func.count().label("hits"),
+                func.avg(query_log.c.result_count).label("avg_results"),
+                func.max(query_log.c.at).label("last_seen"),
+            )
+            .where(
+                query_log.c.tenant_id == tenant_id,
+                query_log.c.at >= since,
+                query_log.c.fell_back == "yes",
+            )
+            .group_by(query_log.c.query)
+            .order_by(func.count().desc())
+            .limit(limit)
+        )
+        with self._engine.connect() as conn:
+            return [dict(row) for row in conn.execute(stmt).mappings()]
+
+    def summary(self, tenant_id: str, since: datetime) -> dict:
+        """The numbers a merchandiser reads first on a Monday.
+
+        `fallback_rate` is deliberately first. A rate rather than a count,
+        because a count rises with traffic and says nothing about whether search
+        got worse.
+        """
+        total = func.count()
+        zero = func.count().filter(query_log.c.result_count == 0)
+        fell_back = func.count().filter(query_log.c.fell_back == "yes")
+        stmt = select(
+            total.label("queries"),
+            zero.label("zero_result"),
+            fell_back.label("fell_back"),
+            func.avg(query_log.c.latency_ms).label("avg_latency_ms"),
+        ).where(query_log.c.tenant_id == tenant_id, query_log.c.at >= since)
+
+        with self._engine.connect() as conn:
+            row = conn.execute(stmt).mappings().first()
+
+        queries = row["queries"] or 0
+        return {
+            "queries": queries,
+            "zero_result": row["zero_result"] or 0,
+            "fell_back": row["fell_back"] or 0,
+            # Guarded: dividing by zero traffic would 500 the screen on a quiet
+            # day, which is exactly when someone opens it to check.
+            #
+            # BOTH a fraction and a percentage, with the UNIT IN THE NAME. The
+            # first version returned only `fallback_rate` (a fraction) and the
+            # template rendered "{{ fallback_rate }}%" -- so 25% displayed as
+            # "0.3%", under-reporting the problem by a factor of 100 on the one
+            # screen whose job is to surface it. Caught by looking at the page,
+            # not by any test. An ambiguous unit is not a naming preference.
+            "fallback_rate": (row["fell_back"] / queries) if queries else 0.0,
+            "fallback_pct": (100.0 * row["fell_back"] / queries) if queries else 0.0,
+            "zero_rate": (row["zero_result"] / queries) if queries else 0.0,
+            "zero_pct": (100.0 * row["zero_result"] / queries) if queries else 0.0,
+            "avg_latency_ms": int(row["avg_latency_ms"] or 0),
+        }
+
     def purge_older_than(self, days: int) -> int:
         """Delete rows past the retention window. Returns how many.
 
