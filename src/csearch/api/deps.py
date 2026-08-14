@@ -6,6 +6,8 @@ from csearch.api.config import Settings
 from csearch.audit.log import PostgresAuditLog
 from csearch.auth.service import AuthService
 from csearch.auth.store import PostgresApiKeyStore
+from csearch.events.service import EventService
+from csearch.events.store import PostgresEventStore
 from csearch.experience.registry import default_registry
 from csearch.experience.repository import PageRepository
 from csearch.experience.service import PageService
@@ -94,6 +96,9 @@ class Services:
         # Telemetry, deliberately separate from the audit trail: best effort,
         # and never allowed to fail a shopper's search.
         self.query_log = PostgresQueryLog(self.engine)
+        self.events = EventService(
+            PostgresEventStore(self.engine), pepper=self.settings.event_pepper
+        )
         self.rate_limiter = RateLimiter(
             default_per_minute=self.settings.rate_limit_per_minute
         )

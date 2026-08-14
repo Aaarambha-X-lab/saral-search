@@ -38,7 +38,8 @@ Behavioural personalisation changes that: clicks and impressions are personal da
 are tied to a person or a device, and ranking off them is **profiling** (GDPR Art. 22, and India's
 DPDP Act 2023).
 
-🔴 **These must be in the event-capture design from day one.** Retro-fitting them costs several times
+✅ **Built 2026-08-14 with all six controls in from the start** — see `docs/PRIVACY.md`.
+🔴 **These had to be in the design from day one.** Retro-fitting them costs several times
 more, because by then the data is already in two stores with no way to find one person's rows.
 
 | Requirement | What it means in this codebase |
@@ -157,7 +158,7 @@ Sequenced so each step is worth doing even if the next never happens.
 | 4 | ✅ **SBOM + CVE scanning in CI**, supported-version policy — DONE, see §5 | Self-hosted buyers ask this second. |
 | 5 | ✅ **Rate limiting + request logging** — DONE, see §6 | Also the foundation for Query Health, so it pays twice. |
 | 6 | ✅ **Solr auth**, secret rotation, hardening guide — DONE, see `docs/HARDENING.md` | Defence in depth; the customer will deploy it differently than we do. |
-| 7 | **Event capture, designed with §D1 built in** | Do not start before 1–3, or the personal data lands in a system with no identity and no audit. |
+| 7 | ✅ **Event capture with the privacy controls built in** — DONE, see `docs/PRIVACY.md` | Started only after 1–3, so the personal data landed in a system that already had identity, audit and a tested tenant boundary. |
 | 8 | Pen-test → SIG/CAIQ answers → ISO/SOC 2 if a customer requires it | Only worth money once the above is true. |
 
 ---

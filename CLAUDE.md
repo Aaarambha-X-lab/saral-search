@@ -20,7 +20,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 714 tests
+uv run pytest                 # 738 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -120,6 +120,13 @@ writer. `tests/test_single_write_path.py` scans `src/` and fails if anything els
 `0` = unlimited). 🔴 **In-process** — N uvicorn workers permit N× the rate; VPS3 runs 1 worker, and
 nothing warns you if that changes. Unauthenticated floods are NOT limited (auth runs first) — that
 belongs at the proxy.
+
+🔴 **Behavioural capture exists and is OFF without `CSEARCH_EVENT_PEPPER`.** Consent is an INPUT with
+NO default (`unknown` = denied); `subject_id` = HMAC(pepper, tenant‖raw) so the raw identifier is
+never stored; DSAR export/erase take the identifier in the BODY (a URL path would log it). **Events
+never reach Solr** — a rebuild would undo an erasure — and a test enforces that. **Pseudonymisation
+is NOT anonymisation**: still personal data, DSARs still apply. Rotating the pepper ORPHANS old rows
+and breaks erasure for them. Customer-facing: `docs/PRIVACY.md`.
 
 **Solr auth is SUPPORTED but OFF by default** — `CSEARCH_SOLR_USER`/`CSEARCH_SOLR_PASSWORD`, enabled
 by `ops/bin/enable-solr-auth.sh`. 🔴 **Order matters:** credentials into `.env` → restart the app →

@@ -133,3 +133,31 @@ class HealthResponse(BaseModel):
     # "cannot connect" and "connected but the schema was never created" need
     # completely different fixes.
     missing_tables: list[str] = Field(default_factory=list)
+
+
+class EventRequest(BaseModel):
+    """One behavioural event from a storefront.
+
+    `consent` has NO DEFAULT. A default of "granted" would collect without
+    permission; a default of "denied" would silently discard real data and look
+    like a bug. The storefront holds the consent banner and must say.
+    """
+
+    site_id: str = "US"
+    subject: str = Field(min_length=1, description="the storefront's own user or session id")
+    consent: str = Field(description="granted | denied | unknown")
+    event_type: str = Field(description="search | impression | click | add_to_cart")
+    query: str = ""
+    doc_id: str = ""
+    position: int | None = None
+
+
+class SubjectRequest(BaseModel):
+    """A DSAR, naming the person by the identifier the STOREFRONT knows.
+
+    In the BODY, never the URL. A path parameter lands in the proxy's access log,
+    the application log and any APM trace -- so answering a privacy request would
+    itself scatter the identifier across systems with their own retention.
+    """
+
+    subject: str = Field(min_length=1)

@@ -23,7 +23,14 @@ def services(db, solr_url) -> Services:
     """Real Postgres and real Solr. Spec 7 forbids mocks here -- the whole point
     of these tests is that the wiring works, and wiring is exactly what a mock
     replaces."""
-    svc = Services(Settings(dsn=str(db.url), solr_url=solr_url, collection=COLLECTION))
+    svc = Services(Settings(
+            dsn=str(db.url),
+            solr_url=solr_url,
+            collection=COLLECTION,
+            # Behavioural capture is off without one, so the event tests would
+            # otherwise skip silently and prove nothing.
+            event_pepper="test-pepper-not-a-real-secret",
+        ))
     # Point the process-wide singleton at the test instance for the duration.
     #
     # deps.set_services, NOT `app_module._services = svc`. That attribute was

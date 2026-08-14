@@ -49,6 +49,9 @@ ISOLATION_TESTED = {
     ("GET", "/feed/orphans"): "test_orphan_counts_are_isolated",
     ("GET", "/feed/status/{batch_id}"): "test_a_feed_batch_status_is_isolated",
     ("POST", "/admin/reindex"): "test_reindex_only_touches_the_callers_tenant",
+    ("POST", "/events"): "test_events_land_in_the_CALLERS_tenant",
+    ("POST", "/privacy/export"): "test_a_dsar_export_cannot_read_another_tenants_subject",
+    ("POST", "/privacy/erase"): "test_a_dsar_erasure_cannot_delete_another_tenants_data",
 }
 
 
@@ -266,3 +269,62 @@ def _rule() -> dict:
         "conditions": [{"kind": "always"}],
         "effects": [{"kind": "pin", "doc_ids": ["acme!US!S1"]}],
     }
+
+
+# --- behavioural events and subject rights -----------------------------------
+#
+# The same person may shop at two of our customers. Their events must not mix,
+# and one customer's DSAR must never reach the other's data.
+
+
+def _event(**over) -> dict:
+    body = {
+        "site_id": "US",
+        "subject": "shared-shopper-1",
+        "consent": "granted",
+        "event_type": "search",
+        "query": "fan",
+    }
+    body.update(over)
+    return body
+
+
+def test_events_land_in_the_CALLERS_tenant(client, rival_client, services, db):
+    if not services.events.enabled:
+        pytest.skip("event capture is off without a pepper")
+    rival_client.post("/events", json=_event())
+    mine = client.post("/privacy/export", json={"subject": "shared-shopper-1"}).json()
+    assert mine["count"] == 0, "a rival's event appeared in our tenant"
+
+
+def test_a_dsar_export_cannot_read_another_tenants_subject(
+    client, rival_client, services, db
+):
+    """The same identifier at two tenants pseudonymises differently, so this
+    holds structurally -- but it is asserted because a future implementation
+    could stop scoping the query."""
+    if not services.events.enabled:
+        pytest.skip("event capture is off without a pepper")
+    client.post("/events", json=_event())
+    assert client.post("/privacy/export", json={"subject": "shared-shopper-1"}).json()[
+        "count"
+    ] == 1
+    assert rival_client.post(
+        "/privacy/export", json={"subject": "shared-shopper-1"}
+    ).json()["count"] == 0
+
+
+def test_a_dsar_erasure_cannot_delete_another_tenants_data(
+    client, rival_client, services, db
+):
+    """The destructive one: a privacy request from one customer wiping another
+    customer's analytics."""
+    if not services.events.enabled:
+        pytest.skip("event capture is off without a pepper")
+    client.post("/events", json=_event())
+    assert rival_client.post("/privacy/erase", json={"subject": "shared-shopper-1"}).json()[
+        "erased"
+    ] == 0
+    assert client.post("/privacy/export", json={"subject": "shared-shopper-1"}).json()[
+        "count"
+    ] == 1, "the rival's erasure removed our data"

@@ -49,6 +49,15 @@ class Settings:
     query_log_retention_days: int = field(
         default_factory=lambda: int(os.environ.get("CSEARCH_QUERY_LOG_DAYS", "90"))
     )
+    # Behavioural capture is OFF unless a pepper is set. Deployment-level
+    # opt-in: a customer who has not thought about consent must not begin
+    # collecting behaviour because they upgraded.
+    event_pepper: str = field(
+        default_factory=lambda: os.environ.get("CSEARCH_EVENT_PEPPER", "")
+    )
+    event_retention_days: int = field(
+        default_factory=lambda: int(os.environ.get("CSEARCH_EVENT_RETENTION_DAYS", "180"))
+    )
     semantic: bool = field(
         default_factory=lambda: os.environ.get("CSEARCH_SEMANTIC", "1") != "0"
     )

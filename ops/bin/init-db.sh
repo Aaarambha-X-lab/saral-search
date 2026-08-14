@@ -23,6 +23,7 @@ import sys
 from sqlalchemy import create_engine, inspect
 
 from csearch.fragments.schema import metadata
+import csearch.events.store  # noqa: F401  -- registers events on `metadata`
 import csearch.observe.querylog  # noqa: F401  -- registers query_log on `metadata`
 import csearch.audit.schema  # noqa: F401  -- registers audit_log on `metadata`
 import csearch.auth.schema  # noqa: F401  -- registers api_keys on `metadata`

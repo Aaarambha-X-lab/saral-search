@@ -9,6 +9,7 @@ from sqlalchemy import inspect, text
 
 from csearch.api.deps import Services, get_services
 from csearch.api.schemas import (
+    EventRequest,
     FeedBatch,
     HealthResponse,
     PageRequest,
@@ -16,6 +17,7 @@ from csearch.api.schemas import (
     RuleRequest,
     SearchRequest,
     SearchResponse,
+    SubjectRequest,
     SynonymRequest,
 )
 from csearch.audit.model import Actor
@@ -26,6 +28,7 @@ from csearch.auth.service import (
     bearer_token,
     require,
 )
+from csearch.events.model import Consent, EventType
 from csearch.experience.model import Page
 from csearch.experience.registry import default_registry
 from csearch.experience.resolver import PageResolver
@@ -58,7 +61,9 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # posture but a different one.
 # `query_log` joins audit_log as optional: search must keep serving when
 # telemetry is unavailable, which is the whole point of recording it best-effort.
-HEALTH_OPTIONAL_TABLES = frozenset({"orphan_fragments", "audit_log", "query_log"})
+HEALTH_OPTIONAL_TABLES = frozenset(
+    {"orphan_fragments", "audit_log", "query_log", "events"}
+)
 
 
 def services() -> Services:
@@ -492,6 +497,67 @@ def create_app() -> FastAPI:
             SynonymSet(set_id=set_id, tenant_id=who.tenant_id, **req.model_dump()),
             actor=Actor.api_key(who.key_id or "unknown"),
         )
+
+    # ---------- behavioural capture and subject rights ----------
+
+    @app.post("/events", status_code=202)
+    def capture_event(
+        req: EventRequest, who: Annotated[Principal, Depends(searcher)]
+    ) -> dict:
+        """Record one interaction, if consent allows.
+
+        202, not 201: capture is best effort and may legitimately record nothing
+        -- no consent, or capture disabled. 201 would claim a resource was
+        created when often none was.
+
+        `search` scope, because the STOREFRONT sends these and that is the
+        credential it holds. It is a write, but a write of the caller's own
+        behaviour rather than of merchandising.
+        """
+        check_site(who, req.site_id)
+        try:
+            consent = Consent(req.consent)
+            event_type = EventType(req.event_type)
+        except ValueError as exc:
+            # 422 rather than a silent drop: a storefront sending "true" instead
+            # of "granted" would otherwise collect nothing and never find out.
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        recorded = services().events.capture(
+            tenant_id=who.tenant_id,
+            site_id=req.site_id,
+            raw_subject=req.subject,
+            consent=consent,
+            event_type=event_type,
+            query=req.query,
+            doc_id=req.doc_id,
+            position=req.position,
+        )
+        # Reporting `recorded: false` honestly lets a storefront verify its
+        # consent plumbing works, instead of assuming.
+        return {"recorded": recorded}
+
+    @app.post("/privacy/export")
+    def export_subject(
+        req: SubjectRequest, who: Annotated[Principal, Depends(administrator)]
+    ) -> dict:
+        """Everything held about one person (GDPR Art. 15 / DPDP access).
+
+        POST with the identifier in the BODY, deliberately -- a GET with it in
+        the path would write that identifier into the proxy access log, the
+        application log and any trace, so answering a privacy request would
+        itself scatter it across systems with their own retention.
+        """
+        rows = services().events.export_subject(who.tenant_id, req.subject)
+        return {"subject_events": rows, "count": len(rows)}
+
+    @app.post("/privacy/erase")
+    def erase_subject(
+        req: SubjectRequest, who: Annotated[Principal, Depends(administrator)]
+    ) -> dict:
+        """Erasure (GDPR Art. 17 / DPDP). A real DELETE, not a soft flag."""
+        deleted = services().events.erase_subject(who.tenant_id, req.subject)
+        return {"erased": deleted}
 
     @app.get("/synonyms")
     def list_synonyms(who: Annotated[Principal, Depends(administrator)]) -> list[dict]:
