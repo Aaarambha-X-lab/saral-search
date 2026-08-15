@@ -21,7 +21,7 @@ feed/        ingestion. Claims in, canonical documents out.
 rules/       merchandiser rules + synonyms. Engine-agnostic.
 experience/  pages, triggers, cartridges. The Endeca model.
 nav/         guided navigation. Pure computation over facet counts.
-query/       the 9-stage pipeline.
+query/       the 10-stage pipeline.
 auth/        API keys, scopes, Principal.            ← added 2026-08-13
 audit/       append-only trail, atomic with changes. ← added 2026-08-13
 observe/     rate limiting + query telemetry.        ← added 2026-08-13
@@ -65,7 +65,7 @@ flowchart LR
 
     subgraph READ["6 · Query — query/"]
         direction TB
-        PIPE["9-stage pipeline<br/>(see §2)"]:::built
+        PIPE["10-stage pipeline<br/>(see §2)"]:::built
     end
 
     subgraph SURF["7 · Surfaces"]

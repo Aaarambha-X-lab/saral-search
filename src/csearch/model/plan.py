@@ -1,3 +1,4 @@
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -66,6 +67,12 @@ class Boost(BaseModel):
 MatchMode = Literal["all", "any", "partial", "all_partial"]
 
 
+# A Solr field name and nothing else. Deliberately narrow: this string is
+# interpolated into a query parameter, so the safe set is the one that cannot
+# express a function, a second clause or a direction.
+_SORT_FIELD_RE = re.compile(r"[A-Za-z0-9_]+")
+
+
 class SortClause(BaseModel):
     """One module in the Endeca ranking stack.
 
@@ -86,6 +93,24 @@ class SortClause(BaseModel):
     def _static_needs_a_field(self) -> "SortClause":
         if self.module == "static" and not self.field:
             raise ValueError("a 'static' sort module requires a field")
+        # `field` is interpolated directly into Solr's `sort` parameter by
+        # SolrAdapter, so it must be a plain field name and nothing else.
+        # Measured 2026-08-15 against the running API, all HTTP 200 before this
+        # guard existed: `div(1,0)` (a function query evaluated per document),
+        # `id desc,score` (comma injection adding a sort clause nobody granted),
+        # and `sum(inv_total_i,...)`. Tenant isolation held throughout and Solr
+        # function queries cannot execute code, so this is not a breach -- the
+        # exposure is compute denial of service and sort behaviour the operator
+        # never authorised.
+        #
+        # The check lives HERE rather than on the API schema so that internal
+        # callers and merchandiser rules are covered by the same rule.
+        if self.field is not None and not _SORT_FIELD_RE.fullmatch(self.field):
+            raise ValueError(
+                f"sort field {self.field!r} is not a plain field name. It is "
+                "interpolated into Solr's sort parameter, so function queries, "
+                "spaces and commas are refused."
+            )
         return self
 
 
