@@ -1,4 +1,4 @@
-# saral-search
+# Anvi
 
 **Commerce search built as an Endeca migration instrument.** Parity features exist
 so an Endeca deployment can be moved across and *measured* rather than argued

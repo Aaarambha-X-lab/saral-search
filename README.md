@@ -1,46 +1,48 @@
-# csearch — commerce search platform core
+# Anvi
 
-Core of a commerce search platform. The Fragment Store (Postgres) is the source of
-truth; Solr is a disposable projection rebuilt via blue/green alias swap.
+**Commerce search, built as an Endeca migration instrument.** Parity features exist
+so an Endeca deployment can be moved across and *measured* rather than argued
+about; the differentiator is semantic retrieval and a merchandiser workbench that
+explains itself.
 
-## Design documents
+*Anvi* — from Sanskrit **अन्वेषण** *anveshaṇa*: search, seeking, investigation.
 
-- Spec: `docs/superpowers/specs/2026-08-11-commerce-search-core-design.md`
-- Plan: `docs/superpowers/plans/2026-08-11-core-foundation.md`
-- LLM consults (with corrections applied): `docs/CONSULTS/`
+> The Python package is `csearch` and stays that way. A brand is what customers
+> read; a package name is what imports resolve. See [docs/BRANDING.md](docs/BRANDING.md).
 
-## Prerequisites
+---
 
-- Python 3.12 via `uv` (system Python 3.14 is too new for several ML wheels)
-- Java 21 via `brew install openjdk@21` (Solr 10's minimum supported Java version)
-- PostgreSQL 17 via `brew install postgresql@17`
-- Apache Solr 10.0.0 — installed by `ops/bin/setup-solr.sh`
+## Start here
 
-## Getting started
+**[docs/OVERVIEW.md](docs/OVERVIEW.md)** — the whole system in one document: what it
+is, how it works, what was measured, what is deployed, and what does not work.
+
+| | |
+|---|---|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, data flow, the 9-stage query pipeline |
+| [SECURITY.md](docs/SECURITY.md) | Gap analysis and the seven items, all built |
+| [HARDENING.md](docs/HARDENING.md) | The self-hosted customer's guide |
+| [PRIVACY.md](docs/PRIVACY.md) | Behavioural data, consent, subject rights |
+| [BRANDING.md](docs/BRANDING.md) | Why the package is not renamed |
+| `CLAUDE.md` | Working hub — including every trap this repo has paid for |
+
+## Run it
 
 ```bash
-uv sync
-./ops/bin/setup-solr.sh
-./ops/bin/start-dev.sh
-
-# create the test collection (first run only)
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21
-~/opt/solr-10.0.0/bin/solr zk upconfig -n catalog -d ops/solr/configsets/catalog -z localhost:9983
-curl -s "http://localhost:8983/solr/admin/collections?action=CREATE&name=catalog_test_v1&numShards=1&replicationFactor=1&collection.configName=catalog"
-
-uv run pytest -v          # regression suite (spikes excluded)
-uv run pytest -m spike -s # architecture spikes, with output
-uv run ruff check .
+./ops/bin/start-dev.sh          # Postgres + Solr
+./ops/bin/init-db.sh            # application schema  -- REQUIRED after every test run
+./ops/bin/init-workbench.sh     # Django + Wagtail    -- REQUIRED after every test run
+uv run pytest                   # 798 tests
+uv run uvicorn csearch.api.app:app --port 8080
 ```
 
-Tests run against **live local Postgres and Solr**, not mocks. No container runtime is
-required or used.
+The API and the merchandiser workbench are **one process**: the workbench is a
+Django/Wagtail app mounted at `/workbench/` inside the FastAPI application.
 
-## Module boundaries
+## The one rule everything follows
 
-| Module | Owns | Knows nothing about |
-|---|---|---|
-| `model/` | Data contracts, pure | I/O of any kind |
-| `fragments/` | Postgres | Solr |
-| `index/` | Solr — the only place Solr syntax appears | Postgres |
-| `query/` | Orchestration | Either datastore directly |
+> **Postgres is the source of truth. Solr is a disposable projection.**
+
+Any Solr collection can be rebuilt from Postgres — which is why reindex is
+blue/green with verify-before-swap, and why behavioural events never enter Solr
+(a rebuild would undo a GDPR erasure).

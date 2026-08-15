@@ -1,6 +1,6 @@
 """Behavioural events, and the privacy machinery that has to exist first.
 
-This is the module that turns saral-search from "processes no personal data" into
+This is the module that turns Anvi from "processes no personal data" into
 "processes personal data on the customer's behalf". Every control below was
 designed in rather than added later, because retro-fitting them once events are
 in two stores costs several times more -- by then there is no way to find one

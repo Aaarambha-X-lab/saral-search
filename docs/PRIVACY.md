@@ -3,7 +3,7 @@
 For the Data Protection Officer, the auditor, and whoever answers a subject
 request. Written 2026-08-14, when event capture was built.
 
-🔴 **This is the feature that turns saral-search from "processes no personal
+🔴 **This is the feature that turns Anvi from "processes no personal
 data" into "processes personal data on the customer's behalf".** Read §1 before
 enabling it.
 

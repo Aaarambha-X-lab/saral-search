@@ -155,7 +155,7 @@ USE_TZ = True
 TIME_ZONE = "UTC"
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
-WAGTAIL_SITE_NAME = "saral-search workbench"
+WAGTAIL_SITE_NAME = "Anvi workbench"
 WAGTAILADMIN_BASE_URL = os.environ.get(
     "WORKBENCH_BASE_URL", "http://localhost:8080/workbench"
 )

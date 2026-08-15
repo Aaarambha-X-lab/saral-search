@@ -1,4 +1,4 @@
-# Hardening guide — deploying saral-search into your own infrastructure
+# Hardening guide — deploying Anvi into your own infrastructure
 
 For the team running this on their own servers. It states what the software does
 for you, what it does **not**, and what you have to do yourself.

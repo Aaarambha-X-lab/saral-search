@@ -170,7 +170,7 @@ def check_site(who: Principal, site_id: str) -> None:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="saral-search", version="0.1.0")
+    app = FastAPI(title="Anvi", version="0.1.0")
 
     _CONSOLE = pathlib.Path(__file__).parent / "static" / "console.html"
 

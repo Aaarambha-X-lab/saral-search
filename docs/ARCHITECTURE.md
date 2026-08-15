@@ -1,4 +1,4 @@
-# saral-search — how it fits together
+# Anvi — how it fits together
 
 Commerce search on **Solr 10**, built as an **Endeca migration instrument**: parity features exist so
 an Endeca deployment can be moved across and *measured*, and the differentiator is cross-lingual

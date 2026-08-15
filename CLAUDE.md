@@ -1,4 +1,4 @@
-# saral-search — project hub
+# Anvi — project hub
 
 Commerce search platform on **Solr 10**. Python package is `csearch`; the repo is
 `github.com/Aaarambha-X-lab/saral-search`. **Default branch is now `master`** (2026-08-15);
