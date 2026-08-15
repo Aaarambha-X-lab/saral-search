@@ -4,11 +4,34 @@ Commerce search on **Solr 10**, built as an **Endeca migration instrument**: par
 an Endeca deployment can be moved across and *measured*, and the differentiator is cross-lingual
 semantic retrieval.
 
-> **Everything below is drawn from the code, 2026-08-13 (`5fb01e7`).** Boxes are marked ⬜ when they
+> **Everything below is drawn from the code, 2026-08-15 (`e0ea175`).** Boxes are marked ⬜ when they
 > do **not** exist yet. Read those marks — this system's recurring failure is the thing that looks
 > configured and does nothing, so a diagram that flatters it is worse than no diagram.
 
 ---
+
+## 0 · The layers, in one list
+
+```
+model/       pure data. Plans, contexts, documents. Imports nothing.
+fragments/   owns Postgres. SOURCE OF TRUTH.
+index/       owns Solr. The ONLY module that knows Solr syntax exists.
+enrich/      e5-small embeddings (hash-gated) + the cross-encoder reranker.
+feed/        ingestion. Claims in, canonical documents out.
+rules/       merchandiser rules + synonyms. Engine-agnostic.
+experience/  pages, triggers, cartridges. The Endeca model.
+nav/         guided navigation. Pure computation over facet counts.
+query/       the 9-stage pipeline.
+auth/        API keys, scopes, Principal.            ← added 2026-08-13
+audit/       append-only trail, atomic with changes. ← added 2026-08-13
+observe/     rate limiting + query telemetry.        ← added 2026-08-13
+events/      behavioural capture + subject rights.   ← added 2026-08-14
+api/         the composition root. FastAPI.
+workbench/   Django + Wagtail, MOUNTED INSIDE api.   ← added 2026-08-13
+```
+
+`tests/test_layering.py` enforces the arrows between these. It is why "the rule
+engine knows nothing about storage" is a checked statement rather than a hope.
 
 ## 1 · The whole system
 
@@ -35,14 +58,14 @@ flowchart LR
     subgraph ENRICH["4 · Enrich — enrich/"]
         direction TB
         EMB["e5-small multilingual<br/>ONNX · 384-dim<br/>HASH-GATED"]:::built
-        RERANK["cross-encoder reranker<br/>NOT wired in"]:::todo
+        RERANK["cross-encoder reranker<br/>ms-marco-MiniLM-L6<br/>opt-in, +0.035 nDCG"]:::built
     end
 
     SOLR[("5 · Solr 10 · SolrCloud<br/><b>DISPOSABLE PROJECTION</b><br/>lexical + dense vector")]:::built
 
     subgraph READ["6 · Query — query/"]
         direction TB
-        PIPE["8-stage pipeline<br/>(see §2)"]:::built
+        PIPE["9-stage pipeline<br/>(see §2)"]:::built
     end
 
     subgraph SURF["7 · Surfaces"]
@@ -52,12 +75,19 @@ flowchart LR
         WB["/workbench/<br/>merchandiser UI"]:::built
     end
 
-    subgraph ANALYTICS["NOT BUILT"]
+    subgraph ANALYTICS["7 · Telemetry & behaviour"]
         direction TB
-        EVENTS["event capture<br/>clicks · impressions"]:::todo
-        QLOG["query logging"]:::todo
+        QLOG["query_log<br/>best effort"]:::built
+        EVENTS["events<br/>consent-gated, OFF by default"]:::built
         LTR["Learning to Rank"]:::todo
         EVENTS --> LTR
+    end
+
+    subgraph GOVERN["8 · Governance"]
+        direction TB
+        AUTH["auth/ — API keys, scopes"]:::built
+        AUD["audit/ — append-only, atomic"]:::built
+        RL["observe/ — rate limit per key"]:::built
     end
 
     SRC --> FEED
@@ -72,8 +102,12 @@ flowchart LR
     API --> CONSOLE
     PG <--> WB
 
-    API -. "nothing is recorded" .-> EVENTS
-    QLOG -. "so Query Health<br/>cannot be built" .-> WB
+    API --> QLOG
+    API --> EVENTS
+    QLOG --> WB
+    AUTH --> API
+    API --> AUD
+    WB --> AUD
 
     classDef built fill:#eaf7f1,stroke:#0a7f5f,color:#12352b
     classDef todo fill:#f4f5f7,stroke:#b0bcc6,color:#6b7c8c,stroke-dasharray: 5 4
@@ -95,6 +129,7 @@ flowchart TB
     REQ["request<br/>q · site · <b>nav_state</b> · <b>profile</b> · page_type"]:::inp
 
     PARSE["<b>parse</b><br/>normalise"]:::built
+    RERANK["<b>rerank</b> ⭐<br/>cross-encoder, OPT-IN<br/>+0.035 nDCG · 112→266ms<br/><i>pins are never reordered</i>"]:::hot
     SYN["<b>synonyms</b><br/>expand before rules read the query"]:::built
     PAGE["<b>page</b> ⭐<br/>resolve ONE page from the trigger<br/>widgets → plan + zones"]:::hot
     RULES["<b>rules</b><br/>layer on top of the page's plan"]:::built
@@ -112,7 +147,7 @@ flowchart TB
     REQ --> PARSE --> SYN --> PAGE --> RULES --> RETR
     RETR --> LEX --> FUSE
     RETR --> VEC --> FUSE
-    FUSE --> NAV --> SPELL --> PRES --> OUT["layout · refinements · diag"]:::inp
+    FUSE --> RERANK --> NAV --> SPELL --> PRES --> OUT["layout · refinements · diag"]:::inp
 
     classDef built fill:#eaf7f1,stroke:#0a7f5f,color:#12352b
     classDef hot fill:#fff4e5,stroke:#a8620a,color:#5c360a
@@ -224,12 +259,14 @@ Stating this is the point of the document.
 
 | | Why not |
 |---|---|
-| **Event capture** (clicks, impressions) | Nothing is recorded. Every CTR-shaped metric therefore does not exist, and must not be shown as zero — an empty metric reads as "no clicks", not as "not measured". |
-| **Query logging** | Also absent, which is why the workbench's Query Health screen is not built. |
+| ~~Event capture~~ | ✅ **BUILT 2026-08-14**, and OFF unless `CSEARCH_EVENT_PEPPER` is set. Consent is an input with no default; `subject_id` is an HMAC and the raw identifier is never stored. See `docs/PRIVACY.md`. |
+| ~~Query logging~~ | ✅ **BUILT**, best effort. Powers Query Health (S7). |
 | **Learning to Rank** | Needs real click traffic. A model trained on synthetic clicks is a model of nothing. |
-| **Cross-encoder reranker** | Written and evaluated (gated GO at pool depth 50), but **not wired into the pipeline**. Only `tools/eval_rerank.py` imports it. |
+| ~~Cross-encoder reranker~~ | ✅ **WIRED 2026-08-15.** Measured first: nDCG@10 0.533 → 0.569 (+0.035). Opt-in per request; 112 → 266 ms on VPS3. Pinned documents are never reordered. |
 | **Segment sync** | `profile` arrives with the request; there is no segment store. |
-| **Audit trail** | Wagtail brings the machinery; nothing is wired to it. `PostgresPageStore.put` overwrites. |
+| ~~Audit trail~~ | ✅ **BUILT 2026-08-13.** Append-only, written inside the changing store's transaction. Covers pages, rules, synonyms and API keys. |
+| **SSO / OIDC for merchandisers** | Designed, not built. Offboarding needs disabling the account here too. |
+| **Approval workflow** | The audit trail records; it does not gate. |
 | **Image search** | `image_vector` and the orchestrator are ready, but e5-small is text-only — a CLIP-class model produces a **different vector space**, so image and text vectors cannot be compared without a shared encoder. |
 
 ---
