@@ -1,7 +1,8 @@
 # saral-search — project hub
 
 Commerce search platform on **Solr 10**. Python package is `csearch`; the repo is
-`github.com/Aaarambha-X-lab/saral-search`. Read this first.
+`github.com/Aaarambha-X-lab/saral-search`. **Default branch is now `master`** (2026-08-15);
+`feature/core-foundation` still exists at the same commit. VPS3 tracks `origin/master`.
 
 ## What it is
 
@@ -9,6 +10,9 @@ An **Endeca migration instrument** with a differentiator attached. Parity featur
 ranking stack, merchandising rules, guided navigation) exist so an Endeca deployment can be moved
 across and *measured* rather than argued about. The differentiator is cross-lingual semantic
 retrieval: a Spanish query finds an English product.
+
+**Start with [`docs/OVERVIEW.md`](docs/OVERVIEW.md)** — the whole system in one document, including
+what was measured and what does not work. Then this file for working detail.
 
 Source of truth for design: `docs/superpowers/specs/2026-08-12-query-features-design.md`.
 Read §3 before changing anything about ranking — it records what was measured, including several
