@@ -45,7 +45,13 @@ if [ ! -x "${SOLR_HOME}/bin/solr" ]; then
   echo "no solr at ${SOLR_HOME}/bin/solr — set CSEARCH_SOLR_HOME" >&2
   exit 1
 fi
-export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
+# Only fall back to the Homebrew path if it actually exists. Exporting a
+# macOS path on Linux makes Solr abort with "JAVA_HOME points to a location
+# where Java could not be found" -- and before the upconfig status was checked,
+# that abort was swallowed and the script reported OK.
+if [ -z "${JAVA_HOME:-}" ] && [ -d /opt/homebrew/opt/openjdk@21 ]; then
+  export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+fi
 
 # Overridable so a new schema can be uploaded WITHOUT touching live collections.
 #
