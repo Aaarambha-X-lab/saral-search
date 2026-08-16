@@ -112,6 +112,22 @@ Worth telling anyone integrating, because two of these are visible immediately.
 
 ---
 
+## 🔴 VPS3 has no aliases, and that is worth fixing
+
+`catalog_v1` is a plain collection. Every blue/green mechanism in this codebase
+-- `reindex()`, `swap_alias()`, `add-search-node.sh` -- assumes an alias, so none
+of them can run there, and the deploy falls back to editing `.env` and
+restarting.
+
+**The fix, once, at a quiet moment:** build `catalog_v2`, point `.env` at it,
+restart, delete `catalog_v1`, then create alias `catalog_v1 -> catalog_v2` and
+point `.env` back at the alias. After that every later deploy is a real alias
+swap with no restart and no config edit.
+
+Until then, a deploy costs one API restart.
+
+---
+
 ## Rolling back
 
 Postgres is the source of truth and Solr is a disposable projection, so a
