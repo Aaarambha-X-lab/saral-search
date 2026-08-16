@@ -38,6 +38,7 @@ ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
     ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
     ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
+    ("GET", "/recommend/{doc_id:path}"): "test_recommendations_stay_inside_the_callers_catalogue",
     ("GET", "/readiness"): "test_a_readiness_report_covers_only_the_CALLERS_catalogue",
     ("GET", "/mcp/tools"): "test_the_tool_list_is_shaped_by_the_CALLERS_registry",
     ("POST", "/mcp/tools/{tool_name}"): "test_a_tool_call_does_not_cross_a_tenant_boundary",
@@ -470,3 +471,14 @@ def test_a_readiness_report_covers_only_the_CALLERS_catalogue(client,
     assert all(p["doc_id"].startswith("acme!") for p in mine["worst_products"])
     assert all(not p["doc_id"].startswith("acme!")
                for p in theirs["worst_products"])
+
+
+def test_recommendations_stay_inside_the_callers_catalogue(client, rival_client,
+                                                           suggest_catalogue):
+    """A recommender is a fifth retrieval door. It names doc_ids, so a shared
+    one would tell a customer what another customer sells."""
+    seed = "acme!US!Q1"
+    mine = client.get(f"/recommend/{seed}").json()["recommendations"]
+    theirs = rival_client.get(f"/recommend/{seed}").json()["recommendations"]
+    assert all(r["doc_id"].startswith("acme!") for r in mine)
+    assert theirs == [], "the rival tenant got recommendations for a seed it cannot see"

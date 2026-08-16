@@ -344,6 +344,26 @@ def create_app() -> FastAPI:
 
     # ---------- merchandiser API ----------
 
+    @app.get("/recommend/{doc_id:path}")
+    def recommend(
+        doc_id: str,
+        who: Annotated[Principal, Depends(searcher)],
+        limit: int = 5,
+    ) -> dict:
+        """Products similar to this one.
+
+        🔴 STRUCTURAL, not behavioural, and every result says so. Measured on
+        production 2026-08-16: 34 queries all time and zero events, so
+        co-occurrence has nothing to learn from -- and a first customer is in the
+        same position on day one. A structural recommendation presented as
+        behavioural is a claim about shoppers nobody measured.
+        """
+        results = services().recommender(who.tenant_id).similar(
+            who.tenant_id, doc_id, limit=limit)
+        return {"recommendations": [
+            {"doc_id": r.doc_id, "score": r.score, "reason": r.reason.value,
+             "why": r.explanation} for r in results]}
+
     @app.get("/readiness")
     def readiness(
         who: Annotated[Principal, Depends(administrator)],

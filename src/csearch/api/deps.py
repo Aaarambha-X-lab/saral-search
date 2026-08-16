@@ -227,6 +227,20 @@ class Services:
             facets = None
         return build_contract(*parts, facet_fields=facets)
 
+    def recommender(self, tenant_id: str, limit: int = 2000):
+        """Built from Postgres, like the readiness report.
+
+        ⚠️ Loads the catalogue into memory, which is fine at 5,000 products and
+        wrong at a million -- at which point this becomes a similarity table
+        precomputed during Lane A. Bounded and honest rather than silently slow.
+        """
+        from csearch.recommend.engine import Recommender
+
+        svc = self.ingest()
+        keys = svc._store.resolution_keys(tenant_id)[:limit]
+        docs = [d for k in keys if (d := svc.assemble_one(tenant_id, k)) is not None]
+        return Recommender(docs)
+
     def readiness_report(self, tenant_id: str, limit: int = 500) -> dict:
         """Which governed attributes the catalogue is missing, and where.
 
