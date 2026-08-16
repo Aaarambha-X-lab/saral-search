@@ -46,6 +46,8 @@ ISOLATION_TESTED = {
     ("GET", "/synonyms"): "test_synonyms_are_isolated",
     ("PUT", "/synonyms/{set_id}"): "test_a_synonym_write_lands_in_the_CALLERS_tenant",
     ("POST", "/feed/{domain}"): "test_a_feed_lands_in_the_CALLERS_tenant",
+    ("POST", "/price/{domain}"): "test_a_price_watermark_is_not_shared_across_tenants",
+    ("POST", "/relations"): "test_a_relation_event_only_reaches_the_CALLERS_bundles",
     ("GET", "/feed/orphans"): "test_orphan_counts_are_isolated",
     ("GET", "/feed/status/{batch_id}"): "test_a_feed_batch_status_is_isolated",
     ("POST", "/admin/reindex"): "test_reindex_only_touches_the_callers_tenant",
@@ -328,3 +330,47 @@ def test_a_dsar_erasure_cannot_delete_another_tenants_data(
     assert client.post("/privacy/export", json={"subject": "shared-shopper-1"}).json()[
         "count"
     ] == 1, "the rival's erasure removed our data"
+
+
+def test_a_price_watermark_is_not_shared_across_tenants(client, rival_client, db):
+    """Lane B's monotonic guard is namespaced by tenant.
+
+    A shared namespace would let one customer's version numbers silently block
+    another's updates -- tenant A pushing version 900 would make every one of
+    tenant B's lower-numbered updates look stale, and the response would say
+    dropped_stale with nothing to explain it.
+    """
+    def batch(bid, version):
+        return {"source_id": "erp", "batch_id": bid, "records": [
+            {"doc_id": "shared!US!SKU9", "source_version": version,
+             "fields": {"inv_total_i": 1}}]}
+
+    high = client.post("/price/inventory", json=batch("iso-p1", 900))
+    assert high.json()["applied"] == 1
+
+    low = rival_client.post("/price/inventory", json=batch("iso-p2", 1))
+    assert low.json()["applied"] == 1, (
+        "the rival tenant's update was blocked by ACME's watermark, so the two "
+        "tenants share a monotonic namespace"
+    )
+    assert low.json()["dropped_stale"] == 0
+
+
+def test_a_relation_event_only_reaches_the_CALLERS_bundles(client, rival_client, db):
+    """Bundle dependencies are tenant-scoped, so a component id that exists in
+    two catalogues patches only the caller's bundles."""
+    from csearch.feed.bundles import BundleDependencyStore
+
+    deps = BundleDependencyStore(db)
+    deps.link("acme", "shared-comp", "acme!US!BUNDLE")
+
+    event = {"component_id": "shared-comp", "quantity": 0}
+    # Seed both lanes on the in-stock side so the next event is a crossing.
+    client.post("/relations", json={"component_id": "shared-comp", "quantity": 5})
+    rival_client.post("/relations", json={"component_id": "shared-comp", "quantity": 5})
+
+    rival = rival_client.post("/relations", json=event)
+    assert rival.json()["boundary_crossings"] == 1
+    assert rival.json()["bundles_patched"] == 0, (
+        "the rival tenant patched a bundle it does not own"
+    )

@@ -33,12 +33,19 @@ class RelationLane:
     """Dependency-driven. Nothing here runs on a schedule."""
 
     def __init__(self, adapter: SolrAdapter, collection: str,
-                 dependencies: dict[str, list[str]] | None = None) -> None:
+                 dependencies, tenant_id: str) -> None:
         self._adapter = adapter
         self._collection = collection
-        # component doc_id -> bundle doc_ids. Postgres in production; injected
-        # here so the lane's logic is testable without a bundle catalogue.
-        self._dependencies = dependencies or {}
+        # A BundleDependencyStore. Postgres, because the dependencies outlive
+        # any process and a restart must not forget which bundles a component
+        # belongs to.
+        #
+        # The BOUNDARY state below stays in memory on purpose: after a restart
+        # there is no previous side of the boundary, which is exactly why an
+        # unseeded component does not patch. Persisting it would make a cold
+        # start patch the whole bundle catalogue.
+        self._dependencies = dependencies
+        self._tenant_id = tenant_id
         # Last known in-stock state per component. The boundary rule needs the
         # PREVIOUS side of the boundary, not the current quantity.
         self._in_stock: dict[str, bool] = {}
@@ -68,7 +75,7 @@ class RelationLane:
         status = (Availability.IN_STOCK if now_in_stock
                   else Availability.OUT_OF_STOCK)
 
-        for bundle_id in self._dependencies.get(component_id, []):
+        for bundle_id in self._dependencies.bundles_for(self._tenant_id, component_id):
             try:
                 # A full atomic update, not a patch: availability_s is indexed
                 # and cannot be written in place. Safe only because no schema

@@ -29,7 +29,7 @@ def doc(sku: str) -> CPD:
 
 
 @pytest.fixture
-def lane(solr_url):
+def lane(solr_url, db):
     adapter = SolrAdapter(solr_url)
     try:
         adapter.build_projection(COLLECTION, "catalog")
@@ -38,8 +38,11 @@ def lane(solr_url):
     bundle = doc("BUNDLE1")
     adapter.upsert([bundle], COLLECTION)
     adapter.commit(COLLECTION)
-    rl = RelationLane(adapter, COLLECTION,
-                      dependencies={"comp-1": [bundle.doc_id]})
+    from csearch.feed.bundles import BundleDependencyStore
+
+    deps = BundleDependencyStore(db)
+    deps.link("relations", "comp-1", bundle.doc_id)
+    rl = RelationLane(adapter, COLLECTION, deps, "relations")
     yield rl, adapter, bundle
     adapter.delete_by_query(COLLECTION, "tenant_id:relations")
 
@@ -146,7 +149,6 @@ def test_a_failed_bundle_patch_is_reported_not_swallowed(lane):
     """A relation lane that silently drops a write leaves a bundle buyable when
     its component is gone -- an oversell nobody can trace."""
     rl, adapter, _ = lane
-    rl._dependencies["comp-1"] = ["does-not-exist!!!"]
     rl.seed("comp-1", in_stock=True)
 
     def boom(*args, **kwargs):

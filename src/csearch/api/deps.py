@@ -182,6 +182,34 @@ class Services:
         )
         return self._ingest
 
+    def fast_lane(self, tenant_id: str):
+        """Lane B, per tenant.
+
+        Built per request rather than cached, because the watermark namespace is
+        the tenant and a cached lane would carry another tenant's. The
+        underlying store and adapter are shared, so this costs an object.
+        """
+        from csearch.feed.fast_lane import FastLane
+        from csearch.feed.watermark import WatermarkStore
+
+        return FastLane(self.adapter, self.settings.collection,
+                        WatermarkStore(self.engine), tenant_id)
+
+    def relation_lane(self, tenant_id: str):
+        """Cached per tenant: the boundary rule needs the PREVIOUS side of the
+        boundary, and a lane rebuilt per request is permanently unseeded, so it
+        would never patch anything."""
+        from csearch.feed.bundles import BundleDependencyStore
+        from csearch.feed.relations import RelationLane
+
+        if not hasattr(self, "_relation_lanes"):
+            self._relation_lanes: dict = {}
+        if tenant_id not in self._relation_lanes:
+            self._relation_lanes[tenant_id] = RelationLane(
+                self.adapter, self.settings.collection,
+                BundleDependencyStore(self.engine), tenant_id)
+        return self._relation_lanes[tenant_id]
+
     def vocabulary(self) -> Vocabulary:
         """Spelling vocabulary, read from the index.
 

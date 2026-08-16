@@ -31,13 +31,15 @@ def seed_doc(sku: str) -> CPD:
 
 
 @pytest.fixture
-def lane(solr_url):
+def lane(solr_url, db):
+    from csearch.feed.watermark import WatermarkStore
+
     adapter = SolrAdapter(solr_url)
     try:
         adapter.build_projection(COLLECTION, "catalog")
     except Exception:
         pass  # already exists
-    yield FastLane(adapter, COLLECTION), adapter
+    yield FastLane(adapter, COLLECTION, WatermarkStore(db), "fastlane"), adapter
     adapter.delete_by_query(COLLECTION, "tenant_id:fastlane")
 
 

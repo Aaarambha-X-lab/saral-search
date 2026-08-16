@@ -18,7 +18,13 @@ def _all_tables() -> set[str]:
     # Import order matters: rules/ and experience/ register their tables on
     # fragments' MetaData when imported, so importing only one sees half the
     # schema. Same reason ops/bin/init-db.sh imports all three.
+    import csearch.audit.schema  # noqa: F401
+    import csearch.auth.schema  # noqa: F401
+    import csearch.events.store  # noqa: F401
     import csearch.experience.schema  # noqa: F401
+    import csearch.feed.schema  # noqa: F401
+    import csearch.observe.querylog  # noqa: F401
+    import csearch.registry.schema  # noqa: F401
     import csearch.rules.schema  # noqa: F401
     from csearch.fragments.schema import metadata
 

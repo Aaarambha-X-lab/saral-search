@@ -50,10 +50,18 @@ Four measured facts and five domain axes.
 Today we have **one lane and eight steps**, and every one of these axes goes
 through it identically. That is the whole problem.
 
-**Status 2026-08-16:** still one lane and eight steps. What has changed: the
-measurements are true, the write path refuses to destroy data silently, every
-field carries a decision, and the schema those decisions require has shipped.
-No lane has been built.
+**Status 2026-08-16:** three lanes, wired and reachable. Lane A runs twelve
+steps through `DocumentPreparer`; Lane B is `POST /price/{domain}` with a
+Postgres-backed watermark; Lane C is `POST /relations`, dependency-driven and
+still deliberately unscheduled.
+
+`tests/test_module_reachability.py` now fails the build when a module has no
+caller in `src/`, because for one day every module above had none.
+
+Still open: the registry has no HTTP surface and no workbench screen, so only
+Python can configure one; the facet recommender is unbuilt; Lane C does variant
+groups not at all; and the model gaps in the field audit's section E remain
+unowned.
 
 ---
 

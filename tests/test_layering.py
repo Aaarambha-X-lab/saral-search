@@ -26,6 +26,10 @@ FORBIDDEN = {
     # merchandising inside the engine (spec 6). A rule that imported Solr would
     # die on an engine swap.
     "rules": ("csearch.index", "csearch.query", "httpx", "sqlalchemy"),
+    # The attribute registry must be ENGINE-AGNOSTIC for the same reason rules/
+    # is: attribute policy that imported Solr would die on an engine swap. Only
+    # its store and table may speak SQL.
+    "registry": ("csearch.index", "csearch.query", "httpx", "sqlalchemy"),
     # nav/ is pure computation over facet counts. It has NO exemptions below,
     # and if one ever seems necessary the design has gone wrong.
     "nav": ("csearch.index", "csearch.fragments", "csearch.query", "sqlalchemy", "httpx"),
@@ -69,6 +73,9 @@ EXEMPT = {
     # Only the store and its table may speak SQL. Forbidding sqlalchemy across
     # rules/ and then exempting exactly these two is what makes "the engine
     # knows nothing about storage" a checked statement rather than a hope.
+    ("registry/store.py", "sqlalchemy"),
+    ("registry/schema.py", "sqlalchemy"),
+    ("registry/schema.py", "csearch.fragments"),
     ("rules/store.py", "sqlalchemy"),
     ("rules/schema.py", "sqlalchemy"),
     ("rules/schema.py", "csearch.fragments"),

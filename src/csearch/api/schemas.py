@@ -120,6 +120,46 @@ class FeedBatch(BaseModel):
     records: list[FeedRecord]
 
 
+class PriceRecord(BaseModel):
+    """One fast-lane update.
+
+    Two layers, checking different things and deliberately not duplicating.
+    HERE: the value must be numeric, because every fast-lane field is a
+    quantity, a price or a score. IN FastLane: WHICH fields may be written,
+    because that rule follows the schema's in-place updatability and would drift
+    if the API kept its own copy.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    doc_id: str
+    source_version: int
+    fields: dict[str, float | int]
+
+
+class PriceBatch(BaseModel):
+    """`tenant_id` is absent on purpose, exactly as on FeedBatch: it comes from
+    the authenticated caller. A price feed that can name its own tenant can
+    reprice another tenant's catalogue."""
+
+    model_config = {"extra": "forbid"}
+
+    source_id: str
+    batch_id: str
+    records: list[PriceRecord]
+
+
+class RelationEvent(BaseModel):
+    """A component's stock changed. Lane C decides whether that CROSSED the zero
+    boundary; the caller does not, because the caller cannot know the previous
+    side."""
+
+    model_config = {"extra": "forbid"}
+
+    component_id: str
+    quantity: int
+
+
 class ReindexRequest(BaseModel):
     model_config = {"extra": "forbid"}
 

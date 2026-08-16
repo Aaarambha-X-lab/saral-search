@@ -15,8 +15,15 @@ class IndexAdapter(Protocol):
     catalog_v2 while catalog_v1 still serves).
     """
 
-    def upsert(self, docs: list[CPD], collection: str) -> None:
-        """Slow lane: full document write. Triggered by content changes."""
+    def upsert(self, docs: list[CPD], collection: str,
+               policies: dict[str, Any] | None = None) -> None:
+        """Slow lane: full document write. Triggered by content changes.
+
+        `policies` carries Lane A step 11 -- the registry's answer per document,
+        keyed by doc_id. Typed loosely here so the protocol does not drag the
+        registry into every implementation; a document with no entry projects by
+        value type, which is the pre-registry path.
+        """
         ...
 
     def patch(self, doc_id: str, fields: dict[str, Any], collection: str) -> None:

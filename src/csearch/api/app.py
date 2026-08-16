@@ -13,7 +13,9 @@ from csearch.api.schemas import (
     FeedBatch,
     HealthResponse,
     PageRequest,
+    PriceBatch,
     ReindexRequest,
+    RelationEvent,
     RuleRequest,
     SearchRequest,
     SearchResponse,
@@ -66,8 +68,12 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # the built-in facet set: a tenant that has not configured a registry still gets
 # a working search. What must never happen is that failure being invisible, so
 # `facet_source` in diag.notes names which path answered.
+# fast_lane_watermarks and bundle_dependencies are written by Lane B and Lane C
+# and read by neither query stage. Their absence breaks those lanes, which
+# report their own errors per record rather than failing a search.
 HEALTH_OPTIONAL_TABLES = frozenset(
-    {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry"}
+    {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry",
+     "fast_lane_watermarks", "bundle_dependencies"}
 )
 
 
@@ -501,6 +507,49 @@ def create_app() -> FastAPI:
         shows a product missing its price, and nothing raises an error.
         """
         return {"tenant": who.tenant_id, "orphans": services().ingest().orphan_count(who.tenant_id)}
+
+    @app.post("/price/{domain}")
+    def price(
+        domain: Domain, batch: PriceBatch,
+        who: Annotated[Principal, Depends(administrator)],
+    ) -> dict:
+        """Lane B: stock and price, in place, no reprojection.
+
+        The response ALWAYS carries dropped_stale, for the same reason the
+        catalogue feed's does: a source replaying an old export would otherwise
+        read "applied" and believe it had updated everything.
+        """
+        report = services().fast_lane(who.tenant_id).apply(
+            [r.model_dump() for r in batch.records]
+        )
+        return {
+            "batch_id": batch.batch_id,
+            "applied": report.applied,
+            "dropped_stale": report.dropped_stale,
+            "rejected": report.rejected,
+        }
+
+    @app.post("/relations")
+    def relations(
+        event: RelationEvent,
+        who: Annotated[Principal, Depends(administrator)],
+    ) -> dict:
+        """Lane C: dependency-driven, and deliberately NOT scheduled.
+
+        `ticks_ignored` is in the response on purpose. A caller sending every
+        stock tick should be able to see that almost none of them crossed the
+        boundary, rather than assuming the lane is broken because nothing
+        changed.
+        """
+        report = services().relation_lane(who.tenant_id).on_stock_change(
+            event.component_id, event.quantity
+        )
+        return {
+            "boundary_crossings": report.boundary_crossings,
+            "bundles_patched": report.bundles_patched,
+            "ticks_ignored": report.ticks_ignored,
+            "rejected": report.rejected,
+        }
 
     @app.post("/admin/reindex")
     def reindex(

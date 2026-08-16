@@ -46,16 +46,24 @@ class FastLaneReport:
 
 
 class FastLane:
-    """Step 1 receive/validate, 2 monotonic guard, 3 identity, 4 in-place write."""
+    """Step 1 receive/validate, 2 monotonic guard, 3 identity, 4 in-place write.
 
-    def __init__(self, adapter: SolrAdapter, collection: str) -> None:
+    🔴 The watermark is claimed BEFORE the Solr write, so a failed patch leaves
+    that version un-retryable. For stock and price that is right: the next tick
+    supersedes it within seconds, and holding the mark back would let a
+    concurrent worker apply an older value. It would be wrong for any field
+    where a missed update is permanent.
+    """
+
+    def __init__(self, adapter: SolrAdapter, collection: str,
+                 watermarks, tenant_id: str) -> None:
         self._adapter = adapter
         self._collection = collection
-        # doc_id -> highest source_version applied. In-process, which is a real
-        # limitation: N workers keep N high-water marks, so a stale replay can
-        # still land through a different worker. Postgres-backed is the correct
-        # home; this is honest about being a single-process guard.
-        self._high_water: dict[str, int] = {}
+        # Postgres-backed, so the guard holds across workers. An in-process dict
+        # meant N workers kept N marks and a stale replay landed through
+        # whichever one had not seen the newer version.
+        self._watermarks = watermarks
+        self._tenant_id = tenant_id
 
     def apply(self, updates: list[dict]) -> FastLaneReport:
         report = FastLaneReport()
@@ -75,8 +83,8 @@ class FastLane:
                 )
                 continue
 
-            # Step 2. `<=` not `<`: replaying the SAME version is a replay.
-            if version <= self._high_water.get(doc_id, -1):
+            # Step 2, decided by Postgres so two workers cannot both admit.
+            if not self._watermarks.admit(self._tenant_id, doc_id, version):
                 report.dropped_stale += 1
                 continue
 
@@ -89,7 +97,6 @@ class FastLane:
                 report.rejected.append({"doc_id": doc_id, "reason": str(exc)})
                 continue
 
-            self._high_water[doc_id] = version
             report.applied += 1
         return report
 
