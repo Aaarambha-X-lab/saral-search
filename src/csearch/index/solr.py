@@ -419,6 +419,34 @@ class SolrAdapter:
         flat = r.json().get("terms", {}).get(field, [])
         return dict(zip(flat[::2], flat[1::2], strict=False))
 
+    def suggest_terms(self, field: str, prefix: str, collection: str,
+                      limit: int = 10) -> list[str]:
+        """Prefix terms for autocomplete, most frequent first.
+
+        Shares the terms component with `terms()` rather than adding Solr's
+        suggester: the suggester builds its OWN dictionary, which knows nothing
+        about tenants, entitlements or exclude_from_search_b -- so every
+        suggestion it produced would be a hole through three boundaries the rest
+        of the system checks.
+
+        POST, matching terms(): a prefix is short, but the habit of putting
+        query state in a URL is what produced HTTP 414 on every semantic query.
+        """
+        r = self._client.post(
+            f"{self._base}/{collection}/terms",
+            data={
+                "terms": "true",
+                "terms.fl": field,
+                "terms.prefix": prefix,
+                "terms.limit": limit,
+                "terms.sort": "count",
+                "wt": "json",
+            },
+        )
+        r.raise_for_status()
+        flat = r.json().get("terms", {}).get(field, [])
+        return list(flat[::2])
+
     def facet_values(self, field: str, collection: str, min_count: int = 1,
                      limit: int = 300) -> dict[str, int]:
         """Distinct values of one field, with counts. The vocabulary a
