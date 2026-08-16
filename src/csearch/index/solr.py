@@ -7,6 +7,7 @@ from csearch.index.mapping import cpd_to_solr_doc
 from csearch.index.schema_flags import FieldFlags, resolve_flags, resolve_spec
 from csearch.model.document import CPD
 from csearch.model.plan import Filter, LexicalStrategy, RetrievalPlan, VectorStrategy
+from csearch.registry.model import AttributePolicy
 
 
 class SortRerankConflictError(ValueError):
@@ -79,8 +80,17 @@ class SolrAdapter:
 
     # ---------- write ----------
 
-    def upsert(self, docs: list[CPD], collection: str) -> None:
-        payload = [cpd_to_solr_doc(d) for d in docs]
+    def upsert(self, docs: list[CPD], collection: str,
+               policies: dict[str, AttributePolicy] | None = None) -> None:
+        """`policies` is Lane A step 11: the registry's answer per document.
+
+        Keyed by doc_id rather than passed alongside, because a list-position
+        pairing silently mis-assigns policies the moment a caller filters the
+        batch. A document missing from the map projects by value type -- the
+        pre-registry path -- rather than projecting nothing.
+        """
+        policies = policies or {}
+        payload = [cpd_to_solr_doc(d, policies.get(d.doc_id)) for d in docs]
         r = self._client.post(f"{self._base}/{collection}/update", json=payload)
         r.raise_for_status()
 
