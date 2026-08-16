@@ -49,7 +49,17 @@ class RetrieveStage:
         plan = RetrievalPlan(
             strategies=[
                 LexicalStrategy(
-                    fields={title_field: 3.0, "brand_text": 1.5},
+                    # desc_en at 0.5. MEASURED 2026-08-16 on 5,482 human
+                    # judgements: title-only 0.1801, +descriptions 0.2218, a
+                    # +0.042 gain -- larger than the cross-encoder reranker
+                    # earns for ~150ms of latency, for one field and no
+                    # query-time cost.
+                    #
+                    # 🔴 It was indexed, populated and NOT SEARCHED for a day.
+                    # The measurement was taken with a hand-built plan, the
+                    # field shipped, and nothing added it here -- so the whole
+                    # measured win sat inert. Found by the unused-field audit.
+                    fields={title_field: 3.0, "brand_text": 1.5, "desc_en": 0.5},
                     query=ctx.derived.expanded or ctx.derived.corrected or ctx.input.raw,
                 )
             ],
