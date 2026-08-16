@@ -1,0 +1,76 @@
+{% extends "workbench/base.html" %}
+{% block title %}Agent readiness{% endblock %}
+
+{% block body %}
+<h1>Agent readiness</h1>
+<p class="sub">
+  Which governed attributes stop products being recommended. An agent filters and
+  facets — it cannot cite what it cannot understand.
+</p>
+
+<div style="display:flex;gap:14px;margin-top:18px;flex-wrap:wrap">
+  <div class="why" style="flex:1;min-width:160px">
+    <b>Ready</b>
+    <span style="font-size:22px;font-weight:600">{{ report.ready }}</span>
+    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+      of {{ report.products_examined }} examined
+    </div>
+  </div>
+  <div class="why" style="flex:1;min-width:160px;border-left-color:var(--warn)">
+    <b>Distinct gaps</b>
+    <span style="font-size:22px;font-weight:600">{{ report.gaps|length }}</span>
+    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+      attributes missing somewhere
+    </div>
+  </div>
+  <div class="why" style="flex:1;min-width:160px">
+    <b>Catalogue</b>
+    <span style="font-size:22px;font-weight:600">{{ report.products_total }}</span>
+    {% if report.truncated %}
+    <div style="font-size:11px;color:var(--warn);margin-top:4px">
+      only the first {{ limit }} were examined
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<h3 style="margin-top:26px">Gaps, widest first</h3>
+<p class="sub" style="margin-top:-6px">
+  {% comment %} Breadth, not traffic — and it says so, because ranking by traffic
+     is the better question and needs behavioural data this deployment does not
+     collect. One attribute missing from 4,000 products is a single import; 4,000
+     attributes each missing once is a year of manual work. {% endcomment %}
+  Ranked by how many products each blocks — <b>not</b> by traffic, which would
+  need behavioural data that is switched off.
+</p>
+<div class="tree">
+  {% for gap in report.gaps %}
+    <div class="tnode">
+      <span class="name">{{ gap.attribute }}</span>
+      <span class="meta">
+        missing from {{ gap.missing_from }} product{{ gap.missing_from|pluralize }}
+        · {{ gap.share|floatformat:1 }} of those examined
+        <a href="{% url 'workbench_editor' %}?{{ ctx.query }}">fix in editor</a>
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">
+      Nothing is missing. Either the catalogue is complete, or the registry
+      governs nothing yet — an empty registry requires nothing, so every product
+      passes.
+    </p>
+  {% endfor %}
+</div>
+
+<h3 style="margin-top:26px">Least ready products</h3>
+<div class="tree">
+  {% for p in report.worst_products %}
+    <div class="tnode">
+      <span class="name">{{ p.doc_id }}</span>
+      <span class="meta">missing {{ p.missing|join:", " }}</span>
+    </div>
+  {% empty %}
+    <p class="none">Every product examined carries every attribute the registry requires.</p>
+  {% endfor %}
+</div>
+{% endblock %}
