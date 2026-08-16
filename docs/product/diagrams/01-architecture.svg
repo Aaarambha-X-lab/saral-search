@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 726" width="1560" height="726">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2A4A7A"/></marker><marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B5651D"/></marker><marker id="art" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B3BCC8"/></marker></defs>
+<rect width="1560" height="726" fill="#FFFFFF"/>
+<rect x="14" y="14" width="1532" height="698" rx="12" fill="#FFFFFF" stroke="#B3BCC8" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="32" y="42" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="bold" fill="#4A5568" text-anchor="start" letter-spacing="1.2">CUSTOMER VPC  /  ON-PREMISES</text>
+<text x="32" y="60" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="start">Anvi runs entirely inside the customer's network. No customer data and no telemetry leave this boundary.</text>
+<text x="133.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">SOURCE SYSTEMS</text>
+<rect x="40" y="120" width="186" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="133.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">ATG / Oracle Commerce</text>
+<rect x="40" y="155" width="186" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="133.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">WebSphere / HCL</text>
+<rect x="40" y="190" width="186" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="133.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">Shopify · SFCC</text>
+<rect x="40" y="225" width="186" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="133.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">PIM · ERP · WMS</text>
+<rect x="40" y="260" width="186" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="133.0" y="277.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">DAM · CMS</text>
+<text x="318.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">CONNECTORS</text>
+<rect x="252" y="120" width="132" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="318.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">adapter contract</text>
+<rect x="252" y="155" width="132" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="318.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">ATG</text>
+<rect x="252" y="190" width="132" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="318.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">WCS</text>
+<rect x="252" y="225" width="132" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="318.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">Shopify</text>
+<rect x="252" y="260" width="132" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="318.0" y="277.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">SFCC</text>
+<text x="505.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">INGESTION</text>
+<rect x="410" y="120" width="190" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="505.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">POST /feed/{domain}</text>
+<rect x="410" y="155" width="190" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="505.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">monotonic guard</text>
+<rect x="410" y="190" width="190" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="505.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">source precedence</text>
+<rect x="410" y="225" width="190" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="505.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">orphan replay</text>
+<rect x="410" y="260" width="190" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="505.0" y="277.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">GET /feed/status</text>
+<text x="719.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">POSTGRES</text>
+<rect x="628" y="120" width="182" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="719.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">canonical documents</text>
+<rect x="628" y="155" width="182" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="719.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">pages · rules · synonyms</text>
+<rect x="628" y="190" width="182" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="719.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">entitlement tokens</text>
+<rect x="628" y="225" width="182" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="719.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">audit_log · append-only</text>
+<rect x="628" y="260" width="182" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="719.0" y="277.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">query_log · events</text>
+<text x="914.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">ENRICHMENT</text>
+<rect x="838" y="120" width="152" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="914.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">e5-small · ONNX</text>
+<rect x="838" y="155" width="152" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="914.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">hash-gated</text>
+<rect x="838" y="190" width="152" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="914.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">text vectors</text>
+<rect x="838" y="225" width="152" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="914.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">image vectors</text>
+<text x="1107.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">SOLR 10</text>
+<rect x="1018" y="120" width="178" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1107.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">lexical · edismax</text>
+<rect x="1018" y="155" width="178" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1107.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">dense vector · kNN</text>
+<rect x="1018" y="190" width="178" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1107.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">facets</text>
+<rect x="1018" y="225" width="178" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1107.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">stemming</text>
+<rect x="1018" y="260" width="178" height="27" rx="5" fill="#E8EDF5" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1107.0" y="277.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">blue/green alias</text>
+<rect x="1018" y="295" width="178" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="1107.0" y="312.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">shards · replicas</text>
+<text x="1298.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">PIPELINE</text>
+<rect x="1224" y="120" width="148" height="27" rx="5" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.2"/>
+<text x="1298.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#B5651D" text-anchor="middle">10 stages</text>
+<rect x="1224" y="155" width="148" height="27" rx="5" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.2"/>
+<text x="1298.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#B5651D" text-anchor="middle">parse → present</text>
+<rect x="1224" y="190" width="148" height="27" rx="5" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.2"/>
+<text x="1298.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#B5651D" text-anchor="middle">fusion in app</text>
+<rect x="1224" y="225" width="148" height="27" rx="5" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.2"/>
+<text x="1298.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#B5651D" text-anchor="middle">rerank opt-in</text>
+<text x="1466.0" y="104" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#12294A" text-anchor="middle" letter-spacing="0.7">SURFACES</text>
+<rect x="1400" y="120" width="132" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1466.0" y="137.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">Storefront API</text>
+<rect x="1400" y="155" width="132" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1466.0" y="172.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">workbench · 8</text>
+<rect x="1400" y="190" width="132" height="27" rx="5" fill="#FFFFFF" stroke="#2A4A7A" stroke-width="1.2"/>
+<text x="1466.0" y="207.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#12294A" text-anchor="middle">query health</text>
+<rect x="1400" y="225" width="132" height="27" rx="5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="1466.0" y="242.5" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11" font-weight="normal" fill="#939DA9" text-anchor="middle">recommendations</text>
+<line x1="231" y1="220" x2="249" y2="220" stroke="#B3BCC8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#art)"/>
+<line x1="389" y1="220" x2="407" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="605" y1="220" x2="625" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="815" y1="220" x2="835" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="995" y1="220" x2="1015" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="1201" y1="220" x2="1221" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="1377" y1="220" x2="1397" y2="220" stroke="#2A4A7A" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M 719.0 293 C 719.0 400, 1107.0 400, 1107.0 328" fill="none" stroke="#2A4A7A" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+<text x="913.0" y="417" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="middle">blue/green reindex — Solr is a disposable projection, rebuilt from Postgres and verified before the alias swaps</text>
+<path d="M 719.0 293 C 719.0 470, 1298.0 470, 1298.0 258" fill="none" stroke="#B5651D" stroke-width="1.6" marker-end="url(#arc)"/>
+<text x="1008.5" y="487" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="middle">pages, rules and synonyms are read live — a merchandiser's edit takes effect on the next search, not the next reindex</text>
+<rect x="40" y="528" width="1480" height="96" rx="8" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.4"/>
+<text x="56" y="548" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start" letter-spacing="0.8">EVERY REQUEST CROSSES THIS LAYER FIRST</text>
+<text x="58" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">API key → Principal</text>
+<text x="58" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">no header can change the tenant</text>
+<text x="302" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">scopes: search / admin</text>
+<text x="302" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">admin does not imply search</text>
+<text x="546" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">document entitlements</text>
+<text x="546" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">fq applied during retrieval</text>
+<text x="790" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">rate limit per credential</text>
+<text x="790" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">429 with Retry-After</text>
+<text x="1034" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">audit, same transaction</text>
+<text x="1034" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">change and record commit together</text>
+<text x="1278" y="570" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="bold" fill="#B5651D" text-anchor="start">tenant isolation</text>
+<text x="1278" y="588" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#8a6a3a" text-anchor="start">tested at route and at store</text>
+<rect x="44" y="662" width="15" height="11" rx="2.5" fill="#FFFFFF" stroke="#12294A" stroke-width="1.1"/>
+<text x="66" y="672" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="start">shipping</text>
+<rect x="114.8" y="662" width="15" height="11" rx="2.5" fill="#E8EDF5" stroke="#12294A" stroke-width="1.1"/>
+<text x="136.8" y="672" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="start">system of record</text>
+<rect x="230.39999999999998" y="662" width="15" height="11" rx="2.5" fill="#FBF0E4" stroke="#B5651D" stroke-width="1.1"/>
+<text x="252.39999999999998" y="672" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="start">the pipeline</text>
+<rect x="323.59999999999997" y="662" width="15" height="11" rx="2.5" fill="#F4F5F7" stroke="#B3BCC8" stroke-width="1.1" stroke-dasharray="6 4"/>
+<text x="345.59999999999997" y="672" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#939DA9" text-anchor="start">roadmap — not built</text>
+</svg>

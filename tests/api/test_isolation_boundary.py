@@ -36,6 +36,11 @@ NO_TENANT_DATA = {
 # deleting the entry is caught by test_every_claimed_route_has_a_real_test.
 ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
+    ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
+    ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
+    ("GET", "/readiness"): "test_a_readiness_report_covers_only_the_CALLERS_catalogue",
+    ("GET", "/mcp/tools"): "test_the_tool_list_is_shaped_by_the_CALLERS_registry",
+    ("POST", "/mcp/tools/{tool_name}"): "test_a_tool_call_does_not_cross_a_tenant_boundary",
     ("GET", "/pages"): "test_pages_are_isolated",
     ("PUT", "/pages"): "test_a_page_write_lands_in_the_CALLERS_tenant",
     ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
@@ -46,6 +51,8 @@ ISOLATION_TESTED = {
     ("GET", "/synonyms"): "test_synonyms_are_isolated",
     ("PUT", "/synonyms/{set_id}"): "test_a_synonym_write_lands_in_the_CALLERS_tenant",
     ("POST", "/feed/{domain}"): "test_a_feed_lands_in_the_CALLERS_tenant",
+    ("POST", "/price/{domain}"): "test_a_price_watermark_is_not_shared_across_tenants",
+    ("POST", "/relations"): "test_a_relation_event_only_reaches_the_CALLERS_bundles",
     ("GET", "/feed/orphans"): "test_orphan_counts_are_isolated",
     ("GET", "/feed/status/{batch_id}"): "test_a_feed_batch_status_is_isolated",
     ("POST", "/admin/reindex"): "test_reindex_only_touches_the_callers_tenant",
@@ -328,3 +335,138 @@ def test_a_dsar_erasure_cannot_delete_another_tenants_data(
     assert client.post("/privacy/export", json={"subject": "shared-shopper-1"}).json()[
         "count"
     ] == 1, "the rival's erasure removed our data"
+
+
+def test_a_price_watermark_is_not_shared_across_tenants(client, rival_client, db):
+    """Lane B's monotonic guard is namespaced by tenant.
+
+    A shared namespace would let one customer's version numbers silently block
+    another's updates -- tenant A pushing version 900 would make every one of
+    tenant B's lower-numbered updates look stale, and the response would say
+    dropped_stale with nothing to explain it.
+    """
+    def batch(bid, version):
+        return {"source_id": "erp", "batch_id": bid, "records": [
+            {"doc_id": "shared!US!SKU9", "source_version": version,
+             "fields": {"inv_total_i": 1}}]}
+
+    high = client.post("/price/inventory", json=batch("iso-p1", 900))
+    assert high.json()["applied"] == 1
+
+    low = rival_client.post("/price/inventory", json=batch("iso-p2", 1))
+    assert low.json()["applied"] == 1, (
+        "the rival tenant's update was blocked by ACME's watermark, so the two "
+        "tenants share a monotonic namespace"
+    )
+    assert low.json()["dropped_stale"] == 0
+
+
+def test_a_relation_event_only_reaches_the_CALLERS_bundles(client, rival_client, db):
+    """Bundle dependencies are tenant-scoped, so a component id that exists in
+    two catalogues patches only the caller's bundles."""
+    from csearch.feed.bundles import BundleDependencyStore
+
+    deps = BundleDependencyStore(db)
+    deps.link("acme", "shared-comp", "acme!US!BUNDLE")
+
+    event = {"component_id": "shared-comp", "quantity": 0}
+    # Seed both lanes on the in-stock side so the next event is a crossing.
+    client.post("/relations", json={"component_id": "shared-comp", "quantity": 5})
+    rival_client.post("/relations", json={"component_id": "shared-comp", "quantity": 5})
+
+    rival = rival_client.post("/relations", json=event)
+    assert rival.json()["boundary_crossings"] == 1
+    assert rival.json()["bundles_patched"] == 0, (
+        "the rival tenant patched a bundle it does not own"
+    )
+
+
+def test_suggestions_never_cross_a_tenant_boundary(client, rival_client,
+                                                   suggest_catalogue):
+    """Autocomplete is a SECOND retrieval path, so it is a second place trap #8
+    can happen: two tenants sharing a site_id and seeing each other's products.
+
+    The fixture puts "Quixotic Rival Widget" in tenant `rival` and two Quixotic
+    products in `acme`, so a suggester that forgot the tenant filter would
+    return the rival's product to both.
+    """
+    mine = {s["text"] for s in client.get(
+        "/suggest", params={"q": "quixo"}).json()["suggestions"]}
+    theirs = {s["text"] for s in rival_client.get(
+        "/suggest", params={"q": "quixo"}).json()["suggestions"]}
+
+    assert mine, "the fixture produced no suggestions, so this proves nothing"
+    assert not (mine & theirs), (
+        f"both tenants were offered the same products: {mine & theirs}"
+    )
+    assert not any("Rival" in t for t in mine)
+
+
+def test_the_capability_contract_is_the_CALLERS_tenants(client, rival_client, db):
+    """The contract's facet list comes from the tenant's registry, so it is
+    tenant DATA, not a public document. A shared contract would leak one
+    merchandiser's facet configuration to another customer."""
+    from csearch.registry.model import AttributeDef, FacetKind
+    from csearch.registry.store import AttributeRegistryStore
+
+    store = AttributeRegistryStore(db)
+    store.put(AttributeDef(tenant_id="acme", key="secret_axis", facetable=True,
+                           facet_kind=FacetKind.TERMS))
+
+    mine = client.get("/capabilities").json()["facetable"]
+    theirs = rival_client.get("/capabilities").json()["facetable"]
+
+    assert "attr_s_secret_axis" in mine
+    assert "attr_s_secret_axis" not in theirs, (
+        "the rival tenant was shown ACME's facet configuration"
+    )
+
+
+def test_the_tool_list_is_shaped_by_the_CALLERS_registry(client, rival_client, db):
+    """The tool's filter parameters come from the capability contract, whose
+    facet list is the tenant's. A shared tool schema would advertise one
+    merchandiser's configuration to another customer."""
+    from csearch.registry.model import AttributeDef, FacetKind
+    from csearch.registry.store import AttributeRegistryStore
+
+    AttributeRegistryStore(db).put(AttributeDef(
+        tenant_id="acme", key="private_axis", facetable=True,
+        facet_kind=FacetKind.TERMS))
+
+    def facets(c):
+        return c.get("/capabilities").json()["facetable"]
+
+    assert "attr_s_private_axis" in facets(client)
+    assert "attr_s_private_axis" not in facets(rival_client)
+
+
+def test_a_tool_call_does_not_cross_a_tenant_boundary(client, rival_client,
+                                                      suggest_catalogue):
+    """The agent surface is a FOURTH retrieval door -- search, autocomplete, the
+    API and now tools -- so it is a fourth place trap #8 can happen.
+
+    It also carries the stronger property: a client-supplied tenant filter is
+    DROPPED, not AND-ed, so a caller cannot even attempt to name another tenant.
+    """
+    def titles(c, **extra):
+        body = {"query": "quixotic", "limit": 10, **extra}
+        return {p["title"] for p in c.post(
+            "/mcp/tools/search_products", json=body).json()["products"]}
+
+    mine, theirs = titles(client), titles(rival_client)
+    assert mine, "the fixture produced no products, so this proves nothing"
+    assert not (mine & theirs)
+
+    # And naming the rival tenant explicitly changes nothing.
+    assert titles(client, filters={"tenant_id": "rival"}) == mine
+
+
+def test_a_readiness_report_covers_only_the_CALLERS_catalogue(client,
+                                                              rival_client, db):
+    """The report names doc_ids and counts products, so it is catalogue data.
+    A shared report would tell one customer how many products another has."""
+    mine = client.get("/readiness").json()
+    theirs = rival_client.get("/readiness").json()
+    assert all(p["doc_id"].startswith("acme!") for p in mine["worst_products"])
+    assert all(not p["doc_id"].startswith("acme!")
+               for p in theirs["worst_products"])

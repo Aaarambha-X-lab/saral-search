@@ -53,7 +53,7 @@ feed/        ingestion. Monotonic guard, precedence, orphan replay.
 rules/       merchandiser rules + synonyms. Engine-agnostic.
 experience/  pages, triggers, cartridges — the Endeca model.
 nav/         guided navigation. Pure computation over facet counts.
-query/       the 9-stage pipeline.
+query/       the 10-stage pipeline.
 auth/        API keys, scopes, Principal.
 audit/       append-only trail, atomic with each change.
 observe/     rate limiting + query telemetry.

@@ -27,6 +27,12 @@ class SearchRequest(BaseModel):
     # says where the shopper is (design §4).
     page_type: PageType = "search"
     nav_state: list[str] = Field(default_factory=list)
+    # Guided-navigation refinements sent BACK. Facets were returned from day one
+    # with no way to select one, so a shopper could see "Brand: Nike (42)" and
+    # not click it. Field names are whatever GET /capabilities advertises as
+    # filterable; anything else is ignored rather than erroring, because a
+    # storefront should not break when a field is retired.
+    filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
     # all_partial, not all. Measured: `all` (mm=100%) returned ZERO documents
     # for 133 of 191 real shopper queries, because long natural-language queries
@@ -70,6 +76,12 @@ class PageRequest(BaseModel):
     site_id: str
     page_type: PageType = "search"
     nav_state: list[str] = Field(default_factory=list)
+    # Guided-navigation refinements sent BACK. Facets were returned from day one
+    # with no way to select one, so a shopper could see "Brand: Nike (42)" and
+    # not click it. Field names are whatever GET /capabilities advertises as
+    # filterable; anything else is ignored rather than erroring, because a
+    # storefront should not break when a field is retired.
+    filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
     zones: dict[str, list[dict]] = Field(default_factory=dict)
     status: Literal["draft", "active", "archived"] = "draft"
@@ -118,6 +130,58 @@ class FeedBatch(BaseModel):
     source_id: str
     batch_id: str
     records: list[FeedRecord]
+
+
+class SuggestItem(BaseModel):
+    text: str
+    doc_id: str
+
+
+class SuggestResponse(BaseModel):
+    """`suggestions` is always present, even when empty. A storefront that has
+    to distinguish "no key" from "no matches" will get it wrong."""
+
+    suggestions: list[SuggestItem]
+
+
+class PriceRecord(BaseModel):
+    """One fast-lane update.
+
+    Two layers, checking different things and deliberately not duplicating.
+    HERE: the value must be numeric, because every fast-lane field is a
+    quantity, a price or a score. IN FastLane: WHICH fields may be written,
+    because that rule follows the schema's in-place updatability and would drift
+    if the API kept its own copy.
+    """
+
+    model_config = {"extra": "forbid"}
+
+    doc_id: str
+    source_version: int
+    fields: dict[str, float | int]
+
+
+class PriceBatch(BaseModel):
+    """`tenant_id` is absent on purpose, exactly as on FeedBatch: it comes from
+    the authenticated caller. A price feed that can name its own tenant can
+    reprice another tenant's catalogue."""
+
+    model_config = {"extra": "forbid"}
+
+    source_id: str
+    batch_id: str
+    records: list[PriceRecord]
+
+
+class RelationEvent(BaseModel):
+    """A component's stock changed. Lane C decides whether that CROSSED the zero
+    boundary; the caller does not, because the caller cannot know the previous
+    side."""
+
+    model_config = {"extra": "forbid"}
+
+    component_id: str
+    quantity: int
 
 
 class ReindexRequest(BaseModel):

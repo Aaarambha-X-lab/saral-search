@@ -37,6 +37,10 @@ def health(request):
     summary = log.summary(ctx.tenant, since)
     fallbacks = log.fallback_queries(ctx.tenant, since, limit=50)
     zeros = log.zero_result_queries(ctx.tenant, since, limit=50)
+    # What WORKS, not only what fails. Without it the screen showed ten broken
+    # queries and no way to tell whether they were ten of a hundred or ten of a
+    # million.
+    top = log.top_queries(ctx.tenant, since, limit=20)
 
     return render(
         request,
@@ -48,6 +52,7 @@ def health(request):
             "summary": summary,
             "fallbacks": fallbacks,
             "zeros": zeros,
+            "top": top,
             # 🔴 Never rendered as 0. An empty CTR column reads as "nobody
             # clicked", not as "not measured" -- and a merchandiser would act on
             # it. Shown only once capture is on AND has produced data.

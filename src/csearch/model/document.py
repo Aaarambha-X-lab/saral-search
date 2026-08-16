@@ -112,6 +112,17 @@ class Relationships(BaseModel):
     substitutes: list[str] = Field(default_factory=list)
     replaced_by: str | None = None
 
+    # Variant-as-document needs both of these, and neither existed when the
+    # decision was taken. variant_rank orders variants within a product for a
+    # collapse-sort; parent_rep_score is the BEST variant's score, carried
+    # identically on every variant so a collapsed group ranks by its best member
+    # rather than by whichever variant happens to sort first.
+    #
+    # No defaults. 0 is a real rank and a real score, so a default would make an
+    # unranked document indistinguishable from a first-ranked one.
+    variant_rank: int | None = None
+    parent_rep_score: float | None = None
+
 
 class Derived(BaseModel):
     text_vector: list[float] | None = None

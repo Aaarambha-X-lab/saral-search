@@ -4,8 +4,10 @@ import httpx
 
 from csearch.index.adapter import Hit, ResultSet
 from csearch.index.mapping import cpd_to_solr_doc
+from csearch.index.schema_flags import FieldFlags, resolve_flags, resolve_spec
 from csearch.model.document import CPD
 from csearch.model.plan import Filter, LexicalStrategy, RetrievalPlan, VectorStrategy
+from csearch.registry.model import AttributePolicy
 
 
 class SortRerankConflictError(ValueError):
@@ -20,6 +22,36 @@ class SortRerankConflictError(ValueError):
     (Phase 2), because the alternative is a caller believing their ranking
     applied when it did not.
     """
+
+
+class NotInPlaceUpdatableError(RuntimeError):
+    """A fast-lane patch named a field Solr cannot update in place.
+
+    Solr only performs an in-place update when EVERY target field is
+    docValues-only. Given anything else it reconstructs the document from the
+    index, and any field that is indexed with neither stored nor docValues is
+    silently dropped in the process -- here that is `title_es`, `brand_text`,
+    `attr_t_*` and `exclude_from_search_b`.
+
+    Refusing is the only safe answer, because the damage lands on fields the
+    caller never mentioned and so cannot be noticed at the call site. Losing
+    `exclude_from_search_b` un-hides a product a merchandiser deliberately
+    excluded, with a 200 and no log line.
+    """
+
+
+# The uniqueKey, appended LAST to every sort. `id` is unique and stable across a
+# rebuild, so it is the only field that makes ranking reproducible on every node.
+# Appended alone rather than with `score desc`, because a sort stack usually ends
+# with score already and duplicating it produces "score desc,score desc,id asc".
+_TIE_BREAK = "id asc"
+
+
+# Named in the error message. These are the fields that a document
+# reconstruction destroys, which is what makes a refused patch worth refusing.
+_DESTROYED_BY_RECONSTRUCTION = (
+    "title_es", "brand_text", "attr_t_*", "exclude_from_search_b",
+)
 
 
 class SolrAdapter:
@@ -49,19 +81,117 @@ class SolrAdapter:
         # Recorded so /health and a test can assert credentials are in use
         # without reading them back out of the client.
         self.authenticated = auth is not None
+        # Filled on the first patch(). None rather than {} so an empty schema
+        # cannot be mistaken for a cached one.
+        self._flags: tuple[dict, dict, dict] | None = None
 
     # ---------- write ----------
 
-    def upsert(self, docs: list[CPD], collection: str) -> None:
-        payload = [cpd_to_solr_doc(d) for d in docs]
+    def upsert(self, docs: list[CPD], collection: str,
+               policies: dict[str, AttributePolicy] | None = None) -> None:
+        """`policies` is Lane A step 11: the registry's answer per document.
+
+        Keyed by doc_id rather than passed alongside, because a list-position
+        pairing silently mis-assigns policies the moment a caller filters the
+        batch. A document missing from the map projects by value type -- the
+        pre-registry path -- rather than projecting nothing.
+        """
+        policies = policies or {}
+        payload = [cpd_to_solr_doc(d, policies.get(d.doc_id)) for d in docs]
         r = self._client.post(f"{self._base}/{collection}/update", json=payload)
         r.raise_for_status()
 
     def patch(self, doc_id: str, fields: dict[str, Any], collection: str) -> None:
-        """Fast lane. Uses Solr atomic 'set' on docValues-only fields."""
+        """Fast lane. In-place atomic 'set' on docValues-only fields.
+
+        This docstring used to promise the constraint and enforce nothing. See
+        NotInPlaceUpdatableError for what a non-in-place update destroys.
+        """
+        concrete, dynamic, types = self._field_flags(collection)
+        # An unknown field fails CLOSED: assume the worst shape rather than let
+        # a typo'd name reconstruct the document.
+        unknown = FieldFlags(indexed=True, stored=True, doc_values=False)
+
+        def flags_for(name: str) -> FieldFlags:
+            spec = resolve_spec(name, concrete, dynamic)
+            return resolve_flags(spec, types) if spec else unknown
+
+        refused = [name for name in fields if not flags_for(name).in_place_updatable]
+        if refused:
+            raise NotInPlaceUpdatableError(
+                f"cannot patch {sorted(refused)} in place on {collection}: a "
+                "field that is indexed, stored, or absent from the schema forces "
+                "Solr to reconstruct the whole document, which silently drops "
+                "every field it cannot read back "
+                f"({', '.join(_DESTROYED_BY_RECONSTRUCTION)}). Write these "
+                "through the catalogue lane instead."
+            )
+
         atomic = {"id": doc_id, **{k: {"set": v} for k, v in fields.items()}}
         r = self._client.post(f"{self._base}/{collection}/update", json=[atomic])
         r.raise_for_status()
+
+    def atomic_update(self, doc_id: str, fields: dict[str, Any],
+                      collection: str) -> None:
+        """Lane C. A FULL atomic update: Solr reconstructs the document.
+
+        Distinct from patch() on purpose. patch() is the fast lane and refuses
+        anything that would trigger a reconstruction; this one triggers it
+        deliberately, because a relation field such as availability_s is indexed
+        and cannot be written any other way.
+
+        The guard here is different too: not "is this field in-place updatable"
+        but "would this reconstruction destroy anything". Every field in the
+        schema must be readable back -- stored or docValues -- or the update
+        silently drops it. Before 2026-08-16 four fields failed that test, which
+        is why this method did not exist.
+        """
+        concrete, dynamic, types = self._field_flags(collection)
+        casualties = sorted(
+            name for name, spec in concrete.items()
+            if not resolve_flags(spec, types).survives_reconstruction
+        )
+        if casualties:
+            raise NotInPlaceUpdatableError(
+                f"refusing an atomic update on {collection}: {casualties} are "
+                "indexed with neither stored nor docValues, so Solr cannot read "
+                "them back and would silently drop them from every document "
+                "this touches. Make them stored first."
+            )
+
+        atomic = {"id": doc_id, **{k: {"set": v} for k, v in fields.items()}}
+        r = self._client.post(f"{self._base}/{collection}/update", json=[atomic])
+        r.raise_for_status()
+
+    def _field_flags(self, collection: str):
+        """(concrete fields, dynamic patterns, field types), fetched once.
+
+        Cached because the fast lane is the hot path -- a schema round trip per
+        inventory tick would be its own outage. The schema only changes through
+        push-solr-config.sh, which is followed by a restart.
+
+        Dynamic patterns are fetched separately and kept separate: price_grp_f_*
+        and every attr_* exist only as patterns, so a guard that consults
+        concrete fields alone refuses the whole fast lane.
+        """
+        if self._flags is None:
+            base = f"{self._base}/{collection}/schema"
+            concrete = {
+                f["name"]: f
+                for f in self._client.get(f"{base}/fields?wt=json").json()["fields"]
+            }
+            dynamic = {
+                f["name"]: f
+                for f in self._client.get(
+                    f"{base}/dynamicfields?wt=json").json()["dynamicFields"]
+            }
+            types = {
+                ft["name"]: ft
+                for ft in self._client.get(
+                    f"{base}/fieldtypes?wt=json").json()["fieldTypes"]
+            }
+            self._flags = (concrete, dynamic, types)
+        return self._flags
 
     def delete(self, doc_ids: list[str], collection: str) -> None:
         r = self._client.post(
@@ -148,7 +278,10 @@ class SolrAdapter:
             "wt": "json",
             "start": plan.start,
             "rows": plan.rows,
-            "fl": "id,score,display_min_s,sku,brand_exact",
+            # availability_s added 2026-08-16: an agent recommending an
+            # unbuyable product is worse than one recommending nothing, and
+            # until now the adapter never returned it, so no caller COULD know.
+            "fl": "id,score,display_min_s,sku,brand_exact,availability_s",
         }
 
         lexical = next(
@@ -196,9 +329,26 @@ class SolrAdapter:
                     "application-layer fusion (Phase 2)."
                 )
             params["sort"] = ",".join(
-                f"{self._SORT_FIELD.get(c.module) or c.field} {c.direction}"
-                for c in plan.sort_stack
+                [f"{self._SORT_FIELD.get(c.module) or c.field} {c.direction}"
+                 for c in plan.sort_stack] + [_TIE_BREAK]
             )
+        elif not (vector and vector.vector):
+            # 🔴 A DETERMINISTIC tie-break, so two nodes rank identically.
+            #
+            # Without it Lucene orders equal-scoring documents by internal
+            # docid, which depends on the order they were INDEXED. Two nodes
+            # each rebuilt from Postgres hold the same documents with the same
+            # scores and still disagree -- MEASURED 2026-08-16 across two live
+            # nodes: identical hits at ranks 1-3 for "bathroom fan" and ranks
+            # 4 and 5 swapped.
+            #
+            # Behind a load balancer that is a shopper seeing a product twice on
+            # page 2 and never on page 3, and it cannot reproduce on one node.
+            #
+            # Skipped when a kNN rerank is active: Solr keeps the rerank and
+            # silently DISCARDS the sort, so adding one there would buy nothing
+            # and hide the conflict SortRerankConflictError exists to surface.
+            params["sort"] = f"score desc,{_TIE_BREAK}"
 
         # QueryElevationComponent. solrconfig records the trap: elevateIds and
         # forceElevation do NOTHING unless the component is declared AND listed
@@ -221,6 +371,18 @@ class SolrAdapter:
             )
 
         fqs = [self._filter_to_fq(f) for f in plan.filters]
+        if not plan.include_excluded:
+            # MEASURED 2026-08-16: this filter did not exist. exclude_from_search_b
+            # was mapped, indexed "because it is filtered on", and given docValues
+            # so an atomic update could not destroy it -- and nothing filtered on
+            # it, so a product the merchandiser hid was returned by search. The
+            # schema comment names that exact symptom as the reason the field
+            # exists; the mapping half was fixed and the query half was not.
+            #
+            # NEGATIVE, not `:false`. A document written before the field existed
+            # has no value, and `exclude_from_search_b:false` would drop it --
+            # treating "unmarked" as "excluded" and emptying an older index.
+            fqs.append("-exclude_from_search_b:true")
         if plan.collapse:
             fqs.append(f"{{!collapse field={plan.collapse} nullPolicy=expand}}")
         if fqs:
@@ -283,6 +445,34 @@ class SolrAdapter:
         r.raise_for_status()
         flat = r.json().get("terms", {}).get(field, [])
         return dict(zip(flat[::2], flat[1::2], strict=False))
+
+    def suggest_terms(self, field: str, prefix: str, collection: str,
+                      limit: int = 10) -> list[str]:
+        """Prefix terms for autocomplete, most frequent first.
+
+        Shares the terms component with `terms()` rather than adding Solr's
+        suggester: the suggester builds its OWN dictionary, which knows nothing
+        about tenants, entitlements or exclude_from_search_b -- so every
+        suggestion it produced would be a hole through three boundaries the rest
+        of the system checks.
+
+        POST, matching terms(): a prefix is short, but the habit of putting
+        query state in a URL is what produced HTTP 414 on every semantic query.
+        """
+        r = self._client.post(
+            f"{self._base}/{collection}/terms",
+            data={
+                "terms": "true",
+                "terms.fl": field,
+                "terms.prefix": prefix,
+                "terms.limit": limit,
+                "terms.sort": "count",
+                "wt": "json",
+            },
+        )
+        r.raise_for_status()
+        flat = r.json().get("terms", {}).get(field, [])
+        return list(flat[::2])
 
     def facet_values(self, field: str, collection: str, min_count: int = 1,
                      limit: int = 300) -> dict[str, int]:

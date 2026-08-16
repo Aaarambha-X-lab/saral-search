@@ -128,7 +128,7 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--rule);color
 <div class="shell">
   <header>
     <div class="bar">
-      <div class="mark serif">saral<em>·</em>search</div>
+      <div class="mark serif">anvi<em>·</em>search</div>
       <div class="tag" id="status"></div>
       <div class="tag" style="margin-left:auto"><a href="/docs">openapi &#8599;</a></div>
     </div>
@@ -243,9 +243,18 @@ function diagPanel(diag, elapsed){
   fill($("#rules"), fired.length ? fired.map(r => el("span",{cls:"chip", text:r}))
                                  : [el("div",{cls:"empty", text:"none matched"})]);
 
+  // A note value may be a scalar OR an object -- page_resolution is a whole
+  // record. String() on an object renders the literal text "[object Object]",
+  // which looks like a bug in the product rather than in this line.
+  function noteText(v) {
+    if (v === null || v === undefined) return "—";
+    if (typeof v !== "object") return String(v);
+    return Object.entries(v).map(([k, x]) => `${k}=${x}`).join("  ");
+  }
+
   const entries = Object.entries(diag.notes || {});
   fill($("#notes"), entries.length ? entries.map(([k,v]) =>
-        el("div",{cls:"kv"},[el("span",{text:k}), el("span",{cls: k==="fusion"?"chip v":"", text:String(v)})]))
+        el("div",{cls:"kv"},[el("span",{text:k}), el("span",{cls: k==="fusion"?"chip v":"", text:noteText(v)})]))
       : [el("div",{cls:"empty", text:"none"})]);
 
   $("#foot").textContent =

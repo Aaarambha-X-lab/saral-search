@@ -3,7 +3,7 @@ import pathlib
 import time
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy import inspect, text
 
@@ -13,11 +13,15 @@ from csearch.api.schemas import (
     FeedBatch,
     HealthResponse,
     PageRequest,
+    PriceBatch,
     ReindexRequest,
+    RelationEvent,
     RuleRequest,
     SearchRequest,
     SearchResponse,
     SubjectRequest,
+    SuggestItem,
+    SuggestResponse,
     SynonymRequest,
 )
 from csearch.audit.model import Actor
@@ -36,6 +40,7 @@ from csearch.experience.trigger import PageTrigger
 from csearch.feed.service import UnknownSourceError
 from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
+from csearch.model.plan import Filter
 from csearch.observe.querylog import QueryRecord
 from csearch.rules.model import Rule, SynonymSet
 
@@ -61,8 +66,17 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # posture but a different one.
 # `query_log` joins audit_log as optional: search must keep serving when
 # telemetry is unavailable, which is the whole point of recording it best-effort.
+# `attribute_registry` IS read on the search path, to resolve facets. It is
+# optional rather than required because the lookup is wrapped and falls back to
+# the built-in facet set: a tenant that has not configured a registry still gets
+# a working search. What must never happen is that failure being invisible, so
+# `facet_source` in diag.notes names which path answered.
+# fast_lane_watermarks and bundle_dependencies are written by Lane B and Lane C
+# and read by neither query stage. Their absence breaks those lanes, which
+# report their own errors per record rather than failing a search.
 HEALTH_OPTIONAL_TABLES = frozenset(
-    {"orphan_fragments", "audit_log", "query_log", "events"}
+    {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry",
+     "fast_lane_watermarks", "bundle_dependencies"}
 )
 
 
@@ -257,8 +271,32 @@ def create_app() -> FastAPI:
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows
         ctx.input.start = req.start
+        ctx.input.filters = [Filter(field=k, eq=v) for k, v in req.filters.items()]
+        # Facets come from the REGISTRY, not from a Python default. The old
+        # default gave every tenant, every category and every product type
+        # brand, category and colour -- so a furniture category faceted colour
+        # and not material, and a merchandiser could not change it because it
+        # was a default_factory.
+        #
+        # Precedence: an explicit request wins (a storefront may know better for
+        # one call), then the registry, then the built-in set. The last is a
+        # FALLBACK for a tenant with no registry, not a default that outranks
+        # configuration -- `facet_source` in diag says which one answered, so
+        # "the registry is empty" cannot look like "the registry said this".
         if req.facet_fields is not None:
             ctx.input.facet_fields = list(req.facet_fields)
+            ctx.diag.notes["facet_source"] = "request"
+        else:
+            try:
+                configured = svc.registry.policy_for(who.tenant_id).facet_fields
+            except Exception as exc:  # noqa: BLE001 -- faceting must not fail a search
+                configured = []
+                ctx.diag.notes["facet_registry_error"] = str(exc)
+            if configured:
+                ctx.input.facet_fields = configured
+                ctx.diag.notes["facet_source"] = "registry"
+            else:
+                ctx.diag.notes["facet_source"] = "fallback_default"
 
         # Only embed when semantic search was asked for. The embedding costs
         # ~2.4 ms, which is small but not free, and a lexical-only deployment
@@ -305,6 +343,131 @@ def create_app() -> FastAPI:
         )
 
     # ---------- merchandiser API ----------
+
+    @app.get("/readiness")
+    def readiness(
+        who: Annotated[Principal, Depends(administrator)],
+        limit: int = 500,
+    ) -> dict:
+        """Which governed attributes block this catalogue from being cited.
+
+        Not a completeness score. "0.62" tells a merchandiser nothing they can
+        act on; "size is missing from 4,000 products" is a work item, and one
+        registry-driven import rather than a year of manual edits.
+
+        ⚠️ Gaps are ranked by BREADTH, not by traffic. Ranking by traffic is the
+        better question and needs per-product behavioural data this deployment
+        does not collect -- so it ranks by what it can see and says which.
+        """
+        return services().readiness_report(who.tenant_id, limit=limit)
+
+    @app.get("/mcp/tools")
+    def list_tools(who: Annotated[Principal, Depends(searcher)]) -> dict:
+        """The tools this deployment offers.
+
+        Shaped by the capability contract, so a field added to the index is
+        filterable through the tool the same day. A hand-written tool schema is
+        one more thing that drifts from the engine it describes.
+        """
+        return {"tools": [t.as_dict()
+                          for t in services().agent_tools(who.tenant_id)]}
+
+    @app.post("/mcp/tools/{tool_name}")
+    def call_tool(
+        tool_name: str,
+        arguments: dict,
+        who: Annotated[Principal, Depends(searcher)],
+    ) -> dict:
+        """Run a tool.
+
+        🔴 Through the QUERY PIPELINE, never straight to Solr. A second
+        retrieval path is a second set of bugs and a fourth place a
+        merchandiser's exclusion can leak -- and search itself was found not
+        honouring that exclusion on 2026-08-16.
+        """
+        from csearch.capability.tools import product_for_agent
+
+        svc = services()
+        known = [t.name for t in svc.agent_tools(who.tenant_id)]
+        if tool_name not in known:
+            # Naming what exists, so an agent picks another tool rather than
+            # retrying this one.
+            raise HTTPException(
+                status_code=404,
+                detail=f"no tool named {tool_name!r}; this deployment offers "
+                       f"{', '.join(known)}",
+            )
+
+        ctx = QueryContext.new(
+            raw=str(arguments.get("query", "")), tenant_id=who.tenant_id,
+            site_id=arguments.get("site_id") or "US",
+            locale=arguments.get("locale") or "en-US",
+        )
+        ctx.input.rows = int(arguments.get("limit", 10))
+        ctx.input.entitlement_tokens = list(
+            arguments.get("entitlement_tokens") or ["public"])
+        for name, value in (arguments.get("filters") or {}).items():
+            ctx.input.filters.append(Filter(field=name, eq=str(value)))
+        if arguments.get("semantic") and svc.embedder is not None:
+            ctx.input.query_vector = svc.embedder.embed_query(ctx.input.raw)
+
+        out = svc.pipeline().run(ctx)
+        results = out.output.results
+        hits = results.hits if results else []
+        return {
+            "products": [product_for_agent(h) for h in hits],
+            "total": results.total if results else 0,
+            # Which retrieval path answered, so an agent that gets thin results
+            # can tell "nothing matched" from "the strict pass loosened and
+            # these are approximate" -- the same distinction Query Health leads
+            # with, and the reason a nonsense query returned 207 results.
+            "fell_back": out.diag.notes.get("fell_back"),
+        }
+
+    @app.get("/capabilities")
+    def capabilities(who: Annotated[Principal, Depends(searcher)]) -> dict:
+        """What this deployment can actually do, for machines.
+
+        Generated by executing the mapper and asking the live schema what
+        happened -- so it cannot drift from the engine the way hand-written API
+        documentation does. An agent composes a correct query from it on the
+        first attempt, including the VALUE SHAPE for each filterable field,
+        without which a numeric filter sent as a string is a 400.
+
+        The facet list is the tenant's, because a merchandiser decides it. That
+        is why this needs a credential and is not a public document.
+        """
+        return services().capability_contract(who.tenant_id).as_dict()
+
+    @app.get("/suggest", response_model=SuggestResponse)
+    def suggest(
+        q: str,
+        who: Annotated[Principal, Depends(searcher)],
+        site_id: str | None = None,
+        entitlement_tokens: Annotated[list[str] | None, Query()] = None,
+        limit: int = 8,
+    ) -> SuggestResponse:
+        """Autocomplete.
+
+        Requires `search`, not `admin`: a storefront holds `search` alone and is
+        exactly who calls this.
+
+        The TENANT comes from the credential and cannot be named in the request,
+        as everywhere else. Entitlements come from the REQUEST, matching
+        /search -- the storefront knows which contract group the signed-in
+        shopper belongs to, and the key does not.
+        """
+        check_site(who, site_id)
+        items = services().suggester().suggest(
+            q,
+            tenant_id=who.tenant_id,
+            entitlement_tokens=list(entitlement_tokens or ["public"]),
+            site_id=site_id,
+            limit=limit,
+        )
+        return SuggestResponse(
+            suggestions=[SuggestItem(text=i.text, doc_id=i.doc_id) for i in items]
+        )
 
     @app.put("/rules/{rule_id}", status_code=204)
     def put_rule(
@@ -473,6 +636,49 @@ def create_app() -> FastAPI:
         shows a product missing its price, and nothing raises an error.
         """
         return {"tenant": who.tenant_id, "orphans": services().ingest().orphan_count(who.tenant_id)}
+
+    @app.post("/price/{domain}")
+    def price(
+        domain: Domain, batch: PriceBatch,
+        who: Annotated[Principal, Depends(administrator)],
+    ) -> dict:
+        """Lane B: stock and price, in place, no reprojection.
+
+        The response ALWAYS carries dropped_stale, for the same reason the
+        catalogue feed's does: a source replaying an old export would otherwise
+        read "applied" and believe it had updated everything.
+        """
+        report = services().fast_lane(who.tenant_id).apply(
+            [r.model_dump() for r in batch.records]
+        )
+        return {
+            "batch_id": batch.batch_id,
+            "applied": report.applied,
+            "dropped_stale": report.dropped_stale,
+            "rejected": report.rejected,
+        }
+
+    @app.post("/relations")
+    def relations(
+        event: RelationEvent,
+        who: Annotated[Principal, Depends(administrator)],
+    ) -> dict:
+        """Lane C: dependency-driven, and deliberately NOT scheduled.
+
+        `ticks_ignored` is in the response on purpose. A caller sending every
+        stock tick should be able to see that almost none of them crossed the
+        boundary, rather than assuming the lane is broken because nothing
+        changed.
+        """
+        report = services().relation_lane(who.tenant_id).on_stock_change(
+            event.component_id, event.quantity
+        )
+        return {
+            "boundary_crossings": report.boundary_crossings,
+            "bundles_patched": report.bundles_patched,
+            "ticks_ignored": report.ticks_ignored,
+            "rejected": report.rejected,
+        }
 
     @app.post("/admin/reindex")
     def reindex(

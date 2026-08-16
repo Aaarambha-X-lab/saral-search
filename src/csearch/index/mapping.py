@@ -3,6 +3,7 @@ import re
 from typing import Any
 
 from csearch.model.document import CPD
+from csearch.registry.model import AttributePolicy
 
 _LOCALE_SUFFIX = {"en-US": "en", "en": "en", "es-US": "es", "es": "es"}
 
@@ -38,11 +39,19 @@ def _attr_field(key: str, value: Any) -> str:
     return f"attr_s_{key}"
 
 
-def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
+def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str, Any]:
     """Strategy D: only fields used to filter, facet, sort or match are indexed.
 
-    Display-only content (long_desc, marketing copy, per-currency display prices)
-    is deliberately excluded and hydrated at read time.
+    Display-only content (marketing copy, per-currency display prices) is
+    deliberately excluded and hydrated at read time.
+
+    `policy` is Lane A step 8 resolved for THIS product: the registry's answer to
+    which attributes apply and how. Passing None keeps the pre-registry
+    behaviour -- every attribute projected, typed by its Python value -- which is
+    what the feed does until a tenant has a registry. That fallback is
+    deliberate and NOT a silent default: `attributes_projected_by` records which
+    path ran, so "the registry is not wired up" can never look like "the
+    registry says project everything".
     """
     out: dict[str, Any] = {
         "id": doc.doc_id,
@@ -60,6 +69,14 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
         "views_30d_i": doc.signals.views_30d,
         "content_hash": doc.meta.content_hash,
     }
+    # These two were DECLARED in the schema and populated by nothing, so
+    # product-level effectivity looked supported at the model, the mapper and
+    # the schema while doing nothing at any of them.
+    if doc.scope.effective_from:
+        out["effective_from"] = doc.scope.effective_from
+    if doc.scope.effective_to:
+        out["effective_to"] = doc.scope.effective_to
+
     if doc.identity.variant_id:
         out["variant_id"] = doc.identity.variant_id
     if doc.identity.rollup_key:
@@ -72,6 +89,22 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
         if suffix:
             out[f"title_{suffix}"] = title
 
+    # Descriptions. MEASURED 2026-08-16: title-only scored 0.1801 nDCG@10 on
+    # 5,482 human judgements; adding this field took it to 0.2178. The reranker,
+    # which the repo already judged worth wiring, earns +0.035 for 150ms.
+    # short_desc and long_desc are joined: both are description prose, and ESCI
+    # supplies only the first, so a corpus with real long copy gains more.
+    for locale in doc.content.short_desc.keys() | doc.content.long_desc.keys():
+        if locale.split("-")[0] != "en":
+            continue
+        # multiValued rather than one joined string: positionIncrementGap then
+        # stops a phrase matching across the seam between two descriptions, and
+        # each piece stays individually traceable in the capability manifest.
+        parts = [doc.content.short_desc.get(locale), doc.content.long_desc.get(locale)]
+        texts = [p for p in parts if p]
+        if texts:
+            out["desc_en"] = texts
+
     if doc.content.brand:
         out["brand_exact"] = doc.content.brand
         out["brand_text"] = doc.content.brand
@@ -83,11 +116,47 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
     for cat_id, position in doc.taxonomy.position_in_category.items():
         out[f"pos_i_{cat_id}"] = position
 
+    # Lane A step 11: policy-driven mapping. Before this, `Attribute.facetable`,
+    # `.searchable` and `.is_variant_axis` were authored by a merchandiser and
+    # read by NOTHING -- marking an attribute non-facetable changed nothing
+    # anywhere, and the capability manifest wrongly reported all three as
+    # reaching the index.
     for attr in doc.attributes:
-        out[_attr_field(attr.key, attr.value)] = attr.value
+        definition = policy.for_key(attr.key) if policy else None
+        if policy is not None:
+            if definition is None:
+                continue  # not in the registry for this product type: not projected
+            if definition.projection == "excluded":
+                # 🔴 The scale rule, enforced. An attribute whose per-value
+                # projection would explode the field count opts out here rather
+                # than in a code review nobody runs.
+                continue
+            out[definition.solr_field] = attr.value
+        else:
+            out[_attr_field(attr.key, attr.value)] = attr.value
+    out["attributes_projected_by"] = "registry" if policy is not None else "value_type"
 
     for price in doc.prices:
-        out[f"price_grp_f_{price.price_group}"] = price.sale_price or price.list_price
+        effective = price.sale_price or price.list_price
+        # The fast-lane half: in-place updatable, therefore NOT indexed.
+        out[f"price_grp_f_{price.price_group}"] = effective
+        # The derived half: indexed, so a range filter is an index lookup rather
+        # than a linear docValues scan. Lags the fast lane by one Lane A cycle,
+        # so DISPLAY must read price_grp_f_* and FILTERS must read this.
+        out[f"price_flt_f_{price.price_group}"] = effective
+
+    # Currency belongs to the price group, so a document with groups in
+    # different currencies carries both. Without it a multi-currency catalogue
+    # cannot be filtered at all.
+    currencies = sorted({p.currency for p in doc.prices if p.currency})
+    if currencies:
+        out["currency"] = currencies
+
+    # No default: an absent rank must sort as unranked, not as first.
+    if doc.relationships.variant_rank is not None:
+        out["variant_rank_i"] = doc.relationships.variant_rank
+    if doc.relationships.parent_rep_score is not None:
+        out["parent_rep_score_f"] = doc.relationships.parent_rep_score
 
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian

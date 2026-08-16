@@ -11,6 +11,19 @@ ranking stack, merchandising rules, guided navigation) exist so an Endeca deploy
 across and *measured* rather than argued about. The differentiator is cross-lingual semantic
 retrieval: a Spanish query finds an English product.
 
+🟢 **Cross-lingual WORKS as of 2026-08-15 — and the bug was ours.** `ventilador de techo` returned
+air vents because the lexical fallback ran BEFORE the vector branch: loosening to `any` matches the
+Spanish preposition **"de"**, which is in nearly every Spanish title in the corpus, pulling in 38
+arbitrary products at fusion weight 1.0 against the vector branch's 0.4. Trying the vector branch
+first moved the first real ventilation fan from **rank 26 → rank 6** (Panasonic WhisperCeiling),
+with `title_en:ventilador` = **0 documents** — so it genuinely crossed languages. ⚠️ Ranks 1-5 are
+still unrelated WITHOUT reranking. 🟢 **MEASURED 2026-08-15: `rerank=true` takes the first
+real fan from rank 6 → rank 2** (3 of the top 6 are fans, vs 1 of 6), and the English control is
+unchanged at rank 1 either way. The English-trained `ms-marco-MiniLM-L6` helps cross-lingually
+anyway — the DOCUMENTS are English, so the cross-encoder is doing English document understanding.
+A multilingual reranker is still worth testing but is no longer urgent. Pinned by
+`tests/query/test_vector_tried_before_fallback.py`, which fails if the order is tidied back.
+
 **Start with [`docs/OVERVIEW.md`](docs/OVERVIEW.md)** — the whole system in one document, including
 what was measured and what does not work. Then this file for working detail.
 
@@ -76,7 +89,10 @@ rules/      merchandiser rules + synonyms. Engine-agnostic by construction.
 nav/        guided navigation. Pure computation over facet counts, no I/O.
 feed/       ingestion. Claims in, canonical documents out. Monotonic guard,
             orphan replay, blue/green reindex with verify-before-swap.
-query/      the pipeline. parse -> synonyms -> rules -> retrieve -> navigate -> spell -> present.
+query/      the pipeline. parse -> synonyms -> page -> rules -> retrieve -> rerank ->
+            navigate -> attributes -> spell -> present. TEN stages: `attributes`
+            (AttributeResolveStage) sits between navigate and spell and was
+            missing from every document until 2026-08-15.
 api/        the composition root. FastAPI. The ONE module allowed to know about
             Postgres, Solr, rules and the pipeline at once -- wiring them is its job.
 workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the FastAPI

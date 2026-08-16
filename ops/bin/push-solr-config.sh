@@ -21,8 +21,11 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 
 CONFIG_NAME="catalog"
 CONFIG_DIR="$(cd "$(dirname "$0")/../.." && pwd)/ops/solr/configsets/catalog"
-ZK="localhost:9983"
-SOLR_URL="http://localhost:8983/solr"
+# Overridable so a SECOND search node can be built with the same configset by
+# the same validated path. A node configured any other way is a node whose
+# schema can differ from the one that was tested.
+ZK="${CSEARCH_ZK:-localhost:9983}"
+SOLR_URL="${CSEARCH_SOLR_URL:-http://localhost:8983/solr}"
 
 # Optional: a field name to assert is live after the reload.
 VERIFY_FIELD="${1:-}"

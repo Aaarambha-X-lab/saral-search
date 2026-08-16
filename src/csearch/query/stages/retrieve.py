@@ -12,6 +12,11 @@ from csearch.query.fusion import fuse
 _TITLE_FIELD = {"en": "title_en", "es": "title_es"}
 
 
+# Injected from the credential, never from the request. Named here so the list
+# is in one place and a new one cannot be forgotten.
+_SERVER_CONTROLLED = frozenset({"tenant_id", "site_id", "entitlement_tokens"})
+
+
 class RetrieveStage:
     """Builds a RetrievalPlan and hands it to whichever engine is configured.
 
@@ -59,6 +64,13 @@ class RetrieveStage:
                 Filter(field="tenant_id", eq=ctx.input.tenant_id),
                 Filter(field="site_id", eq=ctx.input.site_id),
                 Filter(field="entitlement_tokens", any=ctx.input.entitlement_tokens),
+                # Client refinements, appended AFTER the server's. A client
+                # filter naming tenant_id, site_id or entitlement_tokens is
+                # DROPPED rather than AND-ed: AND-ing happens to be safe today
+                # because it can only narrow, and relying on that is one
+                # refactor away from a client widening its own scope.
+                *[f for f in ctx.input.filters
+                  if f.field not in _SERVER_CONTROLLED],
             ],
             match_mode=first_pass,
             # REQUESTED, not merely supported. Until 2026-08-12 no Facet was
@@ -85,13 +97,50 @@ class RetrieveStage:
 
         results = self._adapter.query(plan, self._collection)
 
+        # The vector branch is ITSELF a fallback: it finds documents the strict
+        # lexical pass missed, including ones in another language. So try it
+        # before loosening the lexical match.
+        #
+        # MEASURED 2026-08-15, `ventilador de techo` against the English
+        # catalogue. Loosening first sends match_mode to `any`, which matches
+        # the Spanish preposition "de" -- present in nearly every Spanish title
+        # in the corpus -- pulling in 38 arbitrary products. They carry fusion
+        # weight 1.0 against the vector branch's 0.4, so they win: the first
+        # real ventilation fan fell from rank 6 to rank 26, and the top ten held
+        # zipper kits, baking mats and a VR headset. Trying the vector branch
+        # first is what makes cross-lingual retrieval work at all.
+        if ctx.input.query_vector:
+            results = self._fuse_with_vector_branch(ctx, plan, results)
+
+        # Only now, if there is still nothing to show, loosen the lexical match
+        # -- the zero-result page this protects against is still worth avoiding.
         if requested == "all_partial" and results.total == 0:
             plan = plan.model_copy(update={"match_mode": "any"})
             results = self._adapter.query(plan, self._collection)
             ctx.diag.notes["match_fallback"] = True
+            if ctx.input.query_vector:
+                results = self._fuse_with_vector_branch(ctx, plan, results)
 
-        if ctx.input.query_vector:
-            results = self._fuse_with_vector_branch(ctx, plan, results)
+        # A pin that comes back with nothing is otherwise SILENT. The indexed id
+        # is `{tenant}!{site}!{variant_id or product_id}`, so as soon as a
+        # product has variants the id in the index is the VARIANT's -- and a
+        # merchandiser who pins the PRODUCT pins something that exists nowhere.
+        # QueryElevationComponent does not complain; the page simply renders
+        # unpinned. Typos and delisted SKUs look identical.
+        #
+        # Only the pins that could have fitted on this page are considered:
+        # elevated documents come first, so with fewer rows than pins the
+        # remainder are legitimately absent and reporting them would be noise.
+        if plan.elevate_ids:
+            returned = {h.doc_id for h in results.hits}
+            expected = plan.elevate_ids[: plan.rows] if plan.rows else plan.elevate_ids
+            missing = [d for d in expected if d not in returned]
+            if missing:
+                # Deliberately "not returned", never "not found": a tenant filter
+                # or an entitlement token is a legitimate reason for a pinned
+                # document to be absent, and "not found" would send someone
+                # hunting for the wrong thing.
+                ctx.diag.notes["pins_not_returned"] = missing
 
         ctx.plan = plan
         ctx.output.results = results

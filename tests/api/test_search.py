@@ -85,7 +85,12 @@ def test_the_console_is_served_at_the_root(client):
     working one until somebody opens a browser."""
     r = client.get("/")
     assert r.status_code == 200
-    assert "saral" in r.text and "text/html" in r.headers["content-type"]
+    assert "text/html" in r.headers["content-type"]
+    # Assert on what makes this page THE CONSOLE -- its query box and its search
+    # control -- not on the brand name. This assertion used to be `"saral" in
+    # r.text`, which meant renaming the product to Anvi failed a test about
+    # routing. A brand string is not evidence that the right page was served.
+    assert 'id="q"' in r.text and 'id="go"' in r.text
 
 
 def test_the_console_never_interpolates_api_data_into_markup(client):

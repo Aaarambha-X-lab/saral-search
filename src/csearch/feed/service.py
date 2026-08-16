@@ -59,6 +59,7 @@ class IngestService:
         collection: str,
         precedence: PrecedenceConfig,
         enrichers: list | None = None,
+        preparer=None,
     ) -> None:
         self._store = store
         self._engine = store._engine
@@ -67,6 +68,12 @@ class IngestService:
         self._precedence = precedence
         self._assembler = Assembler(precedence)
         self._enrichers = enrichers or []
+        # Lane A steps 6-9. Injected rather than constructed here for the same
+        # reason `enrichers` is: this module may not import sqlalchemy-bound
+        # stores, and the composition root is what knows about the registry.
+        # None keeps the pre-registry path, so an existing deployment upgrades
+        # without its attributes changing shape.
+        self._preparer = preparer
         self._reports: dict[str, IngestReport] = {}
 
     # ---------- ingestion ----------
@@ -221,11 +228,28 @@ class IngestService:
         docs = [d for k in keys if (d := self.assemble_one(tenant_id, k)) is not None]
         if not docs:
             return 0
+        docs, policies = self._prepare(docs)
+        # Enrichment AFTER preparation: the embedder reads title and brand, and
+        # step 6 may have rewritten what it is about to encode. Encoding the
+        # un-normalised text would cache a hash for a document that no longer
+        # exists.
         for enricher in self._enrichers:
             enricher.run(docs)
-        self._adapter.upsert(docs, self._collection)
+        self._adapter.upsert(docs, self._collection, policies=policies)
         self._adapter.commit(self._collection)
         return len(docs)
+
+    def _prepare(self, docs: list[CPD]) -> tuple[list[CPD], dict]:
+        """Lane A steps 6 to 9, per document."""
+        if self._preparer is None:
+            return docs, {}
+        prepared, policies = [], {}
+        for doc in docs:
+            ready, policy = self._preparer.prepare(doc)
+            prepared.append(ready)
+            if policy is not None:
+                policies[ready.doc_id] = policy
+        return prepared, policies
 
     def status(self, batch_id: str) -> IngestReport | None:
         return self._reports.get(batch_id)
@@ -265,9 +289,10 @@ class IngestService:
             docs = [d for k in chunk if (d := self.assemble_one(tenant_id, k)) is not None]
             if not docs:
                 continue
+            docs, policies = self._prepare(docs)
             for enricher in self._enrichers:
                 enricher.run(docs)
-            self._adapter.upsert(docs, target)
+            self._adapter.upsert(docs, target, policies=policies)
             report.projected += len(docs)
         self._adapter.commit(target)
 

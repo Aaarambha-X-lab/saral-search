@@ -19,7 +19,7 @@ is, how it works, what was measured, what is deployed, and what does not work.
 
 | | |
 |---|---|
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, data flow, the 9-stage query pipeline |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagrams, data flow, the 10-stage query pipeline |
 | [SECURITY.md](docs/SECURITY.md) | Gap analysis and the seven items, all built |
 | [HARDENING.md](docs/HARDENING.md) | The self-hosted customer's guide |
 | [PRIVACY.md](docs/PRIVACY.md) | Behavioural data, consent, subject rights |

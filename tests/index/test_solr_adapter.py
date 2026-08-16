@@ -245,9 +245,33 @@ def test_sort_stack_becomes_a_comma_joined_sort(adapter):
             SortClause(module="score"),
         ],
     )
+    # The uniqueKey is appended as a final tie-break. Without it Lucene orders
+    # equal-scoring documents by internal docid, which depends on the order they
+    # were INDEXED -- so two nodes each rebuilt from Postgres rank identically
+    # scored products differently. Measured across two live nodes 2026-08-16.
     assert adapter._params_for(plan)["sort"] == (
-        "exact_match_i desc,rating_bayes_f desc,score desc"
+        "exact_match_i desc,rating_bayes_f desc,score desc,id asc"
     )
+
+
+def test_a_plan_with_no_sort_stack_still_gets_a_deterministic_tie_break(adapter):
+    """The case that actually diverged between nodes: an ordinary relevance
+    query, where Solr's default `score desc` leaves ties to internal docid."""
+    plan = RetrievalPlan(
+        strategies=[LexicalStrategy(fields={"title_en": 1.0}, query="shoe")])
+    assert adapter._params_for(plan)["sort"] == "score desc,id asc"
+
+
+def test_a_kNN_rerank_gets_NO_sort(adapter):
+    """Solr keeps the rerank and silently DISCARDS the sort, so adding a
+    tie-break there would buy nothing and hide the conflict that
+    SortRerankConflictError exists to surface."""
+    plan = RetrievalPlan(
+        strategies=[
+            LexicalStrategy(fields={"title_en": 1.0}, query="shoe"),
+            VectorStrategy(field="text_vector", topk=10, vector=[0.1] * 384),
+        ])
+    assert "sort" not in adapter._params_for(plan)
 
 
 def test_sort_stack_actually_reorders_results(adapter):
