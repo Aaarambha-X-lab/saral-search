@@ -226,6 +226,11 @@ class Services:
             facets = None
         return build_contract(*parts, facet_fields=facets)
 
+    def agent_tools(self, tenant_id: str):
+        from csearch.capability.tools import tool_definitions
+
+        return tool_definitions(self.capability_contract(tenant_id))
+
     def suggester(self):
         """Uncached: it holds no state, and the adapter it wraps is shared."""
         from csearch.query.suggest import Suggester

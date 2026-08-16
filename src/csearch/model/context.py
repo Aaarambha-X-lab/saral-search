@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from csearch.experience.trigger import PageType
 from csearch.model.plan import (
+    Filter,
     Fusion,
     MatchMode,
     ResultSet,
@@ -47,6 +48,16 @@ class QueryInput(BaseModel):
     facet_fields: list[str] = Field(
         default_factory=lambda: ["brand_exact", "primary_category", "attr_s_color"]
     )
+    # Client-supplied refinements: the OTHER half of guided navigation. Facets
+    # were returned from the first day and there was no way to send one back, so
+    # a shopper could see "Brand: Nike (42)" and not click it, and the capability
+    # contract advertised 35 filterable fields the API could not receive.
+    #
+    # 🔴 Never tenant_id, site_id or entitlement_tokens. Those are injected
+    # server-side from the credential, and a client that could name them could
+    # widen its own scope. RetrieveStage refuses them rather than trusting that
+    # AND-ing happens to be safe.
+    filters: list[Filter] = Field(default_factory=list)
     rows: int = 24
     start: int = 0
 

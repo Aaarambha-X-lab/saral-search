@@ -27,6 +27,12 @@ class SearchRequest(BaseModel):
     # says where the shopper is (design §4).
     page_type: PageType = "search"
     nav_state: list[str] = Field(default_factory=list)
+    # Guided-navigation refinements sent BACK. Facets were returned from day one
+    # with no way to select one, so a shopper could see "Brand: Nike (42)" and
+    # not click it. Field names are whatever GET /capabilities advertises as
+    # filterable; anything else is ignored rather than erroring, because a
+    # storefront should not break when a field is retired.
+    filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
     # all_partial, not all. Measured: `all` (mm=100%) returned ZERO documents
     # for 133 of 191 real shopper queries, because long natural-language queries
@@ -70,6 +76,12 @@ class PageRequest(BaseModel):
     site_id: str
     page_type: PageType = "search"
     nav_state: list[str] = Field(default_factory=list)
+    # Guided-navigation refinements sent BACK. Facets were returned from day one
+    # with no way to select one, so a shopper could see "Brand: Nike (42)" and
+    # not click it. Field names are whatever GET /capabilities advertises as
+    # filterable; anything else is ignored rather than erroring, because a
+    # storefront should not break when a field is retired.
+    filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
     zones: dict[str, list[dict]] = Field(default_factory=dict)
     status: Literal["draft", "active", "archived"] = "draft"

@@ -40,6 +40,7 @@ from csearch.experience.trigger import PageTrigger
 from csearch.feed.service import UnknownSourceError
 from csearch.model.context import QueryContext
 from csearch.model.enums import Domain
+from csearch.model.plan import Filter
 from csearch.observe.querylog import QueryRecord
 from csearch.rules.model import Rule, SynonymSet
 
@@ -270,6 +271,7 @@ def create_app() -> FastAPI:
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows
         ctx.input.start = req.start
+        ctx.input.filters = [Filter(field=k, eq=v) for k, v in req.filters.items()]
         # Facets come from the REGISTRY, not from a Python default. The old
         # default gave every tenant, every category and every product type
         # brand, category and colour -- so a furniture category faceted colour
@@ -341,6 +343,69 @@ def create_app() -> FastAPI:
         )
 
     # ---------- merchandiser API ----------
+
+    @app.get("/mcp/tools")
+    def list_tools(who: Annotated[Principal, Depends(searcher)]) -> dict:
+        """The tools this deployment offers.
+
+        Shaped by the capability contract, so a field added to the index is
+        filterable through the tool the same day. A hand-written tool schema is
+        one more thing that drifts from the engine it describes.
+        """
+        return {"tools": [t.as_dict()
+                          for t in services().agent_tools(who.tenant_id)]}
+
+    @app.post("/mcp/tools/{tool_name}")
+    def call_tool(
+        tool_name: str,
+        arguments: dict,
+        who: Annotated[Principal, Depends(searcher)],
+    ) -> dict:
+        """Run a tool.
+
+        🔴 Through the QUERY PIPELINE, never straight to Solr. A second
+        retrieval path is a second set of bugs and a fourth place a
+        merchandiser's exclusion can leak -- and search itself was found not
+        honouring that exclusion on 2026-08-16.
+        """
+        from csearch.capability.tools import product_for_agent
+
+        svc = services()
+        known = [t.name for t in svc.agent_tools(who.tenant_id)]
+        if tool_name not in known:
+            # Naming what exists, so an agent picks another tool rather than
+            # retrying this one.
+            raise HTTPException(
+                status_code=404,
+                detail=f"no tool named {tool_name!r}; this deployment offers "
+                       f"{', '.join(known)}",
+            )
+
+        ctx = QueryContext.new(
+            raw=str(arguments.get("query", "")), tenant_id=who.tenant_id,
+            site_id=arguments.get("site_id") or "US",
+            locale=arguments.get("locale") or "en-US",
+        )
+        ctx.input.rows = int(arguments.get("limit", 10))
+        ctx.input.entitlement_tokens = list(
+            arguments.get("entitlement_tokens") or ["public"])
+        for name, value in (arguments.get("filters") or {}).items():
+            ctx.input.filters.append(Filter(field=name, eq=str(value)))
+        if arguments.get("semantic") and svc.embedder is not None:
+            ctx.input.query_vector = svc.embedder.embed_query(ctx.input.raw)
+
+        out = svc.pipeline().run(ctx)
+        results = out.output.results
+        hits = results.hits if results else []
+        return {
+            "products": [product_for_agent(h) for h in hits],
+            "total": results.total if results else 0,
+            # Which retrieval path answered, so an agent that gets thin results
+            # can tell "nothing matched" from "the strict pass loosened and
+            # these are approximate" -- the same distinction Query Health leads
+            # with, and the reason a nonsense query returned 207 results.
+            "fell_back": out.diag.notes.get("fell_back"),
+        }
 
     @app.get("/capabilities")
     def capabilities(who: Annotated[Principal, Depends(searcher)]) -> dict:

@@ -278,7 +278,10 @@ class SolrAdapter:
             "wt": "json",
             "start": plan.start,
             "rows": plan.rows,
-            "fl": "id,score,display_min_s,sku,brand_exact",
+            # availability_s added 2026-08-16: an agent recommending an
+            # unbuyable product is worse than one recommending nothing, and
+            # until now the adapter never returned it, so no caller COULD know.
+            "fl": "id,score,display_min_s,sku,brand_exact,availability_s",
         }
 
         lexical = next(

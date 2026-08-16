@@ -12,6 +12,11 @@ from csearch.query.fusion import fuse
 _TITLE_FIELD = {"en": "title_en", "es": "title_es"}
 
 
+# Injected from the credential, never from the request. Named here so the list
+# is in one place and a new one cannot be forgotten.
+_SERVER_CONTROLLED = frozenset({"tenant_id", "site_id", "entitlement_tokens"})
+
+
 class RetrieveStage:
     """Builds a RetrievalPlan and hands it to whichever engine is configured.
 
@@ -59,6 +64,13 @@ class RetrieveStage:
                 Filter(field="tenant_id", eq=ctx.input.tenant_id),
                 Filter(field="site_id", eq=ctx.input.site_id),
                 Filter(field="entitlement_tokens", any=ctx.input.entitlement_tokens),
+                # Client refinements, appended AFTER the server's. A client
+                # filter naming tenant_id, site_id or entitlement_tokens is
+                # DROPPED rather than AND-ed: AND-ing happens to be safe today
+                # because it can only narrow, and relying on that is one
+                # refactor away from a client widening its own scope.
+                *[f for f in ctx.input.filters
+                  if f.field not in _SERVER_CONTROLLED],
             ],
             match_mode=first_pass,
             # REQUESTED, not merely supported. Until 2026-08-12 no Facet was

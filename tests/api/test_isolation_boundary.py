@@ -38,6 +38,8 @@ ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
     ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
     ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
+    ("GET", "/mcp/tools"): "test_the_tool_list_is_shaped_by_the_CALLERS_registry",
+    ("POST", "/mcp/tools/{tool_name}"): "test_a_tool_call_does_not_cross_a_tenant_boundary",
     ("GET", "/pages"): "test_pages_are_isolated",
     ("PUT", "/pages"): "test_a_page_write_lands_in_the_CALLERS_tenant",
     ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
@@ -417,3 +419,42 @@ def test_the_capability_contract_is_the_CALLERS_tenants(client, rival_client, db
     assert "attr_s_secret_axis" not in theirs, (
         "the rival tenant was shown ACME's facet configuration"
     )
+
+
+def test_the_tool_list_is_shaped_by_the_CALLERS_registry(client, rival_client, db):
+    """The tool's filter parameters come from the capability contract, whose
+    facet list is the tenant's. A shared tool schema would advertise one
+    merchandiser's configuration to another customer."""
+    from csearch.registry.model import AttributeDef, FacetKind
+    from csearch.registry.store import AttributeRegistryStore
+
+    AttributeRegistryStore(db).put(AttributeDef(
+        tenant_id="acme", key="private_axis", facetable=True,
+        facet_kind=FacetKind.TERMS))
+
+    def facets(c):
+        return c.get("/capabilities").json()["facetable"]
+
+    assert "attr_s_private_axis" in facets(client)
+    assert "attr_s_private_axis" not in facets(rival_client)
+
+
+def test_a_tool_call_does_not_cross_a_tenant_boundary(client, rival_client,
+                                                      suggest_catalogue):
+    """The agent surface is a FOURTH retrieval door -- search, autocomplete, the
+    API and now tools -- so it is a fourth place trap #8 can happen.
+
+    It also carries the stronger property: a client-supplied tenant filter is
+    DROPPED, not AND-ed, so a caller cannot even attempt to name another tenant.
+    """
+    def titles(c, **extra):
+        body = {"query": "quixotic", "limit": 10, **extra}
+        return {p["title"] for p in c.post(
+            "/mcp/tools/search_products", json=body).json()["products"]}
+
+    mine, theirs = titles(client), titles(rival_client)
+    assert mine, "the fixture produced no products, so this proves nothing"
+    assert not (mine & theirs)
+
+    # And naming the rival tenant explicitly changes nothing.
+    assert titles(client, filters={"tenant_id": "rival"}) == mine
