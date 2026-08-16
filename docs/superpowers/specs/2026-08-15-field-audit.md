@@ -181,4 +181,45 @@ Also carrying scale warnings from the consults: `category_paths`, `tags` and
 
 ## Measured: what indexing descriptions is worth
 
-*Filled in by Task 11.*
+*Measured 2026-08-15 · 4,998 ESCI products · 5,482 human judgements · 191
+queries · lexical only, `match_mode=all_partial`, `rows=10`.*
+
+| `qf` | nDCG@10 | delta |
+|---|---|---|
+| `title_en^3` *(today)* | 0.1801 | — |
+| `title_en^3 brand_text` | 0.1833 | +0.003 |
+| `title_en^3 desc_en` | 0.2178 | **+0.038** |
+| `title_en^3 desc_en^0.5` | 0.2183 | **+0.038** |
+| `title_en^3 brand_text desc_en^0.5` | **0.2223** | **+0.042** |
+
+🟢 **Indexing descriptions is worth +0.042 nDCG@10, a +23% relative gain.** For
+comparison, the cross-encoder reranker was measured at **+0.035** and judged
+worth wiring at a cost of 112ms -> 266ms per query. This costs one field and no
+query-time latency. **It should lead Phase 4, not follow it.**
+
+Descriptions are near-weight-insensitive (0.5 and 1.0 score within 0.0005), so
+this is not a tuning artefact. Brand contributes almost nothing on its own
+(+0.003) and a little alongside descriptions.
+
+⚠️ **Three honest caveats.**
+
+1. **The absolute numbers do not match the 0.527 recorded in `CLAUDE.md`.** That
+   figure comes from a different configuration whose field set and parameters
+   are not written down anywhere. This measurement fixes `qf`, `match_mode` and
+   `rows` explicitly and varies only the field under test, so the **delta** is
+   sound; the absolute level is not comparable to the documented table until
+   someone reconciles the two setups. Do that before quoting either.
+
+2. **`tools/eval_configs.py` is the wrong instrument and `CLAUDE.md` points at
+   it.** It scores the *authored* judged set -- 15 queries over 40 products --
+   and returns vector 0.895 vs lexical 0.689, reproducing the **exact +0.206
+   gap this repo has already retracted** as "an exam written around the
+   candidate". The convention "ranking changes must move nDCG@10
+   (`tools/eval_configs.py`)" should name a tool that reads
+   `judged_set_esci.json`.
+
+3. **What was indexed is ESCI's `product_bullet_point`, mapped to
+   `content.short_desc` and capped at 400 characters.** `long_desc` is empty in
+   this corpus, so the gain from a genuine long description is unmeasured and
+   is probably larger. The plan assumed `long_desc`; the data is in
+   `short_desc`.
