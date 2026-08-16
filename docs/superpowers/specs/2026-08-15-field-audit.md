@@ -435,3 +435,31 @@ this is not a tuning artefact. Brand contributes almost nothing on its own
    this corpus, so the gain from a genuine long description is unmeasured and
    is probably larger. The plan assumed `long_desc`; the data is in
    `short_desc`.
+
+
+---
+
+## Measured: autocomplete latency
+
+*Measured 2026-08-16 · 4,998 ESCI products · Apple Silicon dev machine, local
+Solr 10 · caches warmed, ten prefixes including two multi-word.*
+
+| | ms |
+|---|---|
+| median | **0.5** |
+| p90 | 0.6 |
+| max | 0.6 |
+
+Comfortably inside a search box's budget — a suggester slower than ~50 ms is
+unusable, and this is two orders of magnitude under it.
+
+⚠️ **Every prefix returned exactly 8 suggestions, which is the limit.** That is
+the signature of a query matching everything, so it was checked rather than
+recorded: `bath` returns bathing products, `gard` returns garden products, and
+`zzzznotathing` returns **zero**. The uniform 8 is a 4,998-product corpus in
+which every real prefix has at least eight matches, not a broken filter.
+
+🔴 **4,998 documents is not a scale test.** The query is a filtered lexical
+lookup with `rows=8`, so it should stay cheap, but this number says nothing
+about 1M SKUs and must not be quoted as if it did. Re-measure before any claim
+at scale.
