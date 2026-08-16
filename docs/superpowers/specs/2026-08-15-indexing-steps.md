@@ -50,6 +50,10 @@ Four measured facts and five domain axes.
 Today we have **one lane and eight steps**, and every one of these axes goes
 through it identically. That is the whole problem.
 
+**Status 2026-08-16:** still one lane and eight steps. What has changed is that
+the measurements are now true, the write path refuses to destroy data silently,
+and every field carries a decision. No lane has been built.
+
 ---
 
 ## Three lanes
@@ -87,12 +91,15 @@ Not two. Relations change on a different cadence from both catalogue and stock.
 3. Identity resolution
 4. **Atomic / in-place update** — no projection, no enrichment, no rebuild
 
-🔴 **Blocked until the field audit is done.** In-place needs
-`indexed=false stored=false docValues=true`. `inv_total_i` qualifies today;
-`availability_s` does not. The standard resolution is to keep an
-in-place-capable numeric (`inv_total_i`) as the source of truth for the fast
-lane and derive the filterable status field in Lane A — never write both in one
-atomic update.
+✅ **Unblocked by the field audit (2026-08-16), gated on the §J rebuild.**
+In-place needs `indexed=false stored=false docValues=true`. After the rebuild the
+only in-place targets are `inv_total_i`, `price_grp_f_*`, `views_30d_i` and
+`manual_boost_f` — `rating_bayes_f` deliberately gives up in-place to become
+filterable, because ratings move slowly and "4+ stars" is a filter.
+
+`availability_s` stays derived in Lane A, and the two must never be written in
+one update. `SolrAdapter.patch()` now enforces exactly that: it refuses any field
+that is not in-place updatable, and fails closed on unknown names.
 
 ### Lane C — relations (dependency-driven)
 
@@ -131,9 +138,19 @@ atomic update.
 
 ## Order of work
 
-1. **Field audit** — for every emitted field, decide `indexed`/`stored`/`docValues`
-   from what it must support. Nothing else can start until this is done; Lane B
-   is blocked on it and the 8 unfilterable fields are decided here.
+1. ✅ **Field audit — DONE 2026-08-16** (`2026-08-15-field-audit.md`). Every
+   emitted field carries a decision. It resolved the availability split (keep it,
+   but for the staleness-vs-scan-cost reason, not the false one), split price
+   into a fast-lane and a filterable half, and found two fields carrying
+   docValues they can never use.
+
+   🔴 **It also added a step 0.** Three decisions change flags on EXISTING
+   fields, and a docValues change cannot be made in a live collection — every
+   write returns 400 until the collection is rebuilt. So they ship as **one
+   blue/green rebuild** (§J), which also carries `desc_en`. Nothing else should
+   touch the schema until that batch lands, and Phase 4 must not run before it:
+   a registry projecting ~100 fields into today's schema bakes the same defect
+   class in at three times the scale.
 2. **Registry + policy-driven mapping** (steps 8 and 11) — replaces the hardcoded
    mapping. This is what lets the target schema's ~100 fields reach the index
    instead of 37, and closes the 41 model attributes dropped today.
