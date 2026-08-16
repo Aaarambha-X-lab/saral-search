@@ -4,7 +4,12 @@
 so an Endeca deployment can be moved across and *measured* rather than argued
 about; the differentiator is semantic retrieval.
 
-Status 2026-08-15 · `master` @ `f6011c3` · **798 tests** · live on VPS3.
+Status 2026-08-16 · `master` @ `61007fc` · **1,081 tests** · live on VPS3.
+
+> ⚠️ **What is live and what is merged are not the same thing.** The
+> 2026-08-16 work is on `master` and has NOT been deployed. It changes
+> `docValues` on existing fields, which cannot be applied to a live
+> collection -- see `ops/DEPLOY.md` before pulling.
 
 > Everything in this document is drawn from the code and from measurements taken
 > on the running system. Where something does not work, or was not measured, it
@@ -76,10 +81,11 @@ One domain per request, so a batch can be authorised and attributed per source.
 The response **always** carries `dropped_stale`: a source replaying an old export
 would otherwise read "accepted" and believe it had updated everything.
 
-### Query — 9 stages, and the order *is* the design
+### Query — 11 stages, and the order *is* the design
 
 ```
-parse → synonyms → page → rules → retrieve → rerank → navigate → spell → present
+parse → synonyms → page → rules → retrieve → rerank → navigate
+      → attributes → spell → constraints → present
 ```
 
 - **synonyms before rules**, so rules read the expanded query.
@@ -90,6 +96,15 @@ parse → synonyms → page → rules → retrieve → rerank → navigate → s
 - **rerank after retrieve**, so it reorders *what was found* rather than changing
   *what was found* — `total`, facet counts and guided navigation all describe the
   match set and survive untouched.
+- **spell and constraints both fire only on ZERO results**, and answer different
+  questions: the speller asks *did you mean something else?*, the constraint
+  stage asks *which of your filters emptied this, and what would relaxing each
+  one return?* Only the second helps an agent that filtered on size 10.
+
+⚠️ This list said **9 stages** until 2026-08-16, and the capability manifest's own
+docstring cites "the pipeline has 9 stages -- it has 10" as its founding example
+of prose drifting from code. The document in which that was found kept the error
+for a further day. Regenerate claims; do not retype them.
 
 ### Personalisation — one mechanism, not two
 
@@ -220,15 +235,30 @@ monitoring or deploy gate needs a startup grace period.
 
 These came out of running the system, not from reading it.
 
-### 8.1 🔴 Cross-lingual retrieval does not work on this catalogue
+### 8.1 🟢 RESOLVED 2026-08-15 · cross-lingual retrieval works, and the bug was ours
+
+> **This finding was wrong about the cause, and is kept because being wrong in
+> public is the point of the document.** The symptom was real; the diagnosis
+> ("the model matches the morpheme") was not.
 
 The headline differentiator is cross-lingual semantic search. **English semantic
 retrieval is genuinely good** — `"quiet fan for bathroom"` returns *"Broan Very
 Quiet Ceiling Bathroom Exhaust Fan"* without those exact words.
 
-**Spanish → English does not.** `"ventilador de techo"` (ceiling fan) returns air
-vents, a pool toy and a VTech board. The model matches the *morpheme*
-`ventilador→vent`, and matches *Spanish-ness*, rather than the concept.
+**Spanish → English appeared not to.** `"ventilador de techo"` returned air
+vents, a pool toy and a VTech board.
+
+🟢 **The cause was ours, not the model's.** When the strict lexical pass found
+nothing the pipeline loosened to match-any, which matches the Spanish
+preposition **"de"** — present in nearly every Spanish title in the corpus —
+pulling in 38 arbitrary products at fusion weight 1.0 against the vector
+branch's 0.4. They won.
+
+Trying the vector branch **before** loosening moved the first real ventilation
+fan from **rank 26 to rank 6**, with `title_en:ventilador` matching **zero**
+documents — so it genuinely crossed languages. With `rerank=true` it reaches
+rank 2. Pinned by `tests/query/test_vector_tried_before_fallback.py`, which
+fails if the order is tidied back.
 
 Two distinct causes, which need separating before either is "fixed":
 
@@ -286,7 +316,27 @@ the supply-chain posture in §6.
 | **Rules UI** | Deliberate — pin/bury/boost are widget types now, so a rules UI would teach a model we are removing |
 | **Image search** | e5-small is text-only; a CLIP-class model is a *different vector space* |
 | **Shared-counter rate limiting** | In-process today, so N workers multiply the limit |
-| **DPIA · WCAG audit · encryption at rest** | Not started |
+| **DPIA · WCAG audit · encryption at rest** | Not started. 🔴 The DPIA now BLOCKS four features — see §10 |
+| **Recommendations · personalization beyond segments** | Blocked on the same behavioural data as LTR |
+| **Conversational answers** | No LLM in the request path. `GET /capabilities` and the agent tools make us usable by someone else's, which is the cheaper half |
+| **Platform connectors** | The adapter contract is stable; no ATG, WCS, Shopify or SFCC connector exists. The Endeca **configuration** importer does, at 80% coverage on documented fixtures |
+| **Failover** | Two nodes provably agree (`ops/HA.md`); routing between them is the customer's proxy |
+| **Product-level effectivity** | 🔴 `effective_from` / `effective_to` are POPULATED and enforced by nothing, so an expired product is still returned. Tracked in `tests/test_field_usage.py`, not accepted |
+
+### Built since this document was first written
+
+Not a changelog — these change what the table above used to say.
+
+| | |
+|---|---|
+| **Autocomplete** | `GET /suggest`, 0.3–0.5 ms median on 4,998 products, honouring tenant, entitlements and the merchandiser exclusion |
+| **Three ingestion lanes** | Lane A at 12 steps, Lane B at `POST /price/{domain}` with a Postgres watermark, Lane C at `POST /relations` on the zero boundary |
+| **Attribute registry** | `facetable` / `searchable` / `is_variant_axis` are read for the first time; the hardcoded three-facet default is gone |
+| **Capability contract** | `GET /capabilities`, generated by executing the mapper, with value shapes and a list of what is NOT supported |
+| **Agent tools** | `GET /mcp/tools`, parameters generated from the contract, no `tenant_id` argument |
+| **Agent readiness** | `GET /readiness` — which attribute blocks a citation, ranked by breadth |
+| **Negotiable retrieval** | On zero results, which constraint is binding and what relaxing each would return, with real counts |
+| **Client filters** | Guided navigation was one-directional: facets were returned with no way to send one back |
 
 ---
 
@@ -297,9 +347,21 @@ Not engineering choices — these need a person:
 1. **Pen-test** — worth doing now; before §6 it would only have reported what
    SECURITY.md already said.
 2. **SIG/CAIQ answers** — answerable truthfully for the first time.
-3. **Enable behavioural capture** — needs a DPIA and a consent design. The code
-   is ready; the pepper is not set, deliberately.
-4. **Cross-lingual** — settle §8.1 before it is demonstrated to anyone.
+3. 🔴 **Enable behavioural capture** — the one decision blocking work. It gates
+   learning-to-rank entirely, personalization beyond segments, behavioural
+   recommendations and revenue attribution. The code is ready and the pepper is
+   deliberately unset. It needs a DPIA, a design-partner tenant, a consent
+   surface, a retention period, and a pepper-rotation policy decided BEFORE the
+   first event -- rotating it orphans every existing row and breaks erasure for
+   them. Questions and the honest fallback if the answer is *no* are in
+   `docs/superpowers/specs/2026-08-16-behavioural-decision.md`.
+4. ~~**Cross-lingual**~~ — settled 2026-08-15, see §8.1. The cause was ours.
+5. **Which vertical sells first** — it sequences the model gaps in the field
+   audit's §E (UoM, review text, contract pricing, compliance). Commercial, not
+   technical.
+6. **Deploy `master` to VPS3** — merged and NOT deployed. It needs the
+   blue/green sequence in `ops/DEPLOY.md`; a pull-and-restart takes the index
+   down for writes.
 
 ---
 
