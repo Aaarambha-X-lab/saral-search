@@ -37,6 +37,7 @@ NO_TENANT_DATA = {
 ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
     ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
+    ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
     ("GET", "/pages"): "test_pages_are_isolated",
     ("PUT", "/pages"): "test_a_page_write_lands_in_the_CALLERS_tenant",
     ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
@@ -396,3 +397,23 @@ def test_suggestions_never_cross_a_tenant_boundary(client, rival_client,
         f"both tenants were offered the same products: {mine & theirs}"
     )
     assert not any("Rival" in t for t in mine)
+
+
+def test_the_capability_contract_is_the_CALLERS_tenants(client, rival_client, db):
+    """The contract's facet list comes from the tenant's registry, so it is
+    tenant DATA, not a public document. A shared contract would leak one
+    merchandiser's facet configuration to another customer."""
+    from csearch.registry.model import AttributeDef, FacetKind
+    from csearch.registry.store import AttributeRegistryStore
+
+    store = AttributeRegistryStore(db)
+    store.put(AttributeDef(tenant_id="acme", key="secret_axis", facetable=True,
+                           facet_kind=FacetKind.TERMS))
+
+    mine = client.get("/capabilities").json()["facetable"]
+    theirs = rival_client.get("/capabilities").json()["facetable"]
+
+    assert "attr_s_secret_axis" in mine
+    assert "attr_s_secret_axis" not in theirs, (
+        "the rival tenant was shown ACME's facet configuration"
+    )

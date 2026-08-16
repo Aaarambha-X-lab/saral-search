@@ -210,6 +210,22 @@ class Services:
                 BundleDependencyStore(self.engine), tenant_id)
         return self._relation_lanes[tenant_id]
 
+    def capability_contract(self, tenant_id: str):
+        """What this deployment can do, for THIS tenant.
+
+        Built per request rather than cached: the facet list comes from the
+        tenant's registry, and a cached contract would advertise one tenant's
+        facets to another. The schema fetch behind it is cached on the adapter.
+        """
+        from csearch.capability.contract import build_contract
+
+        parts = self.adapter._field_flags(self.settings.collection)
+        try:
+            facets = self.registry.policy_for(tenant_id).facet_fields or None
+        except Exception:  # noqa: BLE001 -- a registry outage must not 500 this
+            facets = None
+        return build_contract(*parts, facet_fields=facets)
+
     def suggester(self):
         """Uncached: it holds no state, and the adapter it wraps is shared."""
         from csearch.query.suggest import Suggester

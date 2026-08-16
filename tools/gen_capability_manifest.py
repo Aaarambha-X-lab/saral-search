@@ -39,6 +39,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from csearch.api.schemas import SearchRequest  # noqa: E402
+from csearch.capability.contract import emitted_field_flags  # noqa: E402,F401
+from csearch.capability.reference_document import reference_cpd  # noqa: E402
 from csearch.index.mapping import cpd_to_solr_doc  # noqa: E402
 from csearch.index.schema_flags import effective  # noqa: E402
 from csearch.model.document import (  # noqa: E402
@@ -66,6 +68,14 @@ SOLR = "http://localhost:8983/solr/catalog_esci_v1"
 
 
 def fully_populated_cpd() -> CPD:
+    """The reference document, now owned by csearch.capability so the manifest
+    and the machine-readable contract are generated from the SAME input. Kept as
+    a named function here because the tests and this file's own docstring refer
+    to it."""
+    return reference_cpd()
+
+
+def _superseded_fully_populated_cpd() -> CPD:
     """Every optional field set to a value unique across the whole document, so
     anything the mapping drops is dropped on purpose or by mistake -- never
     because the input was empty, and never because some other field happened to

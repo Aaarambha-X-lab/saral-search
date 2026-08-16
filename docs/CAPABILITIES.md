@@ -40,6 +40,7 @@ still be sorted and faceted if it has docValues.
 | `manual_boost_f` | pfloat | **no** | no | yes |
 | `market` | string | yes | yes | yes |
 | `nterms_i` | pint | **no** | no | yes |
+| `parent_rep_score_f` | pfloat | **no** | no | yes |
 | `pos_i_txcat` | pint | yes | yes | yes |
 | `price_flt_f_default` | pfloat | yes | no | yes |
 | `price_flt_f_trade` | pfloat | yes | no | yes |
@@ -56,6 +57,7 @@ still be sorted and faceted if it has docValues.
 | `text_vector` | knn_384 | yes | yes | no |
 | `title_en` | text_en | yes | yes | no |
 | `variant_id` | string | yes | yes | yes |
+| `variant_rank_i` | pint | **no** | no | yes |
 | `views_30d_i` | pint | **no** | no | yes |
 
 ## Model fields that never reach the index
