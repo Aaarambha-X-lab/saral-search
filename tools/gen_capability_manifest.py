@@ -288,6 +288,17 @@ def _survives(value, emitted_values: set[str], emitted_keys: set[str],
     items = (list(value.values()) if isinstance(value, dict)
              else value if isinstance(value, list) else [value])
     for item in items:
+        # A value can be TRANSFORMED on the way out. Dates are serialised to
+        # Solr's literal (UTC, seconds, a bare Z), so `str(datetime)` gives
+        # "2001-01-01 00:00:00+00:00" and the index holds
+        # "2001-01-01T00:00:00Z" -- the field reaches Solr and the comparison
+        # says it did not. That is the third way this check has been wrong, after
+        # value collisions and booleans.
+        if isinstance(item, datetime):
+            from csearch.index.mapping import _solr_date
+
+            if _solr_date(item) in emitted_values:
+                return True
         text = str(item)
         if text in emitted_values or any(text in k for k in emitted_keys):
             return True

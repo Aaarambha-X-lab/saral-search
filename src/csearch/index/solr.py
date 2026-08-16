@@ -383,6 +383,18 @@ class SolrAdapter:
             # has no value, and `exclude_from_search_b:false` would drop it --
             # treating "unmarked" as "excluded" and emptying an older index.
             fqs.append("-exclude_from_search_b:true")
+        if not plan.include_out_of_window:
+            # NEGATIVE ranges, for the same reason the exclusion filter is
+            # negative: a document with no effective_from matches no range, so a
+            # negated range KEEPS it. `effective_from:[* TO NOW]` would drop
+            # every product that never set a window -- treating "unmarked" as
+            # "expired" and emptying a catalogue where nobody uses scheduling,
+            # which is most of them.
+            #
+            #   -effective_from:[NOW TO *]  drops what has not opened yet
+            #   -effective_to:[* TO NOW]    drops what has closed
+            fqs.append("-effective_from:[NOW TO *]")
+            fqs.append("-effective_to:[* TO NOW]")
         if plan.collapse:
             fqs.append(f"{{!collapse field={plan.collapse} nullPolicy=expand}}")
         if fqs:

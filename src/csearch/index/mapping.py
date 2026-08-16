@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 from csearch.model.document import CPD
@@ -27,6 +28,14 @@ def _term_count(doc: CPD) -> int:
     title = next(iter(doc.content.title.values()), "")
     text = f"{title} {doc.content.brand or ''}".lower()
     return len(_TERM.findall(text))
+
+
+def _solr_date(value: datetime) -> str:
+    """Solr's date literal: UTC, second precision, a literal Z.
+
+    `.isoformat()` alone emits `+00:00`, which Solr rejects.
+    """
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _attr_field(key: str, value: Any) -> str:
@@ -72,10 +81,15 @@ def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str
     # These two were DECLARED in the schema and populated by nothing, so
     # product-level effectivity looked supported at the model, the mapper and
     # the schema while doing nothing at any of them.
+    # 🔴 Serialised, not handed over raw. A datetime is not JSON-serialisable,
+    # so emitting the object breaks the upsert for ANY product that actually
+    # uses scheduling -- and it went unnoticed because no ESCI product and no
+    # test set the field, so the path was never exercised. Solr wants
+    # 1970-01-01T00:00:00Z: UTC, seconds, literal Z.
     if doc.scope.effective_from:
-        out["effective_from"] = doc.scope.effective_from
+        out["effective_from"] = _solr_date(doc.scope.effective_from)
     if doc.scope.effective_to:
-        out["effective_to"] = doc.scope.effective_to
+        out["effective_to"] = _solr_date(doc.scope.effective_to)
 
     if doc.identity.variant_id:
         out["variant_id"] = doc.identity.variant_id

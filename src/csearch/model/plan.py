@@ -136,6 +136,14 @@ class RetrievalPlan(BaseModel):
     # shopper must never reach what a merchandiser hid, and exactly one caller
     # (the workbench preview) is allowed to opt in.
     include_excluded: bool = False
+    # 🔴 Product-level scheduling. Default False means the window is ENFORCED,
+    # so a plan built without thinking about it is still correct.
+    #
+    # Separate from include_excluded on purpose: one is a merchandiser's manual
+    # hide and the other is a clock. Collapsing them would mean a preview asking
+    # to see a scheduled campaign also surfaced everything somebody deliberately
+    # hid.
+    include_out_of_window: bool = False
     start: int = 0
     rows: int = 24
 

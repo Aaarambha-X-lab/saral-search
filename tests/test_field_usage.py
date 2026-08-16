@@ -19,9 +19,13 @@ inspector.
 """
 
 import pathlib
-import re
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+
+from field_usage import readers_of, sources  # noqa: E402
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "csearch"
 
@@ -42,44 +46,25 @@ CLIENT_ONLY = {
 }
 
 # Indexed, and read by nothing, on purpose. Each needs a reason.
+#
+# ⚠️ `image_vector` is NOT here, and the reason is worth stating: it is never
+# populated, but the capability contract names it in `unsupported` so an agent
+# is told image search does not work. That is a real reference in data the
+# system SERVES, not a comment -- and telling a caller what is absent counts as
+# reading the field.
 DELIBERATELY_INERT = {
-    "image_vector": "declared for image search, never populated -- e5 is "
-                    "text-only and a CLIP-class model produces a different "
-                    "vector space. Roadmap, and the manifest says so",
     "attributes_projected_by": "a diagnostic stamp saying which projection path "
                                "ran. Read by operators and tests, never by a "
                                "query, which is the whole point of it",
-    "effective_from": "🔴 NOT ENFORCED. Populated by the 2026-08-16 rebuild "
-                      "and read by no query, so a product outside its "
-                      "effectivity window is still returned. Product-level "
-                      "scheduling is declared at every layer and enforced at "
-                      "none -- the same shape as exclude_from_search_b before "
-                      "it was fixed. Tracked, not accepted",
-    "effective_to": "as effective_from -- populated by the rebuild and read by "
-                    "no query, so an EXPIRED product is still returned",
 }
 
 DYNAMIC = ("attr_", "pos_i_", "price_grp_f_", "price_flt_f_")
 
 
-def _sources() -> dict[str, str]:
-    # Keyed by RELATIVE PATH, not by name. There are several schema.py files and
-    # keying by name collapsed them into one, so a field read only in
-    # fragments/schema.py looked unread. Caught by this file's own guard.
-    return {p.relative_to(SRC).as_posix(): p.read_text()
-            for p in SRC.rglob("*.py") if p.name not in WRITERS}
-
-
 def _unread(fields: list[str]) -> list[str]:
-    sources = _sources()
-    out = []
-    for name in fields:
-        if name.startswith(DYNAMIC):
-            continue
-        pattern = re.compile(rf'["\']{re.escape(name)}["\']')
-        if not any(pattern.search(text) for text in sources.values()):
-            out.append(name)
-    return out
+    scanned = sources()
+    return [name for name in fields
+            if not name.startswith(DYNAMIC) and not readers_of(name, scanned)]
 
 
 @pytest.fixture

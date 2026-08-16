@@ -13,8 +13,8 @@ anything READS it.
     uv run python tools/field_usage.py
 """
 
+import ast
 import pathlib
-import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -35,16 +35,48 @@ WRITERS = {"mapping.py", "reference_document.py"}
 DYNAMIC = ("attr_", "pos_i_", "price_grp_f_", "price_flt_f_")
 
 
-def readers_of(name: str, sources: dict) -> list[str]:
-    pattern = re.compile(rf'["\']{re.escape(name)}["\']')
-    return sorted({path for path, text in sources.items() if pattern.search(text)})
+def code_strings(text: str) -> list[str]:
+    """Every string CONSTANT in a module, excluding docstrings.
+
+    Not a regex over raw source. A field name lives INSIDE Solr syntax --
+    `"-effective_from:[NOW TO *]"` -- so requiring it to be quote-delimited
+    reports a field that IS used as unused, which is how this scan first
+    misjudged the effectivity filter.
+
+    Docstrings are excluded deliberately: a field named only in prose is
+    documented, not read, and this audit exists because those two look identical
+    from the outside.
+    """
+    tree = ast.parse(text)
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef
+                      | ast.AsyncFunctionDef):
+            doc = ast.get_docstring(node, clean=False)
+            if doc:
+                docstrings.add(doc)
+    return [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and n.value not in docstrings]
+
+
+def sources() -> dict[str, list[str]]:
+    """Keyed by RELATIVE PATH. There are several schema.py files, and keying by
+    name collapsed them into one so a field read in fragments/schema.py looked
+    unread."""
+    return {p.relative_to(SRC).as_posix(): code_strings(p.read_text())
+            for p in SRC.rglob("*.py") if p.name not in WRITERS}
+
+
+def readers_of(name: str, scanned: dict) -> list[str]:
+    return sorted({path for path, constants in scanned.items()
+                   if any(name in c for c in constants)})
 
 
 def main() -> int:
     parts = SolrAdapter("http://localhost:8983/solr")._field_flags(COLLECTION)
     flags = emitted_field_flags(*parts)
-    sources = {p.relative_to(SRC).as_posix(): p.read_text()
-               for p in SRC.rglob("*.py") if p.name not in WRITERS}
+    scanned = sources()
 
     unread = []
     print(f"{'field':26} {'I·S·D':8} read by")
@@ -54,7 +86,7 @@ def main() -> int:
             continue
         isd = (f"{'y' if f.indexed else 'n'}·{'y' if f.stored else 'n'}"
                f"·{'y' if f.doc_values else 'n'}")
-        where = readers_of(name, sources)
+        where = readers_of(name, scanned)
         if where:
             print(f"{name:26} {isd:8} {', '.join(where[:3])}")
         elif name.startswith(DYNAMIC):
