@@ -26,6 +26,45 @@ schema what it did with the result. What comes out is true by construction.
 The companion test `tests/test_capability_manifest.py` fails when a field stops
 reaching the index, so the next one is caught by the build rather than by
 somebody noticing months later.
+
+And then this tool was wrong, in four ways
+-------------------------------------------
+Written to stop prose drifting from code, it drifted itself, and every document
+downstream repeated it. Recorded here because a tool claiming to be true by
+construction has to carry its own history:
+
+  1. **docValues was read from the FIELD entry alone.** Solr inherits field
+     properties from the fieldType, and `<fieldType name="string">` sets
+     docValues="true" -- so 24 emitted fields reported no. Measured: 25 of 37
+     compared fields disagreed with Solr's own Luke handler under the old
+     logic, 0 under the new. That column reached the attribute-schema spec and
+     then a consult brief, which returned "tenant_id docValues=false is a
+     memory bomb" as its top critical finding, against a field that was never
+     broken.
+
+  2. **Survival was judged by matching a VALUE, and the fixture reused values.**
+     "US" was site_id and country_of_origin; 5 was inventory_total and a
+     per-location quantity; 10 was the size attribute and rating_count; "Red"
+     was the colour attribute and the image swatch. Five real gaps looked
+     indexed.
+
+  3. **A boolean cannot be judged by value at all.** The document emits True
+     and False, so EVERY boolean leaf matched one of them -- hiding that
+     is_variant_axis, facetable and searchable never reach the index, which is
+     the exact gap the attribute registry exists to close.
+
+  4. **An unset leaf is SKIPPED, not reported**, so five fields were never
+     measured at all. Two of them, scope.effective_from and effective_to, are
+     declared in managed-schema.xml and populated by nothing.
+
+Two entries came OFF the list in exchange: `attributes[].key` and
+`prices[].price_group` survive encoded in a field NAME, which value-matching
+cannot see. Net: 30 reported, 41 real.
+
+⚠️ The commit that fixed these (4cd22f7) is titled "seven wrong claims" and its
+body says "three independent ways" before listing four. Both numbers are wrong;
+four is the count, and the discrepancy is left in the history rather than
+rewritten, with the correction recorded here.
 """
 
 from __future__ import annotations
