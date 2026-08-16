@@ -11,7 +11,16 @@ and it must SAY it is weaker rather than be presented as behavioural.
 
 import pytest
 
-from csearch.model.document import CPD, Attribute, Content, Identity, Merchandising, Scope, Taxonomy
+from csearch.model.document import (
+    CPD,
+    Attribute,
+    AvailabilityBlock,
+    Content,
+    Identity,
+    Merchandising,
+    Scope,
+    Taxonomy,
+)
 from csearch.model.enums import Availability, RecordType
 from csearch.recommend.engine import Reason, Recommender
 
@@ -27,8 +36,9 @@ def product(sku, category="cat>a", attrs=(), excluded=False,
         taxonomy=Taxonomy(primary_category=category),
         attributes=[Attribute(key=k, value=v) for k, v in attrs],
         merchandising=Merchandising(exclude_from_search=excluded),
-        availability=__import__("csearch.model.document", fromlist=["AvailabilityBlock"])
-            .AvailabilityBlock(status=status, inventory_total=0 if status != Availability.IN_STOCK else 5),
+        availability=AvailabilityBlock(
+            status=status,
+            inventory_total=5 if status is Availability.IN_STOCK else 0),
     )
 
 
