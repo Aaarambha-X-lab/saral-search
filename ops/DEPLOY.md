@@ -22,6 +22,13 @@ valid. The failure appears on the next write, not on the reload.
 
 **So: a blue/green rebuild, not a restart.**
 
+🔴 **And the configset goes up under a NEW name.** An earlier draft of this
+runbook pushed it under the live name `catalog`, which reloads the live
+collection and breaks its writes *before* the rebuild finishes. Reads keep
+working, so the symptom is a feed failing while search looks fine. Pushing under
+a dated name reloads nothing and the live collection is only replaced by the
+alias swap.
+
 ---
 
 ## What changed that forces it
@@ -54,15 +61,26 @@ uv sync
 #     exception in diag and keeps going -- so the symptom is silence.
 ./ops/bin/init-db.sh
 
-# 3 · Configset to ZooKeeper, validated. NEVER `zk upconfig` by hand: an
-#     invalid configset fails SILENTLY, Solr keeps the last good schema, and
-#     RELOAD still answers status 0.
-./ops/bin/push-solr-config.sh desc_en
+# 3 · Configset to ZooKeeper under a NEW NAME, validated.
+#
+#     🔴 NOT the live name. push-solr-config.sh reloads every collection using
+#     the configset it uploads, and reloading the LIVE collection with a
+#     docValues change makes every write return 400 -- its segments still hold
+#     the old docValues type. Measured 2026-08-16.
+#
+#     Under a new name the reload loop finds no live collection, so nothing is
+#     touched and writes keep flowing until the alias swap.
+#
+#     NEVER `zk upconfig` by hand: an invalid configset fails SILENTLY, Solr
+#     keeps the last good schema, and RELOAD still answers status 0.
+CONFIGSET="catalog_$(date +%Y%m%d)"
+CSEARCH_CONFIGSET="$CONFIGSET" ./ops/bin/push-solr-config.sh desc_en
 
-# 4 · Build a NEW collection and swap. This is the step that cannot be skipped.
+# 4 · Build a NEW collection WITH THAT CONFIGSET, verify, swap the alias.
+#     The live collection keeps its old schema and its writes throughout.
 curl -sf -X POST http://localhost:8097/admin/reindex \
   -H "Authorization: Bearer $CSEARCH_ADMIN_KEY" \
-  -d '{"tenant_id":"<tenant>","alias":"catalog_live"}'
+  -d "{\"tenant_id\":\"<tenant>\",\"alias\":\"catalog_live\",\"configset\":\"$CONFIGSET\"}"
 
 # 5 · Verify BEFORE restarting anything user-facing
 curl -sf http://localhost:8097/health | python3 -m json.tool

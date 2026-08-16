@@ -19,7 +19,19 @@ SOLR_VERSION="10.0.0"
 SOLR_HOME="${HOME}/opt/solr-${SOLR_VERSION}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 
-CONFIG_NAME="catalog"
+# Overridable so a new schema can be uploaded WITHOUT touching live collections.
+#
+# 🔴 The reload loop below reloads every collection using CONFIG_NAME. Pushing a
+# docValues change under the live name therefore reloads the live collection,
+# whose segments still hold the OLD docValues type -- and every write returns 400
+# until the collection is rebuilt. Measured 2026-08-16 on catalog_esci_v1.
+#
+# So for a schema change: push under a NEW name, build the new collection with
+# it, verify, swap the alias. The live collection keeps its old configset until
+# the swap, and never stops accepting writes.
+#
+#     CSEARCH_CONFIGSET=catalog_20260816 ./ops/bin/push-solr-config.sh
+CONFIG_NAME="${CSEARCH_CONFIGSET:-catalog}"
 CONFIG_DIR="$(cd "$(dirname "$0")/../.." && pwd)/ops/solr/configsets/catalog"
 # Overridable so a SECOND search node can be built with the same configset by
 # the same validated path. A node configured any other way is a node whose
