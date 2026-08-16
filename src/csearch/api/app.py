@@ -344,6 +344,23 @@ def create_app() -> FastAPI:
 
     # ---------- merchandiser API ----------
 
+    @app.get("/readiness")
+    def readiness(
+        who: Annotated[Principal, Depends(administrator)],
+        limit: int = 500,
+    ) -> dict:
+        """Which governed attributes block this catalogue from being cited.
+
+        Not a completeness score. "0.62" tells a merchandiser nothing they can
+        act on; "size is missing from 4,000 products" is a work item, and one
+        registry-driven import rather than a year of manual edits.
+
+        ⚠️ Gaps are ranked by BREADTH, not by traffic. Ranking by traffic is the
+        better question and needs per-product behavioural data this deployment
+        does not collect -- so it ranks by what it can see and says which.
+        """
+        return services().readiness_report(who.tenant_id, limit=limit)
+
     @app.get("/mcp/tools")
     def list_tools(who: Annotated[Principal, Depends(searcher)]) -> dict:
         """The tools this deployment offers.

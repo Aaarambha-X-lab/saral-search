@@ -38,6 +38,7 @@ ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
     ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
     ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
+    ("GET", "/readiness"): "test_a_readiness_report_covers_only_the_CALLERS_catalogue",
     ("GET", "/mcp/tools"): "test_the_tool_list_is_shaped_by_the_CALLERS_registry",
     ("POST", "/mcp/tools/{tool_name}"): "test_a_tool_call_does_not_cross_a_tenant_boundary",
     ("GET", "/pages"): "test_pages_are_isolated",
@@ -458,3 +459,14 @@ def test_a_tool_call_does_not_cross_a_tenant_boundary(client, rival_client,
 
     # And naming the rival tenant explicitly changes nothing.
     assert titles(client, filters={"tenant_id": "rival"}) == mine
+
+
+def test_a_readiness_report_covers_only_the_CALLERS_catalogue(client,
+                                                              rival_client, db):
+    """The report names doc_ids and counts products, so it is catalogue data.
+    A shared report would tell one customer how many products another has."""
+    mine = client.get("/readiness").json()
+    theirs = rival_client.get("/readiness").json()
+    assert all(p["doc_id"].startswith("acme!") for p in mine["worst_products"])
+    assert all(not p["doc_id"].startswith("acme!")
+               for p in theirs["worst_products"])

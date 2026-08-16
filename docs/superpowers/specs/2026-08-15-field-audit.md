@@ -463,3 +463,56 @@ which every real prefix has at least eight matches, not a broken filter.
 lookup with `rows=8`, so it should stay cheap, but this number says nothing
 about 1M SKUs and must not be quoted as if it did. Re-measure before any claim
 at scale.
+
+
+---
+
+## Measured: agent-shaped queries
+
+*Measured 2026-08-16 · 191 ESCI queries · 5,482 human judgements · lexical,
+`all_partial` two-pass, `title_en^3 brand_text desc_en^0.5`.*
+
+The market moved to agent traffic in 2026 and nobody knows how their engine
+handles it. Agent queries are longer, conversational and constraint-bearing;
+ours are measured on 6.2-word human queries.
+
+| phrasing | words | nDCG@10 | delta |
+|---|---|---|---|
+| as the shopper typed it | 6.2 | **0.441** | — |
+| "I am looking for …" | 10.2 | 0.413 | −0.029 |
+| "what is the best … to buy right now" | 14.2 | 0.412 | −0.030 |
+| "can you find me a good … that is well reviewed" | 16.2 | 0.377 | −0.064 |
+| "show me options for … as a gift" | 16.2 | 0.439 | −0.003 |
+| "I need … reliable and reasonably priced" | 14.2 | **0.506** | **+0.065** |
+
+🟢 **Conversational phrasing costs between −0.064 and +0.065.** The pipeline
+handles agent-shaped queries without a change, and the wordiest phrasing loses
+about 15% relative. One phrasing scores *higher*, which is not a fluke to build
+on: a longer query gives `any` more chances to match a judged-relevant product.
+
+### 🔴 The first version of this measurement said 0.000, and was wrong
+
+The harness passed `all_partial` straight to the adapter. **`all_partial` is two
+passes and the adapter does not know that** -- `RetrieveStage` requires every
+term and only loosens to `any` on zero results, because "retry with a looser
+rule" is a policy decision that lives in the pipeline.
+
+So the harness measured a single strict pass: a 16-word query demanding every
+conversational filler word appear in a product title, which returns nothing.
+nDCG 0.000 on every phrasing, and the number was an artefact of the harness
+rather than a property of the system.
+
+**This is the "test the path prod runs" rule, and it nearly produced a false
+alarm of the worst kind** -- a catastrophic, memorable, wrong number.
+
+### ⚠️ It also explains an open discrepancy
+
+The description measurement recorded above (0.1801 → 0.2218) used the same
+single-pass harness. Both baseline and treatment used it, so the **delta of
++0.042 stands** -- but the absolute figures understate the real pipeline, which
+scores 0.441 on the same corpus through the two-pass path.
+
+That resolves the note above that these numbers "do not match the 0.527 recorded
+in CLAUDE.md". They were measuring one pass of a two-pass mode.
+
+**Anything quoting an absolute nDCG must state which path it measured.**

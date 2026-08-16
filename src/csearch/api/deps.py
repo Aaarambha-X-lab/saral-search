@@ -23,6 +23,7 @@ from csearch.query.attributes import discover
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
 from csearch.query.stages.attributes import AttributeResolveStage
+from csearch.query.stages.constraints import ConstraintStage
 from csearch.query.stages.navigate import NavigateStage
 from csearch.query.stages.page import PageStage
 from csearch.query.stages.parse import ParseStage
@@ -226,6 +227,46 @@ class Services:
             facets = None
         return build_contract(*parts, facet_fields=facets)
 
+    def readiness_report(self, tenant_id: str, limit: int = 500) -> dict:
+        """Which governed attributes the catalogue is missing, and where.
+
+        Assembles from Postgres rather than reading Solr: the question is what
+        the CANONICAL document lacks, and a projection that dropped a field
+        would make the catalogue look complete when it is not.
+
+        Bounded by `limit` because this is a merchandiser report, not a shopper
+        path -- and a report that silently scans a million products is a report
+        that times out. The bound is REPORTED, so a partial answer never reads
+        as a whole one.
+        """
+        from csearch.registry.readiness import catalogue_gaps, readiness_for
+
+        svc = self.ingest()
+        keys = svc._store.resolution_keys(tenant_id)[:limit]
+        policy = self.registry.policy_for(tenant_id)
+
+        reports = []
+        for key in keys:
+            doc = svc.assemble_one(tenant_id, key)
+            if doc is not None:
+                reports.append(readiness_for(doc, policy))
+
+        gaps = catalogue_gaps(reports)
+        return {
+            "products_examined": len(reports),
+            "products_total": len(svc._store.resolution_keys(tenant_id)),
+            "truncated": len(keys) < len(svc._store.resolution_keys(tenant_id)),
+            "ready": sum(1 for r in reports if r.ready),
+            "gaps": [{"attribute": g.key, "missing_from": g.missing_from,
+                      "share": g.share} for g in gaps],
+            "worst_products": [
+                {"doc_id": r.doc_id, "missing": r.missing}
+                for r in sorted(reports, key=lambda r: len(r.missing),
+                                reverse=True)[:20]
+                if r.missing
+            ],
+        }
+
     def agent_tools(self, tenant_id: str):
         from csearch.capability.tools import tool_definitions
 
@@ -293,6 +334,12 @@ class Services:
                     self.vocabularies(), set(vocab.terms),
                 ),
                 SpellStage(vocab),
+                # Diagnoses an EMPTY result set, so it sits beside the speller
+                # and fires on the same trigger. The speller answers "did you
+                # mean something else?"; this answers "which of your
+                # constraints emptied it?" -- and only one of those helps an
+                # agent that filtered on size 10.
+                ConstraintStage(self.adapter, self.settings.collection),
                 PresentStage(),
             ]
         )
