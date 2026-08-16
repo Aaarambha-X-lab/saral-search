@@ -35,7 +35,16 @@ if [ -n "${SOLR_USER}" ]; then
 fi
 
 SOLR_VERSION="10.0.0"
-SOLR_HOME="${HOME}/opt/solr-${SOLR_VERSION}"
+# Overridable: a laptop has it under ~/opt, VPS3 has it at /opt. Hardcoding
+# ${HOME} made `zk upconfig` fail with "No such file or directory" on the
+# server -- and the `|| true` below swallowed it, so the script uploaded
+# NOTHING and printed OK. Third silent failure found in this one script today,
+# in the script whose entire purpose is preventing silent schema failures.
+SOLR_HOME="${CSEARCH_SOLR_HOME:-${HOME}/opt/solr-${SOLR_VERSION}}"
+if [ ! -x "${SOLR_HOME}/bin/solr" ]; then
+  echo "no solr at ${SOLR_HOME}/bin/solr — set CSEARCH_SOLR_HOME" >&2
+  exit 1
+fi
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 
 # Overridable so a new schema can be uploaded WITHOUT touching live collections.
@@ -83,8 +92,27 @@ if failed:
 PY
 
 echo "==> uploading configset '${CONFIG_NAME}' to ZooKeeper"
+# NOT `|| true`. That swallowed a missing-binary failure and let the script
+# report success having uploaded nothing. WARN lines are filtered for
+# readability; the EXIT STATUS is checked, via PIPESTATUS so the grep's own
+# status cannot mask it.
+set +e
 "${SOLR_HOME}/bin/solr" zk upconfig -n "${CONFIG_NAME}" -d "${CONFIG_DIR}" -z "${ZK}" 2>&1 \
-  | grep -v "WARN" || true
+  | grep -v "WARN"
+upconfig_status=${PIPESTATUS[0]}
+set -e
+if [ "${upconfig_status}" -ne 0 ]; then
+  echo "upconfig FAILED (exit ${upconfig_status}) — nothing was uploaded" >&2
+  exit 1
+fi
+
+# And prove it landed. An upload that exits 0 having written nothing is the
+# failure mode this file exists to catch.
+if ! "${SOLR_HOME}/bin/solr" zk ls "/configs/${CONFIG_NAME}" -z "${ZK}" 2>/dev/null \
+     | grep -q "managed-schema"; then
+  echo "configset '${CONFIG_NAME}' is not in ZooKeeper after upload" >&2
+  exit 1
+fi
 
 echo "==> reloading collections using '${CONFIG_NAME}'"
 status_json="$(curl -s ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} \
