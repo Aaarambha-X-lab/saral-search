@@ -66,9 +66,24 @@
 
   <!-- ===== searchable text (independent IDF per locale) ===== -->
   <field name="title_en"    type="text_en"    indexed="true" stored="true"/>
-  <field name="title_es"    type="text_es"    indexed="true" stored="false"/>
+  <!-- stored=true on title_es, brand_text and attr_t_* is NOT for display: a
+       TextField cannot take docValues, so an unstored one cannot be read back
+       when Solr reconstructs a document during an atomic update, and is
+       silently dropped. Lane C uses atomic updates, so this is what unblocks
+       it. Field audit section B. -->
+  <field name="title_es"    type="text_es"    indexed="true" stored="true"/>
+  <!-- Descriptions. MEASURED 2026-08-16: +0.042 nDCG@10 on 5,482 human
+       judgements, more than the cross-encoder reranker earns for 150ms of
+       latency. Carries short_desc and long_desc; features stay out until the
+       registry governs them. -->
+  <field name="desc_en"     type="text_en"    indexed="true" stored="true" multiValued="true"/>
   <field name="brand_exact" type="string"     indexed="true" stored="true"/>
-  <field name="brand_text"  type="text_exact" indexed="true" stored="false"/>
+  <field name="brand_text"  type="text_exact" indexed="true" stored="true"/>
+
+  <!-- Currency is a property of the PRICE GROUP, not the document, so a
+       document with groups in different currencies carries both. Without this
+       a multi-currency catalogue cannot be filtered or correctly displayed. -->
+  <field name="currency" type="string" indexed="true" stored="true" multiValued="true"/>
 
   <field name="category_paths"   type="string" indexed="true" stored="true" multiValued="true"/>
   <field name="primary_category" type="string" indexed="true" stored="true"/>
@@ -79,7 +94,7 @@
   <dynamicField name="attr_i_*"  type="pint"       indexed="true" stored="true"/>
   <dynamicField name="attr_f_*"  type="pfloat"     indexed="true" stored="true"/>
   <dynamicField name="attr_b_*"  type="boolean"    indexed="true" stored="true"/>
-  <dynamicField name="attr_t_*"  type="text_en"    indexed="true" stored="false"/>
+  <dynamicField name="attr_t_*"  type="text_en"    indexed="true" stored="true"/>
   <dynamicField name="pos_i_*"   type="pint"       indexed="true" stored="true"/>
 
   <!-- ===== FAST LANE: in-place docValues update requires all three flags ===== -->
@@ -87,17 +102,28 @@
        "price_grp_*_f" was rejected at core-create time ("should have either a leading or a
        trailing asterisk, and no others"); moved the type marker into the prefix, matching the
        attr_f_* convention above, with the price-group id as the free-form trailing wildcard. -->
+  <!-- The price SPLIT. price_grp_f_* is the fast-lane truth: in-place
+       updatable, so it cannot be indexed, so it cannot be range-filtered
+       except by a linear docValues scan. price_flt_f_* is the derived,
+       indexed half, written in Lane A. DISPLAY reads price_grp_f_*; FILTERS
+       read price_flt_f_*, which lags by one Lane A cycle. Field audit
+       section H. -->
   <dynamicField name="price_grp_f_*" type="pfloat" indexed="false" stored="false" docValues="true"/>
+  <dynamicField name="price_flt_f_*" type="pfloat" indexed="true"  stored="false" docValues="true"/>
   <field name="inv_total_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
-  <field name="rating_bayes_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
+  <!-- Ratings move slowly, so filterability ("4+ stars") is worth more than
+       in-place updatability. views_30d_i sits at the opposite end of the same
+       axis and keeps the other trade. Velocity decides the shape. -->
+  <field name="rating_bayes_f" type="pfloat" indexed="true"  stored="false" docValues="true"/>
   <field name="views_30d_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
 
   <!-- Endeca ranking-stack modules. Both are sort-only, so docValues without
        indexing is enough. default="0" matters: sorting on a field missing from
        some documents leaves them in an undefined position, which would make the
        stack's tie-breaking non-deterministic.
-       NOTE: nterms_i is mapped by the adapter but nothing populates it yet, so
-       the Nterms module stays inert until the indexer writes a term count.
+       NOTE: nterms_i IS populated; the mapper writes a real term count.
+       exact_match_i is the inert one: nothing emits it, so every document
+       carries default="0" and the module cannot discriminate.
        Do NOT write a double hyphen inside an XML comment: it is invalid XML,
        Solr keeps the last good schema, and RELOAD still answers status 0. -->
   <field name="exact_match_i"  type="pint"   indexed="false" stored="false" docValues="true" default="0"/>
@@ -124,8 +150,12 @@
   <field name="image_vector" type="knn_384" indexed="true" stored="true"/>
 
   <!-- degraded-mode display fallback -->
-  <field name="display_min_s" type="string" indexed="false" stored="true"/>
-  <field name="content_hash"  type="string" indexed="true"  stored="true"/>
+  <!-- docValues="false" is explicit on both: the string fieldType sets it
+       true, and neither field can ever use it. display_min_s is a JSON blob
+       and content_hash is a hash; nothing sorts or facets either. Inherited
+       docValues here is pure disk and heap. -->
+  <field name="display_min_s" type="string" indexed="false" stored="true"  docValues="false"/>
+  <field name="content_hash"  type="string" indexed="true"  stored="true"  docValues="false"/>
 
   <!-- No copyField into brand_text: the document mapper populates brand_exact and
        brand_text explicitly. A copyField would append a second value to a

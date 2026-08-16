@@ -342,13 +342,17 @@ Recommended `qf`: `title_en^3 brand_text desc_en^0.5`.
 
 ---
 
-## J · What ships in the next rebuild, and why it must be one rebuild
+## J · The rebuild — ✅ SHIPPED 2026-08-16
 
 Constraint §3 is the scheduling constraint for this whole document: an `I·S·D`
 change is a blue/green rebuild with a write outage, not a schema edit. So every
-decision above that alters a field's flags must land in **one** rebuild.
+decision above that alters a field's flags landed in **one** rebuild.
 
-**The batch:**
+**Result:** 43 fields emitted (was 37) · 7 unfilterable (was 8) · **36 model
+attributes dropped (was 41)** · lexical nDCG@10 **0.1801 → 0.2218** with
+`qf=title_en^3 brand_text desc_en^0.5`.
+
+**The batch, as shipped:**
 
 | Change | Field | Reason |
 |---|---|---|
@@ -359,22 +363,31 @@ decision above that alters a field's flags must land in **one** rebuild.
 | new `y·y·y` | `currency` | multi-currency |
 | new `y·y·n` | `desc_en` | +0.042 nDCG@10 |
 | comment fix | `nterms_i` | the schema says nothing populates it; something does |
+| new `y·y·y` | `effective_from`, `effective_to` | declared and populated by nothing; a mapper line, no rebuild needed |
+
+⚠️ **One correction found during the rebuild.** `desc_en` shipped
+`multiValued="true"` rather than as one joined string. Joining `short_desc` and
+`long_desc` made neither individually traceable — the capability manifest still
+reported both as dropped, because it matches whole values. Multi-valued is also
+better Solr: `positionIncrementGap` stops a phrase matching across the seam
+between two descriptions. Relevance is unchanged (0.2218 vs 0.2223 joined).
+
+⚠️ **`currency`, `price_flt_f_*` and `rating_bayes_f` are shipped but unexercised.**
+ESCI carries no prices and no ratings, so all three are empty in the dev index.
+Their flags are verified against the live schema; their behaviour is not.
 
 **Not in the batch, deliberately:** `pos_i_*`, `category_paths`, `attr_ms_*` and
 `inventory_by_location` all carry scale warnings (§F) but no scale *measurement*.
 Changing them on a guess costs a rebuild and buys nothing. Measure at 250k
 documents first, then batch them together.
 
-**Order of operations, from what this session measured:**
+**Order of operations:**
 
-1. Rebuild with the batch above → unblocks Lane C and ships the relevance win.
-2. Registry (Phase 4) projects into the corrected schema, not the current one.
-3. Lane B (Phase 6) — now unblocked: `inv_total_i` and `price_grp_f_*` are the
-   only in-place targets, and the `patch()` guard enforces it.
-
-🔴 **Do not run Phase 4 before the rebuild.** A registry that projects ~100
-fields into today's schema bakes in the same defect class at three times the
-scale, and every one of them then costs a rebuild to correct.
+1. ✅ **Rebuild — done.** Lane C is unblocked and the relevance win is in.
+2. **Registry (Phase 4)** now projects into the corrected schema.
+3. **Lane B (Phase 6)** is unblocked: after this rebuild the only in-place
+   targets are `inv_total_i`, `price_grp_f_*`, `views_30d_i` and
+   `manual_boost_f`, and `SolrAdapter.patch()` enforces exactly that set.
 
 ---
 

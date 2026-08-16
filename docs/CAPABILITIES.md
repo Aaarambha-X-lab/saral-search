@@ -20,14 +20,18 @@ still be sorted and faceted if it has docValues.
 | `availability_s` | string | yes | yes | yes |
 | `badges` | string | yes | yes | yes |
 | `brand_exact` | string | yes | yes | yes |
-| `brand_text` | text_exact | yes | no | no |
+| `brand_text` | text_exact | yes | yes | no |
 | `catalog_id` | string | yes | yes | yes |
 | `category_paths` | string | yes | yes | yes |
 | `channel` | string | yes | yes | yes |
-| `content_hash` | string | yes | yes | yes |
-| `display_min_s` | string | **no** | yes | yes |
+| `content_hash` | string | yes | yes | no |
+| `currency` | string | yes | yes | yes |
+| `desc_en` | text_en | yes | yes | no |
+| `display_min_s` | string | **no** | yes | no |
+| `effective_from` | pdate | yes | yes | yes |
+| `effective_to` | pdate | yes | yes | yes |
 | `entitlement_tokens` | string | yes | yes | yes |
-| `exclude_from_search_b` | boolean | yes | no | no |
+| `exclude_from_search_b` | boolean | yes | no | yes |
 | `gtin` | string | yes | yes | yes |
 | `id` | string | yes | yes | yes |
 | `image_vector` | knn_384 | yes | yes | no |
@@ -36,11 +40,13 @@ still be sorted and faceted if it has docValues.
 | `market` | string | yes | yes | yes |
 | `nterms_i` | pint | **no** | no | yes |
 | `pos_i_txcat` | pint | yes | yes | yes |
+| `price_flt_f_default` | pfloat | yes | no | yes |
+| `price_flt_f_trade` | pfloat | yes | no | yes |
 | `price_grp_f_default` | pfloat | **no** | no | yes |
 | `price_grp_f_trade` | pfloat | **no** | no | yes |
 | `primary_category` | string | yes | yes | yes |
 | `product_id` | string | yes | yes | yes |
-| `rating_bayes_f` | pfloat | **no** | no | yes |
+| `rating_bayes_f` | pfloat | yes | no | yes |
 | `record_type` | string | yes | yes | yes |
 | `rollup_key` | string | yes | yes | yes |
 | `site_id` | string | yes | yes | yes |
@@ -64,9 +70,7 @@ and the code gives no sign of it.
 - `availability.inventory_by_location`
 - `availability.lead_time_days`
 - `content.features`
-- `content.long_desc`
 - `content.manufacturer`
-- `content.short_desc`
 - `derived.auto_tags`
 - `derived.completeness_score`
 - `eligibility.channel_visibility`
@@ -85,7 +89,6 @@ and the code gives no sign of it.
 - `meta.enrichment`
 - `meta.media_hash`
 - `meta.provenance`
-- `prices[].currency`
 - `prices[].list_price`
 - `relationships.accessories`
 - `relationships.bundle_components`
@@ -93,8 +96,6 @@ and the code gives no sign of it.
 - `relationships.parent_id`
 - `relationships.replaced_by`
 - `relationships.substitutes`
-- `scope.effective_from`
-- `scope.effective_to`
 - `scope.locale`
 - `signals.purchases_30d`
 - `signals.rating_avg`

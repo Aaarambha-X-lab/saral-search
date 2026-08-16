@@ -33,9 +33,9 @@ from csearch.index.mapping import cpd_to_solr_doc  # noqa: E402
 # Most are display-only or provenance. The interesting ones carry a reason.
 KNOWN_UNINDEXED = {
     # -- display only, carried in display_min_s or fetched from Postgres -------
-    "content.long_desc", "content.short_desc", "content.features",
-    "content.manufacturer", "images[].url", "images[].role", "images[].alt_text",
-    "prices[].currency", "meta.media_hash", "derived.completeness_score",
+    "content.features", "content.manufacturer",
+    "images[].url", "images[].role", "images[].alt_text",
+    "meta.media_hash", "derived.completeness_score",
     "derived.auto_tags", "availability.lead_time_days",
     # -- alternate identifiers nobody searches by yet -------------------------
     "identity.upc", "identity.mpn", "identity.legacy_id",
@@ -75,11 +75,6 @@ KNOWN_UNINDEXED = {
     #    reads the same in every report.
     "meta.enrichment", "meta.provenance",  # provenance, never searched
     "eligibility.embargo_until",           # a scheduling gate, unenforced
-    # 🔴 These two are DECLARED IN THE SOLR SCHEMA (managed-schema.xml:64-65)
-    #    and populated by NOTHING. Product-level scheduling looks supported at
-    #    the model, the mapper and the schema, and does nothing at any of them.
-    #    Same defect as nterms_i, which the schema comment already admits to.
-    "scope.effective_from", "scope.effective_to",
 }
 
 

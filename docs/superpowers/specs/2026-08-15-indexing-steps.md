@@ -15,11 +15,11 @@ Four measured facts and five domain axes.
 | Measured | |
 |---|---|
 | Canonical model leaf attributes | **72** |
-| Emitted Solr fields | **37** |
-| Model fields that never reach the index | **41** |
-| Emitted fields that cannot be filtered | **8** — including both price groups |
+| Emitted Solr fields | **43** *(was 37 before the 2026-08-16 rebuild)* |
+| Model fields that never reach the index | **36** *(was 41)* |
+| Emitted fields that cannot be filtered | **7** *(was 8)* |
 | `availability_s` | `y·y·y`, but `indexed`+`stored` → **not in-place updatable** |
-| Fields destroyed by an atomic update | **4** — `title_es`, `brand_text`, `attr_t_*`, `exclude_from_search_b` |
+| Fields destroyed by an atomic update | **0** *(was 4; all fixed in the rebuild)* |
 | Schema has `_root_` / `_nest_path_` | **No** → block-join impossible today |
 
 > **The 154 was wrong, and both consults were briefed on it.** An earlier
@@ -50,9 +50,10 @@ Four measured facts and five domain axes.
 Today we have **one lane and eight steps**, and every one of these axes goes
 through it identically. That is the whole problem.
 
-**Status 2026-08-16:** still one lane and eight steps. What has changed is that
-the measurements are now true, the write path refuses to destroy data silently,
-and every field carries a decision. No lane has been built.
+**Status 2026-08-16:** still one lane and eight steps. What has changed: the
+measurements are true, the write path refuses to destroy data silently, every
+field carries a decision, and the schema those decisions require has shipped.
+No lane has been built.
 
 ---
 
