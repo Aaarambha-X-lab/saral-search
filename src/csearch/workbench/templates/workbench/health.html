@@ -65,6 +65,32 @@
   {% endfor %}
 </div>
 
+<h3 style="margin-top:26px">What shoppers actually search for</h3>
+<p class="sub" style="margin-top:-6px">
+  The denominator for everything above. Ten broken queries out of a hundred is a
+  different problem from ten out of a million.
+</p>
+<div class="tree">
+  {% for row in top %}
+    <div class="tnode">
+      <span class="name">{{ row.query }}</span>
+      <span class="meta">
+        {{ row.hits }} time{{ row.hits|pluralize }} · last {{ row.last_seen }}
+        {% comment %} A working query still has a destination: the trigger tree
+           shows whether an authored page claims it. Reachable from the screen
+           that raised the question, per the S8 rule. {% endcomment %}
+        <a href="{% url 'workbench_tree' %}?{{ ctx.query }}&amp;q={{ row.query|urlencode }}">trigger tree</a>
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">
+      No searches recorded in this window. If that is unexpected, telemetry is
+      best effort and off is indistinguishable from quiet — check that
+      <code>query_log</code> is being written.
+    </p>
+  {% endfor %}
+</div>
+
 <h3 style="margin-top:26px">Queries that returned nothing</h3>
 <div class="tree">
   {% for row in zeros %}

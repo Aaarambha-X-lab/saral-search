@@ -15,12 +15,12 @@ def logged_queries(db):
     log = PostgresQueryLog(db)
 
     def write(tenant_id: str, pairs, *, hits: int = 5, fell_back: bool = False,
-              site_id: str = "US"):
+              site_id: str = "US", at=None):
         for query, times in pairs:
             for _ in range(times):
                 assert log.record(QueryRecord(
                     tenant_id=tenant_id, site_id=site_id, query=query,
                     result_count=hits, fell_back=fell_back,
-                )), "the logger reported it wrote nothing"
+                ), at=at), "the logger reported it wrote nothing"
 
     return write

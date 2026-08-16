@@ -149,6 +149,37 @@ class PostgresQueryLog:
         with self._engine.connect() as conn:
             return [dict(row) for row in conn.execute(stmt).mappings()]
 
+    def top_queries(self, tenant_id: str, since: datetime, limit: int = 100):
+        """What shoppers actually search for.
+
+        Query Health showed what FAILED and never what worked, so a merchandiser
+        could see the ten broken queries and not know whether they were ten of a
+        hundred or ten of a million. Volume is the denominator for every other
+        number on that screen.
+
+        Lives here rather than in a separate analytics class, alongside its two
+        siblings: a second reader of this table would take a different window
+        argument and quietly disagree with the ones already on the screen.
+        """
+        stmt = (
+            select(
+                query_log.c.query,
+                func.count().label("hits"),
+                func.max(query_log.c.at).label("last_seen"),
+            )
+            .where(
+                query_log.c.tenant_id == tenant_id,
+                query_log.c.at >= since,
+            )
+            .group_by(query_log.c.query)
+            # Query as a tie-break, so two searches with equal volume do not
+            # swap places between page loads.
+            .order_by(func.count().desc(), query_log.c.query)
+            .limit(limit)
+        )
+        with self._engine.connect() as conn:
+            return [dict(row) for row in conn.execute(stmt).mappings()]
+
     def fallback_queries(self, tenant_id: str, since: datetime, limit: int = 100):
         """Queries that only returned anything because the strict pass gave up.
 
