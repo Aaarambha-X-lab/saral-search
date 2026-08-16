@@ -157,12 +157,28 @@ class Services:
             from csearch.enrich.orchestrator import EnrichmentOrchestrator
 
             enrichers = [EnrichmentOrchestrator([self.embedder])]
+        # The ONE place that knows both the registry store and the preparer.
+        # enrich/ may not import sqlalchemy, so this callable is the seam.
+        from csearch.enrich.prepare import DocumentPreparer
+
+        classifier = None
+        if self.embedder is not None:
+            from csearch.enrich.classify import ZeroShotClassifier
+
+            classifier = ZeroShotClassifier(self.embedder)
+
+        preparer = DocumentPreparer(
+            policy_resolver=lambda tenant_id, product_type, category_paths:
+                self.registry.policy_for(tenant_id, product_type, category_paths),
+            classifier=classifier,
+        )
         self._ingest = IngestService(
             store=FragmentStore(self.engine),
             adapter=self.adapter,
             collection=self.settings.collection,
             precedence=precedence,
             enrichers=enrichers,
+            preparer=preparer,
         )
         return self._ingest
 
