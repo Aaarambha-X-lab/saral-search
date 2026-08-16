@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from csearch.api.schemas import SearchRequest  # noqa: E402
 from csearch.index.mapping import cpd_to_solr_doc  # noqa: E402
+from csearch.index.schema_flags import effective  # noqa: E402
 from csearch.model.document import (  # noqa: E402
     CPD,
     Attribute,
@@ -65,53 +66,83 @@ SOLR = "http://localhost:8983/solr/catalog_esci_v1"
 
 
 def fully_populated_cpd() -> CPD:
-    """Every optional field set, so anything the mapping drops is dropped on
-    purpose or by mistake -- never because the input was empty."""
+    """Every optional field set to a value unique across the whole document, so
+    anything the mapping drops is dropped on purpose or by mistake -- never
+    because the input was empty, and never because some other field happened to
+    carry the same value.
+
+    Uniqueness is load-bearing. Survival is decided by matching values, and the
+    earlier fixture reused them: "US" was both site_id and country_of_origin,
+    5 was both inventory_total and a per-location quantity, 10 was both the size
+    attribute and rating_count, "Red" was both the colour attribute and the
+    image swatch. Five real gaps were invisible for that reason alone.
+
+    🔴 EVERY leaf must carry a value. dropped_paths() skips anything unset --
+    "nothing was supplied, so nothing can be said" -- so an unset field is not
+    reported as dropped, it is not reported at all. Five were unset until
+    2026-08-15, and two of them (scope.effective_from / effective_to) are
+    DECLARED IN THE SOLR SCHEMA and populated by nothing: product-level
+    scheduling looks supported at every layer and does nothing.
+
+    Three values are deliberately NOT sentinels:
+      role="hero"    -- cpd_to_solr_doc looks for exactly that string
+      locale="en-US" -- must parse as a locale, and collides with nothing
+      the attribute keys -- they become the field NAMES (attr_s_colour)
+    """
     return CPD(
         identity=Identity(
-            record_type=RecordType.VARIANT, product_id="P1", variant_id="P1-RED-10",
-            sku="SKU1", rollup_key="P1", gtin="G", upc="U", mpn="M", legacy_id="L",
+            record_type=RecordType.VARIANT, product_id="idprod",
+            variant_id="idvar", sku="idsku", rollup_key="idroll",
+            gtin="idgtin", upc="idupc", mpn="idmpn", legacy_id="idlegacy",
         ),
         scope=Scope(
-            tenant_id="acme", site_id="US", catalog_id="master", locale="en-US",
-            channel="web", market="US",
+            tenant_id="scptenant", site_id="scpsite", catalog_id="scpcat",
+            locale="en-US", channel="scpchan", market="scpmkt",
+            effective_from=datetime(2001, 1, 1, tzinfo=UTC),
+            effective_to=datetime(2002, 2, 2, tzinfo=UTC),
         ),
         content=Content(
-            title={"en-US": "A title"}, short_desc={"en-US": "short"},
-            long_desc={"en-US": "long"}, brand="Brand", manufacturer="Maker",
-            features=["f1"],
+            title={"en-US": "cntitle"}, short_desc={"en-US": "cnshort"},
+            long_desc={"en-US": "cnlong"}, brand="cnbrand",
+            manufacturer="cnmaker", features=["cnfeat"],
         ),
         attributes=[
-            Attribute(key="colour", value="Red", is_variant_axis=True),
-            Attribute(key="size", value=10, is_variant_axis=True),
-            Attribute(key="weight", value=1.5),
+            Attribute(key="colour", value="atcolour", is_variant_axis=True),
+            Attribute(key="size", value=4242, is_variant_axis=True),
+            Attribute(key="weight", value=42.42),
             Attribute(key="boxed", value=True),
         ],
-        taxonomy=Taxonomy(primary_category="c1", category_paths=["a>b"],
-                          position_in_category={"c1": 3}),
-        prices=[Price(price_group="default", currency="USD", list_price=10.0,
-                      sale_price=8.0),
-                Price(price_group="trade", currency="USD", list_price=7.0)],
+        taxonomy=Taxonomy(primary_category="txprim", category_paths=["txpath"],
+                          position_in_category={"txcat": 3737}),
+        prices=[Price(price_group="default", currency="prcurr",
+                      list_price=11.11, sale_price=22.22),
+                Price(price_group="trade", currency="prcurr2",
+                      list_price=33.33)],
         availability=AvailabilityBlock(status=Availability.IN_STOCK,
-                                       inventory_total=5,
-                                       inventory_by_location={"W1": 5},
-                                       lead_time_days=2),
-        eligibility=Eligibility(entitlement_tokens=["public", "trade"],
-                                channel_visibility=["web"],
-                                state_restrictions=["CA"],
-                                country_of_origin="US"),
-        images=[Image(url="u", role="hero", variant_axis_value="Red", alt_text="a")],
-        merchandising=Merchandising(badges=["new"], manual_boost=1.2,
-                                    pinned_for_queries=["q"],
-                                    buried_for_queries=["b"]),
-        signals=Signals(views_30d=1, purchases_30d=2, rating_avg=4.5,
-                        rating_bayesian=4.4, rating_count=10),
-        relationships=Relationships(parent_id="P0", children=["C1"],
-                                    bundle_components=["B1"], accessories=["A1"],
-                                    substitutes=["S1"], replaced_by="R1"),
-        derived=Derived(text_vector=[0.1] * 384, image_vector=[0.1] * 512,
-                        auto_tags=["t"], completeness_score=0.9),
-        meta=Meta(content_hash="h", media_hash="m"),
+                                       inventory_total=4444,
+                                       inventory_by_location={"avloc": 5555},
+                                       lead_time_days=6666),
+        eligibility=Eligibility(entitlement_tokens=["eltok"],
+                                channel_visibility=["elchan"],
+                                embargo_until=datetime(2003, 3, 3, tzinfo=UTC),
+                                state_restrictions=["elstate"],
+                                country_of_origin="elcountry"),
+        images=[Image(url="imurl", role="hero", variant_axis_value="imaxis",
+                      alt_text="imalt")],
+        merchandising=Merchandising(badges=["mdbadge"], manual_boost=1.23,
+                                    pinned_for_queries=["mdpin"],
+                                    buried_for_queries=["mdbury"]),
+        signals=Signals(views_30d=7777, purchases_30d=8888, rating_avg=4.51,
+                        rating_bayesian=4.42, rating_count=9999),
+        relationships=Relationships(parent_id="rlparent", children=["rlchild"],
+                                    bundle_components=["rlbundle"],
+                                    accessories=["rlacc"],
+                                    substitutes=["rlsub"], replaced_by="rlrepl"),
+        derived=Derived(text_vector=[0.1] * 384, image_vector=[0.1] * 384,
+                        auto_tags=["dvtag"], completeness_score=0.91),
+        meta=Meta(content_hash="mtchash", media_hash="mtmhash",
+                  enrichment={"mtenrichk": "mtenrichv"},
+                  provenance={"mtprovk": "mtprovv"}),
     )
 
 
@@ -123,6 +154,13 @@ def solr_fields() -> dict[str, dict]:
             for f in json.load(r).get(kind.replace("dynamicfields", "dynamicFields"), []):
                 out[f["name"]] = f
     return out
+
+
+def solr_fieldtypes() -> dict[str, dict]:
+    """The other half of the schema. Field flags are inherited from the
+    fieldType, and `/schema/fields` does not tell you so."""
+    with urllib.request.urlopen(f"{SOLR}/schema/fieldtypes?wt=json", timeout=60) as r:
+        return {ft["name"]: ft for ft in json.load(r)["fieldTypes"]}
 
 
 def resolve(name: str, schema: dict[str, dict]) -> dict | None:
@@ -167,45 +205,58 @@ def value_at(model, path: str):
     return cur
 
 
-def _survives(value, emitted_values: set[str]) -> bool:
-    """Did this value reach the emitted document under ANY field name?"""
-    if isinstance(value, dict):
-        return any(str(v) in emitted_values for v in value.values())
+def _is_boolean(value) -> bool:
+    """A list of bools counts too: the leaf carries no more information than
+    one bool does."""
     if isinstance(value, list):
-        return any(str(v) in emitted_values for v in value)
-    return str(value) in emitted_values
+        return bool(value) and all(isinstance(v, bool) for v in value)
+    return isinstance(value, bool)
 
 
-def main() -> int:
-    doc = fully_populated_cpd()
-    emitted = cpd_to_solr_doc(doc)
-    schema = solr_fields()
+def _survives(value, emitted_values: set[str], emitted_keys: set[str],
+              leaf_name: str = "") -> bool:
+    """Did this value reach the emitted document, as a value OR inside a field
+    name?
 
-    rows, missing = [], []
-    for name in sorted(emitted):
-        spec = resolve(name, schema)
-        if spec is None:
-            rows.append((name, "🔴 NO SCHEMA FIELD", "-", "-", "-"))
-            continue
-        rows.append((
-            name,
-            spec.get("type", "?"),
-            "yes" if spec.get("indexed") else "**no**",
-            "yes" if spec.get("stored") else "no",
-            "yes" if spec.get("docValues") else "no",
-        ))
+    Both halves are needed. `availability.status` survives as the VALUE of
+    `availability_s`; `attributes[].key` survives as part of the NAME
+    `attr_s_colour` and can never appear as a value. An earlier version checked
+    names only and reported three surviving fields as dropped; checking values
+    only reported two dropped fields as surviving.
 
-    # The important half: model fields that never reach Solr at all.
-    #
-    # Matched by VALUE, not by name. A first attempt compared leaf names against
-    # the emitted keys and reported `prices[].list_price`, `availability.status`
-    # and `taxonomy.position_in_category` as dropped -- all three DO reach the
-    # index, under the renamed fields `price_grp_f_*`, `availability_s` and
-    # `pos_i_*`. A tool that produces plausible-but-wrong claims is the exact
-    # thing this file exists to eliminate, so it compares values instead: every
-    # field in the fixture carries a sentinel, and a sentinel that appears
-    # anywhere in the emitted document proves the field survived.
-    emitted_values = set()
+    🔴 BOOLEANS ARE DECIDED BY NAME, NEVER BY VALUE. A bool carries no
+    identifying information -- there are two of them and this document emits
+    both (`attr_b_boxed` is True, `exclude_from_search_b` is False), so EVERY
+    boolean leaf matched something and was reported as reaching the index.
+    Three did not: `attributes[].is_variant_axis`, `.facetable` and
+    `.searchable` are authored by a merchandiser and thrown away by the mapper,
+    which is exactly the defect class this file exists to catch. It had been
+    hiding them since the day it was written.
+    """
+    if _is_boolean(value):
+        return any(leaf_name and leaf_name in key for key in emitted_keys)
+
+    items = (list(value.values()) if isinstance(value, dict)
+             else value if isinstance(value, list) else [value])
+    for item in items:
+        text = str(item)
+        if text in emitted_values or any(text in k for k in emitted_keys):
+            return True
+    # A dict's KEYS can be encoded in field names too: position_in_category
+    # becomes pos_i_<category>, and a price group becomes price_grp_f_<group>.
+    if isinstance(value, dict):
+        return any(str(k) in name for k in value for name in emitted_keys)
+    return False
+
+
+def dropped_paths(doc: CPD, emitted: dict) -> set[str]:
+    """Every model field that does not reach the index, by any route.
+
+    Extracted so `tests/test_capability_manifest.py` asserts on the SAME logic
+    the document is generated from. It previously kept its own copy, which is a
+    guard that can drift away from the thing it guards.
+    """
+    values: set[str] = set()
 
     def collect(v):
         if isinstance(v, dict):
@@ -215,18 +266,47 @@ def main() -> int:
             for x in v:
                 collect(x)
         else:
-            emitted_values.add(str(v))
+            values.add(str(v))
 
     collect(emitted)
+    keys = set(emitted)
 
+    out = set()
     for path in leaf_paths(doc):
         if path.split(".")[-1].replace("[]", "") in ("text_vector", "image_vector"):
-            continue  # vectors are checked by key, they are far too large to scan
+            continue  # vectors are checked by key; far too large to scan
         value = value_at(doc, path)
         if value in (None, [], {}, ""):
             continue  # nothing was supplied, so nothing can be said
-        if not _survives(value, emitted_values):
-            missing.append(path)
+        leaf_name = path.split(".")[-1].replace("[]", "")
+        if not _survives(value, values, keys, leaf_name):
+            out.add(path)
+    return out
+
+
+def main() -> int:
+    doc = fully_populated_cpd()
+    emitted = cpd_to_solr_doc(doc)
+    schema = solr_fields()
+    types = solr_fieldtypes()
+
+    rows = []
+    for name in sorted(emitted):
+        spec = resolve(name, schema)
+        if spec is None:
+            rows.append((name, "🔴 NO SCHEMA FIELD", "-", "-", "-"))
+            continue
+        rows.append((
+            name,
+            spec.get("type", "?"),
+            "yes" if effective(spec, types, "indexed") else "**no**",
+            "yes" if effective(spec, types, "stored") else "no",
+            "yes" if effective(spec, types, "docValues") else "no",
+        ))
+
+    # The important half: model fields that never reach Solr at all. See
+    # dropped_paths() for why survival is judged by value AND by field name.
+    missing = sorted(dropped_paths(doc, emitted))
 
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     lines = [
