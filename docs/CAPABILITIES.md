@@ -113,6 +113,7 @@ supported it is underneath.
 |---|---|
 | `entitlement_tokens` | `*required*` |
 | `facet_fields` | `—` |
+| `filters` | `*required*` |
 | `locale` | `en-US` |
 | `match_mode` | `all_partial` |
 | `nav_state` | `*required*` |
