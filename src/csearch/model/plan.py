@@ -130,6 +130,12 @@ class RetrievalPlan(BaseModel):
     elevate_ids: list[str] = Field(default_factory=list)
     exclude_ids: list[str] = Field(default_factory=list)
     boosts: list[Boost] = Field(default_factory=list)
+    # 🔴 A merchandiser's exclusion. Default False means EXCLUDED, so a plan
+    # built without thinking about it is safe -- the same shape as
+    # PageResolver.resolve(include_drafts=False), and for the same reason: a
+    # shopper must never reach what a merchandiser hid, and exactly one caller
+    # (the workbench preview) is allowed to opt in.
+    include_excluded: bool = False
     start: int = 0
     rows: int = 24
 

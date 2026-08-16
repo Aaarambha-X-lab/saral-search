@@ -344,6 +344,18 @@ class SolrAdapter:
             )
 
         fqs = [self._filter_to_fq(f) for f in plan.filters]
+        if not plan.include_excluded:
+            # MEASURED 2026-08-16: this filter did not exist. exclude_from_search_b
+            # was mapped, indexed "because it is filtered on", and given docValues
+            # so an atomic update could not destroy it -- and nothing filtered on
+            # it, so a product the merchandiser hid was returned by search. The
+            # schema comment names that exact symptom as the reason the field
+            # exists; the mapping half was fixed and the query half was not.
+            #
+            # NEGATIVE, not `:false`. A document written before the field existed
+            # has no value, and `exclude_from_search_b:false` would drop it --
+            # treating "unmarked" as "excluded" and emptying an older index.
+            fqs.append("-exclude_from_search_b:true")
         if plan.collapse:
             fqs.append(f"{{!collapse field={plan.collapse} nullPolicy=expand}}")
         if fqs:
