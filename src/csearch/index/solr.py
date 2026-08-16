@@ -4,6 +4,7 @@ import httpx
 
 from csearch.index.adapter import Hit, ResultSet
 from csearch.index.mapping import cpd_to_solr_doc
+from csearch.index.schema_flags import FieldFlags, resolve_flags
 from csearch.model.document import CPD
 from csearch.model.plan import Filter, LexicalStrategy, RetrievalPlan, VectorStrategy
 
@@ -20,6 +21,29 @@ class SortRerankConflictError(ValueError):
     (Phase 2), because the alternative is a caller believing their ranking
     applied when it did not.
     """
+
+
+class NotInPlaceUpdatableError(RuntimeError):
+    """A fast-lane patch named a field Solr cannot update in place.
+
+    Solr only performs an in-place update when EVERY target field is
+    docValues-only. Given anything else it reconstructs the document from the
+    index, and any field that is indexed with neither stored nor docValues is
+    silently dropped in the process -- here that is `title_es`, `brand_text`,
+    `attr_t_*` and `exclude_from_search_b`.
+
+    Refusing is the only safe answer, because the damage lands on fields the
+    caller never mentioned and so cannot be noticed at the call site. Losing
+    `exclude_from_search_b` un-hides a product a merchandiser deliberately
+    excluded, with a 200 and no log line.
+    """
+
+
+# Named in the error message. These are the fields that a document
+# reconstruction destroys, which is what makes a refused patch worth refusing.
+_DESTROYED_BY_RECONSTRUCTION = (
+    "title_es", "brand_text", "attr_t_*", "exclude_from_search_b",
+)
 
 
 class SolrAdapter:
@@ -49,6 +73,9 @@ class SolrAdapter:
         # Recorded so /health and a test can assert credentials are in use
         # without reading them back out of the client.
         self.authenticated = auth is not None
+        # Filled on the first patch(). None rather than {} so an empty schema
+        # cannot be mistaken for a cached one.
+        self._flags: dict[str, FieldFlags] | None = None
 
     # ---------- write ----------
 
@@ -58,10 +85,52 @@ class SolrAdapter:
         r.raise_for_status()
 
     def patch(self, doc_id: str, fields: dict[str, Any], collection: str) -> None:
-        """Fast lane. Uses Solr atomic 'set' on docValues-only fields."""
+        """Fast lane. In-place atomic 'set' on docValues-only fields.
+
+        This docstring used to promise the constraint and enforce nothing. See
+        NotInPlaceUpdatableError for what a non-in-place update destroys.
+        """
+        flags = self._field_flags(collection)
+        # An unknown field fails CLOSED: assume the worst shape rather than let
+        # a typo'd name reconstruct the document.
+        unknown = FieldFlags(indexed=True, stored=True, doc_values=False)
+        refused = [
+            name for name in fields
+            if not flags.get(name, unknown).in_place_updatable
+        ]
+        if refused:
+            raise NotInPlaceUpdatableError(
+                f"cannot patch {sorted(refused)} in place on {collection}: a "
+                "field that is indexed, stored, or absent from the schema forces "
+                "Solr to reconstruct the whole document, which silently drops "
+                "every field it cannot read back "
+                f"({', '.join(_DESTROYED_BY_RECONSTRUCTION)}). Write these "
+                "through the catalogue lane instead."
+            )
+
         atomic = {"id": doc_id, **{k: {"set": v} for k, v in fields.items()}}
         r = self._client.post(f"{self._base}/{collection}/update", json=[atomic])
         r.raise_for_status()
+
+    def _field_flags(self, collection: str) -> dict[str, FieldFlags]:
+        """Effective flags for every field, fetched once per adapter.
+
+        Cached because the fast lane is the hot path -- a schema round trip per
+        inventory tick would be its own outage. The schema only changes through
+        push-solr-config.sh, which is followed by a restart.
+        """
+        if self._flags is None:
+            self._flags = self._fetch_field_flags(collection)
+        return self._flags
+
+    def _fetch_field_flags(self, collection: str) -> dict[str, FieldFlags]:
+        base = f"{self._base}/{collection}/schema"
+        fields = self._client.get(f"{base}/fields?wt=json").json()["fields"]
+        types = {
+            ft["name"]: ft
+            for ft in self._client.get(f"{base}/fieldtypes?wt=json").json()["fieldTypes"]
+        }
+        return {f["name"]: resolve_flags(f, types) for f in fields}
 
     def delete(self, doc_ids: list[str], collection: str) -> None:
         r = self._client.post(

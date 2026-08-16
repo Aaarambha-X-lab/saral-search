@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from gen_capability_manifest import SOLR, solr_fields, solr_fieldtypes  # noqa: E402
 
-from csearch.index.schema_flags import effective  # noqa: E402
+from csearch.index.schema_flags import effective, resolve_flags  # noqa: E402
 
 pytestmark = pytest.mark.live
 
@@ -79,3 +79,20 @@ def test_string_fields_inherit_docvalues(solr_url):
             f"{name} must report docValues=True -- it is a string field and "
             "<fieldType name='string'> sets docValues='true'"
         )
+
+
+def test_the_merchandiser_hard_filter_survives_an_atomic_update(solr_url):
+    """exclude_from_search_b is how a merchandiser takes a product out of
+    search. If an atomic update drops it, the product comes BACK, silently.
+
+    BoolField sets no docValues, so this field must set it itself. The three
+    other exposed fields are TextFields, which cannot have docValues at all --
+    for those the guard in SolrAdapter.patch() is the only protection, and Lane C
+    will have to make them stored=true before it can use atomic updates.
+    """
+    schema, types = solr_fields(), solr_fieldtypes()
+    flags = resolve_flags(schema["exclude_from_search_b"], types)
+    assert flags.survives_reconstruction, (
+        "exclude_from_search_b is indexed with neither stored nor docValues, so "
+        "any atomic update on this document silently un-hides the product"
+    )

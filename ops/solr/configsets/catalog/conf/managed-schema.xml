@@ -109,7 +109,14 @@
        manual_boost_f is sort/boost only, so docValues is enough. -->
   <field name="badges"                type="string"  indexed="true"  stored="true"  multiValued="true"/>
   <field name="manual_boost_f"        type="pfloat"  indexed="false" stored="false" docValues="true" default="1.0"/>
-  <field name="exclude_from_search_b" type="boolean" indexed="true"  stored="false" default="false"/>
+  <!-- docValues so the field survives a document reconstruction. BoolField sets
+       no docValues of its own, so an atomic update on this document used to drop
+       the flag and silently un-hide a product a merchandiser had excluded. It
+       stays indexed (it is filtered on) and therefore is NOT in-place updatable;
+       docValues here buys survival, not speed. title_es, brand_text and attr_t_*
+       are TextFields and cannot take docValues at all, so for those the guard in
+       SolrAdapter.patch() is the only protection. -->
+  <field name="exclude_from_search_b" type="boolean" indexed="true"  stored="false" docValues="true" default="false"/>
   <field name="availability_s" type="string" indexed="true"  stored="true"/>
 
   <!-- ===== vectors: MUST be stored, or atomic updates destroy them ===== -->
