@@ -30,6 +30,12 @@ FORBIDDEN = {
     # is: attribute policy that imported Solr would die on an engine swap. Only
     # its store and table may speak SQL.
     "registry": ("csearch.index", "csearch.query", "httpx", "sqlalchemy"),
+    # The migration instruments read another vendor's configuration and emit OUR
+    # models. They must not reach the engine or the database: an importer that
+    # could write directly is an importer whose coverage report can disagree
+    # with what it actually did.
+    "migrate": ("csearch.index", "csearch.query", "csearch.fragments",
+                "httpx", "sqlalchemy"),
     # nav/ is pure computation over facet counts. It has NO exemptions below,
     # and if one ever seems necessary the design has gone wrong.
     "nav": ("csearch.index", "csearch.fragments", "csearch.query", "sqlalchemy", "httpx"),

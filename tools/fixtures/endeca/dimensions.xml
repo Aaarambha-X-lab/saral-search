@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DIMENSIONS>
+  <DIMENSION NAME="Colour" ID="10">
+    <DIMENSION_NODE>
+      <DIMENSION_VALUE NAME="Navy" ID="101"/>
+      <DIMENSION_VALUE NAME="Charcoal" ID="102"/>
+      <DIMENSION_VALUE NAME="Bone" ID="103"/>
+    </DIMENSION_NODE>
+  </DIMENSION>
+  <DIMENSION NAME="Price Band" ID="20" TYPE="range">
+    <DIMENSION_NODE>
+      <DIMENSION_VALUE NAME="Under 50" ID="201"/>
+      <DIMENSION_VALUE NAME="50 to 100" ID="202"/>
+    </DIMENSION_NODE>
+  </DIMENSION>
+</DIMENSIONS>

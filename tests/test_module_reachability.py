@@ -12,7 +12,12 @@ FIELD reaches the index; this proves a MODULE reaches production.
 import ast
 import pathlib
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "csearch"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "csearch"
+# tools/ are real entry points an operator runs, so a module reached only from
+# one IS reachable -- ops/bin/*.sh invoke them. They are scanned as CALLERS and
+# not as modules, because a tool is the end of a chain rather than a link in it.
+TOOLS = ROOT / "tools"
 
 # Reached by import machinery, framework dispatch or a shell script rather than
 # by a Python caller. Each needs a reason, exactly like KNOWN_UNINDEXED.
@@ -49,7 +54,7 @@ def _imported_names(tree: ast.AST) -> set[str]:
 def test_every_module_is_reachable_from_production_code():
     modules = {_module_name(p): p for p in SRC.rglob("*.py")}
     referenced: set[str] = set()
-    for path in SRC.rglob("*.py"):
+    for path in [*SRC.rglob("*.py"), *TOOLS.glob("*.py")]:
         tree = ast.parse(path.read_text())
         for name in _imported_names(tree):
             if name != _module_name(path):
