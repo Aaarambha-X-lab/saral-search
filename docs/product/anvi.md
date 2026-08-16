@@ -413,13 +413,22 @@ localhost; the customer's proxy is the only public door. Because the customer
 holds all data, Anvi is not a processor under GDPR or DPDP — a meaningful legal
 simplification for a regulated retailer.
 
-> **The honest gap.** The current deployment is a single Solr node, a single
-> shard, and no replication.
+**Multiple nodes, each rebuilt from Postgres.** `add-search-node.sh` pushes the
+validated configset, projects every document, and refuses to report success
+unless the new node holds the same count as an existing one. A parity test then
+asserts the nodes return the same results **in the same order** — which caught a
+real defect: two nodes with identical documents and identical scores ranked ties
+differently, because Lucene orders equal scores by insertion order. Behind a load
+balancer that is a shopper seeing a product twice on page 2.
+
+> **The honest gap, narrowed but not closed.** Adding a node is a command
+> somebody runs, and routing between nodes is the customer's load balancer.
+> There is no automatic failover and no automatic replacement. `ops/HA.md` is
+> the contract a proxy has to satisfy, not a proxy.
 >
-> This matters more than anything else on the roadmap, and it matters *because
-> of the positioning*. Endeca's MDEX had a reputation for reliability. Replacing
-> it with an unreplicated single node is a proposal a search architect should
-> refuse — and we would rather say so here than in a proof-of-concept.
+> The reason to say so rather than write "highly available": Endeca's MDEX had a
+> reputation for reliability, and we would rather name what an operator still
+> has to do here than have them find it in a proof-of-concept.
 
 
 **The intended path is not SolrCloud.** Postgres is the source of truth and the

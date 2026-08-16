@@ -40,6 +40,13 @@ class NotInPlaceUpdatableError(RuntimeError):
     """
 
 
+# The uniqueKey, appended LAST to every sort. `id` is unique and stable across a
+# rebuild, so it is the only field that makes ranking reproducible on every node.
+# Appended alone rather than with `score desc`, because a sort stack usually ends
+# with score already and duplicating it produces "score desc,score desc,id asc".
+_TIE_BREAK = "id asc"
+
+
 # Named in the error message. These are the fields that a document
 # reconstruction destroys, which is what makes a refused patch worth refusing.
 _DESTROYED_BY_RECONSTRUCTION = (
@@ -319,9 +326,26 @@ class SolrAdapter:
                     "application-layer fusion (Phase 2)."
                 )
             params["sort"] = ",".join(
-                f"{self._SORT_FIELD.get(c.module) or c.field} {c.direction}"
-                for c in plan.sort_stack
+                [f"{self._SORT_FIELD.get(c.module) or c.field} {c.direction}"
+                 for c in plan.sort_stack] + [_TIE_BREAK]
             )
+        elif not (vector and vector.vector):
+            # 🔴 A DETERMINISTIC tie-break, so two nodes rank identically.
+            #
+            # Without it Lucene orders equal-scoring documents by internal
+            # docid, which depends on the order they were INDEXED. Two nodes
+            # each rebuilt from Postgres hold the same documents with the same
+            # scores and still disagree -- MEASURED 2026-08-16 across two live
+            # nodes: identical hits at ranks 1-3 for "bathroom fan" and ranks
+            # 4 and 5 swapped.
+            #
+            # Behind a load balancer that is a shopper seeing a product twice on
+            # page 2 and never on page 3, and it cannot reproduce on one node.
+            #
+            # Skipped when a kNN rerank is active: Solr keeps the rerank and
+            # silently DISCARDS the sort, so adding one there would buy nothing
+            # and hide the conflict SortRerankConflictError exists to surface.
+            params["sort"] = f"score desc,{_TIE_BREAK}"
 
         # QueryElevationComponent. solrconfig records the trap: elevateIds and
         # forceElevation do NOTHING unless the component is declared AND listed
