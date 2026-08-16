@@ -120,6 +120,18 @@ class FeedBatch(BaseModel):
     records: list[FeedRecord]
 
 
+class SuggestItem(BaseModel):
+    text: str
+    doc_id: str
+
+
+class SuggestResponse(BaseModel):
+    """`suggestions` is always present, even when empty. A storefront that has
+    to distinguish "no key" from "no matches" will get it wrong."""
+
+    suggestions: list[SuggestItem]
+
+
 class PriceRecord(BaseModel):
     """One fast-lane update.
 

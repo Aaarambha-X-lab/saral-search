@@ -36,6 +36,7 @@ NO_TENANT_DATA = {
 # deleting the entry is caught by test_every_claimed_route_has_a_real_test.
 ISOLATION_TESTED = {
     ("POST", "/search"): "test_search_never_returns_another_tenants_documents",
+    ("GET", "/suggest"): "test_suggestions_never_cross_a_tenant_boundary",
     ("GET", "/pages"): "test_pages_are_isolated",
     ("PUT", "/pages"): "test_a_page_write_lands_in_the_CALLERS_tenant",
     ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
@@ -374,3 +375,24 @@ def test_a_relation_event_only_reaches_the_CALLERS_bundles(client, rival_client,
     assert rival.json()["bundles_patched"] == 0, (
         "the rival tenant patched a bundle it does not own"
     )
+
+
+def test_suggestions_never_cross_a_tenant_boundary(client, rival_client,
+                                                   suggest_catalogue):
+    """Autocomplete is a SECOND retrieval path, so it is a second place trap #8
+    can happen: two tenants sharing a site_id and seeing each other's products.
+
+    The fixture puts "Quixotic Rival Widget" in tenant `rival` and two Quixotic
+    products in `acme`, so a suggester that forgot the tenant filter would
+    return the rival's product to both.
+    """
+    mine = {s["text"] for s in client.get(
+        "/suggest", params={"q": "quixo"}).json()["suggestions"]}
+    theirs = {s["text"] for s in rival_client.get(
+        "/suggest", params={"q": "quixo"}).json()["suggestions"]}
+
+    assert mine, "the fixture produced no suggestions, so this proves nothing"
+    assert not (mine & theirs), (
+        f"both tenants were offered the same products: {mine & theirs}"
+    )
+    assert not any("Rival" in t for t in mine)

@@ -108,6 +108,39 @@ def _product(sku: str, title: str) -> CPD:
     )
 
 
+def _suggest_product(tenant: str, sku: str, title: str,
+                     excluded: bool = False) -> CPD:
+    """A product for the autocomplete tests, in two tenants and with one the
+    merchandiser hid -- the two boundaries a second retrieval path can leak."""
+    from csearch.model.document import Merchandising
+
+    return CPD(
+        identity=Identity(record_type=RecordType.SIMPLE, product_id=sku, sku=sku),
+        scope=Scope(tenant_id=tenant, site_id="US", catalog_id="master",
+                    locale="en-US"),
+        content=Content(title={"en-US": title}, brand="Generic"),
+        merchandising=Merchandising(exclude_from_search=excluded),
+    )
+
+
+@pytest.fixture()
+def suggest_catalogue(services):
+    adapter = services.adapter
+    adapter.delete_by_query(COLLECTION, "*:*")
+    adapter.upsert(
+        [
+            _suggest_product("acme", "Q1", "Quixotic Ceiling Fan"),
+            _suggest_product("acme", "Q2", "Quixotic Hidden Prototype",
+                             excluded=True),
+            _suggest_product("rival", "Q3", "Quixotic Rival Widget"),
+        ],
+        COLLECTION,
+    )
+    adapter.commit(COLLECTION)
+    yield
+    adapter.delete_by_query(COLLECTION, "*:*")
+
+
 @pytest.fixture()
 def seeded(services):
     adapter = services.adapter

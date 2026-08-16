@@ -210,6 +210,12 @@ class Services:
                 BundleDependencyStore(self.engine), tenant_id)
         return self._relation_lanes[tenant_id]
 
+    def suggester(self):
+        """Uncached: it holds no state, and the adapter it wraps is shared."""
+        from csearch.query.suggest import Suggester
+
+        return Suggester(self.adapter, self.settings.collection)
+
     def vocabulary(self) -> Vocabulary:
         """Spelling vocabulary, read from the index.
 

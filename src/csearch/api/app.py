@@ -3,7 +3,7 @@ import pathlib
 import time
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy import inspect, text
 
@@ -20,6 +20,8 @@ from csearch.api.schemas import (
     SearchRequest,
     SearchResponse,
     SubjectRequest,
+    SuggestItem,
+    SuggestResponse,
     SynonymRequest,
 )
 from csearch.audit.model import Actor
@@ -339,6 +341,36 @@ def create_app() -> FastAPI:
         )
 
     # ---------- merchandiser API ----------
+
+    @app.get("/suggest", response_model=SuggestResponse)
+    def suggest(
+        q: str,
+        who: Annotated[Principal, Depends(searcher)],
+        site_id: str | None = None,
+        entitlement_tokens: Annotated[list[str] | None, Query()] = None,
+        limit: int = 8,
+    ) -> SuggestResponse:
+        """Autocomplete.
+
+        Requires `search`, not `admin`: a storefront holds `search` alone and is
+        exactly who calls this.
+
+        The TENANT comes from the credential and cannot be named in the request,
+        as everywhere else. Entitlements come from the REQUEST, matching
+        /search -- the storefront knows which contract group the signed-in
+        shopper belongs to, and the key does not.
+        """
+        check_site(who, site_id)
+        items = services().suggester().suggest(
+            q,
+            tenant_id=who.tenant_id,
+            entitlement_tokens=list(entitlement_tokens or ["public"]),
+            site_id=site_id,
+            limit=limit,
+        )
+        return SuggestResponse(
+            suggestions=[SuggestItem(text=i.text, doc_id=i.doc_id) for i in items]
+        )
 
     @app.put("/rules/{rule_id}", status_code=204)
     def put_rule(
