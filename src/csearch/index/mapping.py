@@ -3,6 +3,7 @@ import re
 from typing import Any
 
 from csearch.model.document import CPD
+from csearch.registry.model import AttributePolicy
 
 _LOCALE_SUFFIX = {"en-US": "en", "en": "en", "es-US": "es", "es": "es"}
 
@@ -38,11 +39,19 @@ def _attr_field(key: str, value: Any) -> str:
     return f"attr_s_{key}"
 
 
-def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
+def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str, Any]:
     """Strategy D: only fields used to filter, facet, sort or match are indexed.
 
-    Display-only content (long_desc, marketing copy, per-currency display prices)
-    is deliberately excluded and hydrated at read time.
+    Display-only content (marketing copy, per-currency display prices) is
+    deliberately excluded and hydrated at read time.
+
+    `policy` is Lane A step 8 resolved for THIS product: the registry's answer to
+    which attributes apply and how. Passing None keeps the pre-registry
+    behaviour -- every attribute projected, typed by its Python value -- which is
+    what the feed does until a tenant has a registry. That fallback is
+    deliberate and NOT a silent default: `attributes_projected_by` records which
+    path ran, so "the registry is not wired up" can never look like "the
+    registry says project everything".
     """
     out: dict[str, Any] = {
         "id": doc.doc_id,
@@ -107,8 +116,25 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
     for cat_id, position in doc.taxonomy.position_in_category.items():
         out[f"pos_i_{cat_id}"] = position
 
+    # Lane A step 11: policy-driven mapping. Before this, `Attribute.facetable`,
+    # `.searchable` and `.is_variant_axis` were authored by a merchandiser and
+    # read by NOTHING -- marking an attribute non-facetable changed nothing
+    # anywhere, and the capability manifest wrongly reported all three as
+    # reaching the index.
     for attr in doc.attributes:
-        out[_attr_field(attr.key, attr.value)] = attr.value
+        definition = policy.for_key(attr.key) if policy else None
+        if policy is not None:
+            if definition is None:
+                continue  # not in the registry for this product type: not projected
+            if definition.projection == "excluded":
+                # 🔴 The scale rule, enforced. An attribute whose per-value
+                # projection would explode the field count opts out here rather
+                # than in a code review nobody runs.
+                continue
+            out[definition.solr_field] = attr.value
+        else:
+            out[_attr_field(attr.key, attr.value)] = attr.value
+    out["attributes_projected_by"] = "registry" if policy is not None else "value_type"
 
     for price in doc.prices:
         effective = price.sale_price or price.list_price
@@ -125,6 +151,12 @@ def cpd_to_solr_doc(doc: CPD) -> dict[str, Any]:
     currencies = sorted({p.currency for p in doc.prices if p.currency})
     if currencies:
         out["currency"] = currencies
+
+    # No default: an absent rank must sort as unranked, not as first.
+    if doc.relationships.variant_rank is not None:
+        out["variant_rank_i"] = doc.relationships.variant_rank
+    if doc.relationships.parent_rep_score is not None:
+        out["parent_rep_score_f"] = doc.relationships.parent_rep_score
 
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian

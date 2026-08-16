@@ -4,7 +4,7 @@ import httpx
 
 from csearch.index.adapter import Hit, ResultSet
 from csearch.index.mapping import cpd_to_solr_doc
-from csearch.index.schema_flags import FieldFlags, resolve_flags
+from csearch.index.schema_flags import FieldFlags, resolve_flags, resolve_spec
 from csearch.model.document import CPD
 from csearch.model.plan import Filter, LexicalStrategy, RetrievalPlan, VectorStrategy
 
@@ -75,7 +75,7 @@ class SolrAdapter:
         self.authenticated = auth is not None
         # Filled on the first patch(). None rather than {} so an empty schema
         # cannot be mistaken for a cached one.
-        self._flags: dict[str, FieldFlags] | None = None
+        self._flags: tuple[dict, dict, dict] | None = None
 
     # ---------- write ----------
 
@@ -90,14 +90,16 @@ class SolrAdapter:
         This docstring used to promise the constraint and enforce nothing. See
         NotInPlaceUpdatableError for what a non-in-place update destroys.
         """
-        flags = self._field_flags(collection)
+        concrete, dynamic, types = self._field_flags(collection)
         # An unknown field fails CLOSED: assume the worst shape rather than let
         # a typo'd name reconstruct the document.
         unknown = FieldFlags(indexed=True, stored=True, doc_values=False)
-        refused = [
-            name for name in fields
-            if not flags.get(name, unknown).in_place_updatable
-        ]
+
+        def flags_for(name: str) -> FieldFlags:
+            spec = resolve_spec(name, concrete, dynamic)
+            return resolve_flags(spec, types) if spec else unknown
+
+        refused = [name for name in fields if not flags_for(name).in_place_updatable]
         if refused:
             raise NotInPlaceUpdatableError(
                 f"cannot patch {sorted(refused)} in place on {collection}: a "
@@ -112,25 +114,67 @@ class SolrAdapter:
         r = self._client.post(f"{self._base}/{collection}/update", json=[atomic])
         r.raise_for_status()
 
-    def _field_flags(self, collection: str) -> dict[str, FieldFlags]:
-        """Effective flags for every field, fetched once per adapter.
+    def atomic_update(self, doc_id: str, fields: dict[str, Any],
+                      collection: str) -> None:
+        """Lane C. A FULL atomic update: Solr reconstructs the document.
+
+        Distinct from patch() on purpose. patch() is the fast lane and refuses
+        anything that would trigger a reconstruction; this one triggers it
+        deliberately, because a relation field such as availability_s is indexed
+        and cannot be written any other way.
+
+        The guard here is different too: not "is this field in-place updatable"
+        but "would this reconstruction destroy anything". Every field in the
+        schema must be readable back -- stored or docValues -- or the update
+        silently drops it. Before 2026-08-16 four fields failed that test, which
+        is why this method did not exist.
+        """
+        concrete, dynamic, types = self._field_flags(collection)
+        casualties = sorted(
+            name for name, spec in concrete.items()
+            if not resolve_flags(spec, types).survives_reconstruction
+        )
+        if casualties:
+            raise NotInPlaceUpdatableError(
+                f"refusing an atomic update on {collection}: {casualties} are "
+                "indexed with neither stored nor docValues, so Solr cannot read "
+                "them back and would silently drop them from every document "
+                "this touches. Make them stored first."
+            )
+
+        atomic = {"id": doc_id, **{k: {"set": v} for k, v in fields.items()}}
+        r = self._client.post(f"{self._base}/{collection}/update", json=[atomic])
+        r.raise_for_status()
+
+    def _field_flags(self, collection: str):
+        """(concrete fields, dynamic patterns, field types), fetched once.
 
         Cached because the fast lane is the hot path -- a schema round trip per
         inventory tick would be its own outage. The schema only changes through
         push-solr-config.sh, which is followed by a restart.
+
+        Dynamic patterns are fetched separately and kept separate: price_grp_f_*
+        and every attr_* exist only as patterns, so a guard that consults
+        concrete fields alone refuses the whole fast lane.
         """
         if self._flags is None:
-            self._flags = self._fetch_field_flags(collection)
+            base = f"{self._base}/{collection}/schema"
+            concrete = {
+                f["name"]: f
+                for f in self._client.get(f"{base}/fields?wt=json").json()["fields"]
+            }
+            dynamic = {
+                f["name"]: f
+                for f in self._client.get(
+                    f"{base}/dynamicfields?wt=json").json()["dynamicFields"]
+            }
+            types = {
+                ft["name"]: ft
+                for ft in self._client.get(
+                    f"{base}/fieldtypes?wt=json").json()["fieldTypes"]
+            }
+            self._flags = (concrete, dynamic, types)
         return self._flags
-
-    def _fetch_field_flags(self, collection: str) -> dict[str, FieldFlags]:
-        base = f"{self._base}/{collection}/schema"
-        fields = self._client.get(f"{base}/fields?wt=json").json()["fields"]
-        types = {
-            ft["name"]: ft
-            for ft in self._client.get(f"{base}/fieldtypes?wt=json").json()["fieldTypes"]
-        }
-        return {f["name"]: resolve_flags(f, types) for f in fields}
 
     def delete(self, doc_ids: list[str], collection: str) -> None:
         r = self._client.post(

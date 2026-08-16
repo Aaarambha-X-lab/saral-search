@@ -117,6 +117,14 @@
   <field name="rating_bayes_f" type="pfloat" indexed="true"  stored="false" docValues="true"/>
   <field name="views_30d_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
 
+  <!-- Variant grouping. Sort-only, so docValues alone is enough, and that also
+       keeps them in-place updatable. parent_rep_score_f is recomputed whenever
+       ANY sibling's score changes; if that cost a document reconstruction, one
+       variant's change would rewrite the whole group, which is precisely the
+       write amplification variant-as-document was chosen to avoid. -->
+  <field name="variant_rank_i"     type="pint"   indexed="false" stored="false" docValues="true"/>
+  <field name="parent_rep_score_f" type="pfloat" indexed="false" stored="false" docValues="true"/>
+
   <!-- Endeca ranking-stack modules. Both are sort-only, so docValues without
        indexing is enough. default="0" matters: sorting on a field missing from
        some documents leaves them in an undefined position, which would make the
@@ -156,6 +164,12 @@
        docValues here is pure disk and heap. -->
   <field name="display_min_s" type="string" indexed="false" stored="true"  docValues="false"/>
   <field name="content_hash"  type="string" indexed="true"  stored="true"  docValues="false"/>
+
+  <!-- Which path projected this document's attributes: "registry" or
+       "value_type". Without it, a tenant with no registry looks identical to a
+       tenant whose registry says project everything, and "the wiring is
+       missing" reads as "the configuration is correct". -->
+  <field name="attributes_projected_by" type="string" indexed="true" stored="true" docValues="false"/>
 
   <!-- No copyField into brand_text: the document mapper populates brand_exact and
        brand_text explicitly. A copyField would append a second value to a

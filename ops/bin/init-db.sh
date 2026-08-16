@@ -27,6 +27,7 @@ import csearch.events.store  # noqa: F401  -- registers events on `metadata`
 import csearch.observe.querylog  # noqa: F401  -- registers query_log on `metadata`
 import csearch.audit.schema  # noqa: F401  -- registers audit_log on `metadata`
 import csearch.auth.schema  # noqa: F401  -- registers api_keys on `metadata`
+import csearch.registry.schema  # noqa: F401  -- registers attribute_registry
 import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `metadata`
 import csearch.experience.schema  # noqa: F401  -- registers pages on the same `metadata`
 

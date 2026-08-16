@@ -47,6 +47,7 @@ def db(engine):
     import csearch.events.store  # noqa: F401 -- registers `events`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
     import csearch.observe.querylog  # noqa: F401 -- registers `query_log`
+    import csearch.registry.schema  # noqa: F401 -- registers `attribute_registry`
     import csearch.rules.schema  # noqa: F401 -- registers `rules` + `synonyms`
     from csearch.fragments.schema import metadata
 

@@ -61,8 +61,13 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # posture but a different one.
 # `query_log` joins audit_log as optional: search must keep serving when
 # telemetry is unavailable, which is the whole point of recording it best-effort.
+# `attribute_registry` IS read on the search path, to resolve facets. It is
+# optional rather than required because the lookup is wrapped and falls back to
+# the built-in facet set: a tenant that has not configured a registry still gets
+# a working search. What must never happen is that failure being invisible, so
+# `facet_source` in diag.notes names which path answered.
 HEALTH_OPTIONAL_TABLES = frozenset(
-    {"orphan_fragments", "audit_log", "query_log", "events"}
+    {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry"}
 )
 
 
@@ -257,8 +262,31 @@ def create_app() -> FastAPI:
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows
         ctx.input.start = req.start
+        # Facets come from the REGISTRY, not from a Python default. The old
+        # default gave every tenant, every category and every product type
+        # brand, category and colour -- so a furniture category faceted colour
+        # and not material, and a merchandiser could not change it because it
+        # was a default_factory.
+        #
+        # Precedence: an explicit request wins (a storefront may know better for
+        # one call), then the registry, then the built-in set. The last is a
+        # FALLBACK for a tenant with no registry, not a default that outranks
+        # configuration -- `facet_source` in diag says which one answered, so
+        # "the registry is empty" cannot look like "the registry said this".
         if req.facet_fields is not None:
             ctx.input.facet_fields = list(req.facet_fields)
+            ctx.diag.notes["facet_source"] = "request"
+        else:
+            try:
+                configured = svc.registry.policy_for(who.tenant_id).facet_fields
+            except Exception as exc:  # noqa: BLE001 -- faceting must not fail a search
+                configured = []
+                ctx.diag.notes["facet_registry_error"] = str(exc)
+            if configured:
+                ctx.input.facet_fields = configured
+                ctx.diag.notes["facet_source"] = "registry"
+            else:
+                ctx.diag.notes["facet_source"] = "fallback_default"
 
         # Only embed when semantic search was asked for. The embedding costs
         # ~2.4 ms, which is small but not free, and a lexical-only deployment

@@ -17,6 +17,7 @@ still be sorted and faceted if it has docValues.
 | `attr_f_weight` | pfloat | yes | yes | yes |
 | `attr_i_size` | pint | yes | yes | yes |
 | `attr_s_colour` | string | yes | yes | yes |
+| `attributes_projected_by` | string | yes | yes | no |
 | `availability_s` | string | yes | yes | yes |
 | `badges` | string | yes | yes | yes |
 | `brand_exact` | string | yes | yes | yes |

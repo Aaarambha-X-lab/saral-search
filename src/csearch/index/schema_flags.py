@@ -58,6 +58,25 @@ class FieldFlags:
         return self.stored or self.doc_values
 
 
+def resolve_spec(name: str, fields: dict[str, dict],
+                 dynamic: dict[str, dict]) -> dict | None:
+    """The schema entry Solr will use for this field name.
+
+    Dynamic fields matter here, not as an edge case: `price_grp_f_trade` and
+    every `attr_*` exist ONLY as patterns. A resolver that checks concrete
+    fields alone reports them unknown, and a guard that fails closed on unknown
+    names then refuses the entire fast lane.
+    """
+    if name in fields:
+        return fields[name]
+    for pattern, spec in dynamic.items():
+        if pattern.startswith("*") and name.endswith(pattern[1:]):
+            return spec
+        if pattern.endswith("*") and name.startswith(pattern[:-1]):
+            return spec
+    return None
+
+
 def resolve_flags(spec: dict, types: dict[str, dict]) -> FieldFlags:
     indexed, stored, doc_values = (effective(spec, types, p) for p in _FLAGS)
     return FieldFlags(indexed=indexed, stored=stored, doc_values=doc_values)

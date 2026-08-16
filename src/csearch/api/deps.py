@@ -32,6 +32,7 @@ from csearch.query.stages.retrieve import RetrieveStage
 from csearch.query.stages.rules import RulesStage
 from csearch.query.stages.spell import SpellStage
 from csearch.query.stages.synonyms import SynonymStage
+from csearch.registry.store import AttributeRegistryStore
 from csearch.rules.store import RuleStore, SynonymStore
 
 _INSTANCE: "Services | None" = None
@@ -103,6 +104,7 @@ class Services:
         self.rate_limiter = RateLimiter(
             default_per_minute=self.settings.rate_limit_per_minute
         )
+        self.registry = AttributeRegistryStore(self.engine, audit=self.audit)
         self.rules = RuleStore(self.engine, audit=self.audit)
         self.synonyms = SynonymStore(self.engine, audit=self.audit)
         # Typed as the Protocol, not the class, so replacing the backing store
