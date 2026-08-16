@@ -23,17 +23,23 @@ measured, not estimated.
 from __future__ import annotations
 
 import json
-import math
+import pathlib
 import sys
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from csearch.registry.recommend import (  # noqa: E402
+    explain,
+    score_facet,
+)
+
 SOLR = "http://localhost:8983/solr/catalog_esci_v1"
 
-# Below this, a facet applies to too little of the set to be worth a slot.
-MIN_COVERAGE = 0.10
-# One value is no choice at all; hundreds is an unusable panel.
-MIN_VALUES, MAX_VALUES = 2, 40
+# MIN_COVERAGE, MIN_VALUES and MAX_VALUES come from csearch.registry.recommend:
+# a second copy here would let the CLI and the workbench disagree about what
+# they recommend, which is the one thing this feature cannot afford.
 
 
 def get(path: str, **params) -> dict:
@@ -54,65 +60,6 @@ def candidate_fields() -> dict[str, int]:
     return out
 
 
-def score(field: str, counts: list[tuple[str, int]], total: int) -> dict:
-    """Four terms, each of which can be said out loud."""
-    covered = sum(c for _, c in counts)
-    coverage = covered / total if total else 0.0
-    n = len(counts)
-
-    # Normalised entropy: 1.0 = perfectly even split, 0.0 = everything in one
-    # bucket. A facet where 95% of products share a value separates nothing.
-    balance = 0.0
-    if covered and n > 1:
-        h = -sum((c / covered) * math.log(c / covered) for _, c in counts if c)
-        balance = h / math.log(n)
-
-    # Clicking the median value should meaningfully reduce the set.
-    median = sorted(c for _, c in counts)[n // 2] if n else 0
-    selectivity = 1 - (median / covered) if covered else 0.0
-
-    # Too few values is no choice; too many is an unusable panel.
-    if n < MIN_VALUES:
-        size_fit = 0.0
-    elif n <= MAX_VALUES:
-        size_fit = 1.0
-    else:
-        # Gentle, because a searchable facet handles high cardinality fine.
-        size_fit = max(0.25, 1 - (n - MAX_VALUES) / 400)
-
-    return {
-        "field": field, "coverage": coverage, "values": n, "balance": balance,
-        "selectivity": selectivity, "size_fit": size_fit,
-        "score": coverage * balance * size_fit * (0.5 + 0.5 * selectivity),
-        "top": counts[:3],
-    }
-
-
-def reason(s: dict, total: int) -> str:
-    """The sentence a merchandiser reads instead of a black box."""
-    if s["coverage"] < MIN_COVERAGE:
-        return (f"only {s['coverage']:.0%} of products carry it — too few for a "
-                f"panel slot")
-    if s["values"] < MIN_VALUES:
-        return "every product shares one value, so it separates nothing"
-    if s["values"] > MAX_VALUES:
-        # NOT a rejection. A brand facet with 105 values is normal in commerce --
-        # you show the top ten and a search box. High cardinality picks the facet
-        # TYPE; it does not disqualify the attribute. The first version of this
-        # function said "unusable" while the score still recommended the field,
-        # so the number and the sentence disagreed -- the exact black-box
-        # failure this whole design exists to prevent.
-        return (f"{s['values']} values, present on {s['coverage']:.0%} — too many "
-                f"for a plain list: recommend a SEARCHABLE facet (top 10 + search)")
-    if s["balance"] < 0.35:
-        top, n = s["top"][0]
-        return (f"lopsided: '{top}' holds {n}/{total} on its own, so refining "
-                f"barely narrows anything")
-    return (f"present on {s['coverage']:.0%}, {s['values']} values, splits evenly "
-            f"(balance {s['balance']:.2f}), median refinement removes "
-            f"{s['selectivity']:.0%}")
-
-
 def main() -> int:
     q = sys.argv[1] if len(sys.argv) > 1 else "*:*"
     base = get("select", q=q, rows=0, defType="edismax" if q != "*:*" else "lucene",
@@ -131,28 +78,28 @@ def main() -> int:
         raw = get("select", **params)["facet_counts"]["facet_fields"][field]
         counts = [(raw[i], raw[i + 1]) for i in range(0, len(raw), 2)]
         if counts:
-            scored.append(score(field, counts, total))
+            scored.append(score_facet(field, counts, total))
 
-    scored.sort(key=lambda s: -s["score"])
+    scored.sort(key=lambda s: -s.score)
     hard_coded = {"brand_exact", "primary_category", "attr_s_color"}
 
     print("  RECOMMENDED")
     shown = 0
     for s in scored:
-        if s["score"] <= 0 or shown >= 8:
+        if s.score <= 0 or shown >= 8:
             break
-        mark = " (already in the hardcoded set)" if s["field"] in hard_coded else ""
-        kind = "searchable" if s["values"] > MAX_VALUES else "list"
-        print(f"    {s['score']:.3f}  {s['field']}  [{kind}]{mark}")
-        print(f"           {reason(s, total)}")
+        mark = " (already in the hardcoded set)" if s.field in hard_coded else ""
+        kind = s.facet_kind
+        print(f"    {s.score:.3f}  {s.field}  [{kind}]{mark}")
+        print(f"           {explain(s, total)}")
         shown += 1
 
     print("\n  NOT RECOMMENDED, and why")
-    for s in [x for x in scored if x["score"] <= 0][:5]:
-        print(f"    {s['field']}")
-        print(f"           {reason(s, total)}")
+    for s in [x for x in scored if x.score <= 0][:5]:
+        print(f"    {s.field}")
+        print(f"           {explain(s, total)}")
 
-    missed = hard_coded - {s["field"] for s in scored[:shown] if s["score"] > 0}
+    missed = hard_coded - {s.field for s in scored[:shown] if s.score > 0}
     if missed:
         print(f"\n  🔴 hardcoded today but NOT recommended here: {sorted(missed)}")
     return 0
