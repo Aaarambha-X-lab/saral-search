@@ -15,6 +15,25 @@ set -euo pipefail
 # The trap that motivated it: a double hyphen inside an XML comment is invalid
 # XML. It reads as a harmless note and silently discards the whole schema.
 
+# Solr BASIC AUTH, using the same variable names the application reads
+# (csearch.api.config). Empty on a dev box, required on any deployment that ran
+# enable-solr-auth.sh.
+#
+# 🔴 Without this the admin calls below return a 401 HTML page, the collection
+# list parses to nothing, the reload loop runs zero times, and the script prints
+# OK. Measured against VPS3 on 2026-08-16: a configset uploaded, nothing
+# reloaded, success reported. That is precisely the silent-schema-failure this
+# script was written to prevent, reproduced inside the script itself.
+SOLR_USER="${CSEARCH_SOLR_USER:-}"
+SOLR_PASSWORD="${CSEARCH_SOLR_PASSWORD:-}"
+# Expanded as ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} everywhere below: bash 3.2 on
+# macOS treats "${arr[@]}" on an empty array as unbound under `set -u`, so the
+# plain form works on the server and breaks on a developer's laptop.
+CURL_AUTH=()
+if [ -n "${SOLR_USER}" ]; then
+  CURL_AUTH=(-u "${SOLR_USER}:${SOLR_PASSWORD}")
+fi
+
 SOLR_VERSION="10.0.0"
 SOLR_HOME="${HOME}/opt/solr-${SOLR_VERSION}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
@@ -68,15 +87,37 @@ echo "==> uploading configset '${CONFIG_NAME}' to ZooKeeper"
   | grep -v "WARN" || true
 
 echo "==> reloading collections using '${CONFIG_NAME}'"
-collections=$(curl -sf "${SOLR_URL}/admin/collections?action=CLUSTERSTATUS&wt=json" \
-  | python3 -c "
-import json,sys
-d=json.load(sys.stdin)['cluster']['collections']
-print(' '.join(n for n,c in d.items() if c.get('configName')=='${CONFIG_NAME}'))
+status_json="$(curl -s ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} \
+  "${SOLR_URL}/admin/collections?action=CLUSTERSTATUS&wt=json")"
+
+# Parse EXPLICITLY, and fail on anything that is not cluster status. Zero
+# collections is a legitimate answer -- a freshly named configset is used by
+# none, which is the whole point of pushing under a dated name -- but an
+# unreadable response is not, and the two used to be indistinguishable.
+collections=$(printf '%s' "${status_json}" | python3 -c "
+import json, sys
+
+raw = sys.stdin.read()
+try:
+    cluster = json.loads(raw)['cluster']['collections']
+except Exception:
+    sys.stderr.write(
+        'could not read cluster status from Solr. If this deployment has auth '
+        'enabled, set CSEARCH_SOLR_USER and CSEARCH_SOLR_PASSWORD. First 120 '
+        'bytes of the response:\n  ' + raw[:120].replace(chr(10), ' ') + '\n')
+    raise SystemExit(1)
+print(' '.join(n for n, c in cluster.items()
+                if c.get('configName') == '${CONFIG_NAME}'))
 ")
 
+if [ -z "${collections}" ]; then
+  echo "    none — no live collection uses '${CONFIG_NAME}' yet."
+  echo "    That is expected for a NEW configset: build a collection with it,"
+  echo "    verify, then swap the alias. Nothing live was touched."
+fi
 for c in ${collections}; do
-  curl -sf "${SOLR_URL}/admin/collections?action=RELOAD&name=${c}" >/dev/null
+  curl -sf ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} \
+    "${SOLR_URL}/admin/collections?action=RELOAD&name=${c}" >/dev/null
   echo "    reloaded ${c}"
 done
 
