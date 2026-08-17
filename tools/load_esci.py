@@ -78,16 +78,32 @@ def _refuse_to_wipe_a_live_alias(adapter, collection: str) -> None:
     reading through the alias and see an empty catalogue for the length of the
     load. Blue/green exists precisely so this is never necessary -- build a new
     collection, verify it, then swap.
+
+    🔴 TWO names have to be refused, and the first version of this guard only
+    refused one. Solr resolves an alias transparently on write as well as read,
+    so `--collection catalog_live` -- the ALIAS name -- empties whatever it
+    points at, while a guard that only inspects alias TARGETS sees nothing
+    wrong. The test covered the target and not the alias, so it passed; a review
+    of the deployed command caught it before it ran. A guard needs a test per
+    way in, not per idea the author had.
     """
-    live = {target: alias for alias, target in adapter.aliases().items()}
-    if collection in live:
+    aliases = adapter.aliases()
+    alias = target = None
+    if collection in aliases:                       # given the ALIAS name
+        alias, target = collection, aliases[collection]
+    else:                                           # given a collection an alias points AT
+        by_target = {t: a for a, t in aliases.items()}
+        if collection in by_target:
+            alias, target = by_target[collection], collection
+
+    if alias:
         raise SystemExit(
-            f"refusing to load into {collection!r}: alias {live[collection]!r} "
-            f"points at it, so emptying it would blank live results.\n"
+            f"refusing to load into {collection!r}: alias {alias!r} resolves to "
+            f"{target!r}, and Solr applies the alias on WRITE too -- so this "
+            f"would empty the collection clients are reading.\n"
             f"Load into a new collection and swap:\n"
-            f"  CSEARCH_ESCI_COLLECTION={live[collection]}_$(date +%s) "
-            f"python tools/load_esci.py\n"
-            f"then swap_alias({live[collection]!r}, <new>)."
+            f"  python tools/load_esci.py --collection {alias}_$(date +%s)\n"
+            f"then swap_alias({alias!r}, <new>)."
         )
 
 GRADE = {"Exact": 3, "Substitute": 2, "Complement": 1, "Irrelevant": 0}

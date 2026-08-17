@@ -49,6 +49,25 @@ def test_the_loader_REFUSES_to_empty_a_live_alias_target(aliased):
     assert "swap" in str(e.value)
 
 
+def test_the_loader_REFUSES_the_ALIAS_NAME_too(aliased):
+    """🔴 The hole in the first version of this guard, caught by a review of the
+    command before it ran rather than by this file.
+
+    Solr resolves an alias on WRITE as well as read, so passing the alias name
+    empties whatever it points at. The original guard inspected only alias
+    TARGETS, so `--collection catalog_live` sailed through it and would have
+    wiped the live index.
+
+    Two names reach one collection, so the guard needs a test per NAME -- not
+    per case the author happened to picture.
+    """
+    from tools.load_esci import _refuse_to_wipe_a_live_alias
+
+    with pytest.raises(SystemExit) as e:
+        _refuse_to_wipe_a_live_alias(aliased, ALIAS)
+    assert COLLECTION in str(e.value), "it must say what the alias resolves to"
+
+
 def test_a_collection_with_no_alias_is_allowed(aliased):
     """The guard must not refuse everything. `catalog_esci_v1` is a plain
     collection, so loading it stays as easy as it was."""
