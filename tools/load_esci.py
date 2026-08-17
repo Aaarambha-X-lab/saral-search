@@ -30,6 +30,7 @@ Solr, so this exercises the same path a production feed takes.
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 
@@ -37,6 +38,7 @@ import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "src"))
 
+from csearch.api.config import Settings  # noqa: E402
 from csearch.enrich.embedder import TextEmbedder  # noqa: E402
 from csearch.enrich.orchestrator import EnrichmentOrchestrator  # noqa: E402
 from csearch.feed.service import IngestService  # noqa: E402
@@ -45,11 +47,48 @@ from csearch.fragments.store import FragmentStore  # noqa: E402
 from csearch.index.solr import SolrAdapter  # noqa: E402
 from csearch.model.enums import Domain  # noqa: E402
 
-SHARD = "/tmp/esci0.parquet"
-DSN = "postgresql+psycopg://localhost/csearch_test"
-SOLR = "http://localhost:8983/solr"
-COLLECTION = "catalog_esci_v1"
+# Read the DEPLOYMENT's own settings rather than hardcoding a dev machine.
+#
+# 🔴 These were three literals pointing at localhost, so the only way to load a
+# server was to hand-edit this file there. VPS3 was found on 2026-08-16 carrying
+# exactly that edit: a tracked source file holding a plaintext database
+# password, which one careless `git add -A` would have committed, and which
+# blocked clean deploys because a modified tracked file is a merge conflict
+# waiting to happen. It also still named `catalog_v1`, a collection two
+# generations stale, which is why that box's corpus had no product attributes.
+#
+# Settings also carries the Solr CREDENTIALS, which the hand-edit did not, so
+# the edited copy could only ever have 401'd against a hardened Solr.
+_SETTINGS = Settings()
+
+SHARD = os.environ.get("CSEARCH_ESCI_SHARD", "/tmp/esci0.parquet")
+DSN = _SETTINGS.dsn
+SOLR = _SETTINGS.solr_url
+# NOT settings.collection: that is what the API SERVES. Loading writes and
+# deletes, so it defaults to its own collection and must be named explicitly to
+# go anywhere else.
+COLLECTION = os.environ.get("CSEARCH_ESCI_COLLECTION", "catalog_esci_v1")
 TENANT = "acme"
+
+
+def _refuse_to_wipe_a_live_alias(adapter, collection: str) -> None:
+    """This loader calls `delete_by_query(*:*)` before it writes.
+
+    Against the collection an alias points at, that is an outage: clients keep
+    reading through the alias and see an empty catalogue for the length of the
+    load. Blue/green exists precisely so this is never necessary -- build a new
+    collection, verify it, then swap.
+    """
+    live = {target: alias for alias, target in adapter.aliases().items()}
+    if collection in live:
+        raise SystemExit(
+            f"refusing to load into {collection!r}: alias {live[collection]!r} "
+            f"points at it, so emptying it would blank live results.\n"
+            f"Load into a new collection and swap:\n"
+            f"  CSEARCH_ESCI_COLLECTION={live[collection]}_$(date +%s) "
+            f"python tools/load_esci.py\n"
+            f"then swap_alias({live[collection]!r}, <new>)."
+        )
 
 GRADE = {"Exact": 3, "Substitute": 2, "Complement": 1, "Irrelevant": 0}
 PRECEDENCE = PrecedenceConfig(order={d: ["amazon"] for d in Domain})
@@ -96,7 +135,11 @@ def main() -> int:
     # is correctly a no-op: the guard drops every record as stale. Bump it to
     # actually re-apply -- and watch dropped_stale, not accepted, to see why.
     ap.add_argument("--version", type=int, default=1)
+    ap.add_argument("--collection", default=COLLECTION,
+                    help="target collection. Refuses an alias target: build a "
+                         "new collection and swap, never empty a live one.")
     args = ap.parse_args()
+    print(f"target: {args.collection} on {SOLR}  (db: {DSN.rsplit('@', 1)[-1]})")
 
     if not pathlib.Path(SHARD).exists():
         print(f"missing {SHARD} -- download an ESCI shard first")
@@ -126,13 +169,19 @@ def main() -> int:
     print(f"selected {len(chosen)} whole queries -> {len(products):,} products, "
           f"{len(subset):,} human judgements")
 
-    adapter = SolrAdapter(SOLR)
+    # Credentials from the same settings the API uses. Without them this 401s
+    # against any Solr that has been hardened, and the hand-edited copy on VPS3
+    # had no way to pass them at all.
+    adapter = SolrAdapter(SOLR, user=_SETTINGS.solr_user,
+                          password=_SETTINGS.solr_password)
+    collection = args.collection
+    _refuse_to_wipe_a_live_alias(adapter, collection)
     try:
-        adapter.build_projection(COLLECTION, "catalog")
-        print(f"created collection {COLLECTION}")
+        adapter.build_projection(collection, "catalog")
+        print(f"created collection {collection}")
     except Exception:
-        print(f"collection {COLLECTION} already exists")
-    adapter.delete_by_query(COLLECTION, "*:*")
+        print(f"collection {collection} already exists")
+    adapter.delete_by_query(collection, "*:*")
 
     # The orchestrator, not the bare embedder. It hash-gates, so re-running this
     # loader costs ZERO model calls for unchanged products -- and until now it
@@ -148,7 +197,7 @@ def main() -> int:
     svc = IngestService(
         store=FragmentStore(__import__("sqlalchemy").create_engine(DSN, future=True)),
         adapter=adapter,
-        collection=COLLECTION,
+        collection=collection,
         precedence=PRECEDENCE,
         enrichers=enrichers,
     )

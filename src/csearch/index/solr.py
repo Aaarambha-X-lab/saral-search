@@ -238,6 +238,21 @@ class SolrAdapter:
         )
         r.raise_for_status()
 
+    def aliases(self) -> dict[str, str]:
+        """alias -> the collection it currently points at.
+
+        Lets a caller tell an ALIAS from a collection before writing to it. The
+        two are indistinguishable at the query API, which is the point of an
+        alias and also the reason a destructive tool cannot tell it is about to
+        empty the one clients are reading.
+        """
+        r = self._client.get(
+            f"{self._base}/admin/collections",
+            params={"action": "LISTALIASES", "wt": "json"},
+        )
+        r.raise_for_status()
+        return r.json().get("aliases", {})
+
     def drop_collection(self, collection: str) -> None:
         r = self._client.get(
             f"{self._base}/admin/collections",
