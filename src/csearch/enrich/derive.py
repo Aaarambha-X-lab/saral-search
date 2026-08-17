@@ -16,6 +16,44 @@ import hashlib
 from csearch.enrich.normalise import normalise_key, normalise_value
 from csearch.model.document import CPD
 
+# How many ratings a product needs before its own average is trusted outright.
+# 50 is the conventional starting point; it is a business dial, not a constant of
+# nature, and a catalogue of high-volume electronics would set it higher.
+BAYES_PRIOR_COUNT = 50
+
+
+def bayesian_rating(rating_avg: float | None, rating_count: int,
+                    catalogue_mean: float,
+                    prior_count: int = BAYES_PRIOR_COUNT) -> float | None:
+    """Shrink a product's rating towards the catalogue mean by how little
+    evidence supports it.
+
+    A raw average cannot be sorted on. One 5-star review beats four hundred
+    4.8-star reviews, so `sort by rating` puts the least-known product in the
+    catalogue first -- and that is the one position where being wrong is most
+    expensive. Every large retailer shrinks instead:
+
+        (v/(v+m)) * R  +  (m/(v+m)) * C
+
+    v = this product's rating count, R = its average, m = prior_count,
+    C = the catalogue mean. With no ratings the answer is exactly C, so an
+    unrated product sorts mid-catalogue rather than first or last -- both of
+    which are lies.
+
+    🔴 `rating_bayesian` has been on the model, in the mapping and named by the
+    Endeca `static` sort module since the beginning, and nothing ever computed
+    it: the assembler falls back to `rating_avg`, so "sort by rating" has always
+    been a raw average wearing a Bayesian name.
+    """
+    if rating_avg is None:
+        return None
+    v = max(0, rating_count)
+    if v == 0:
+        return catalogue_mean
+    return (v / (v + prior_count)) * rating_avg + (
+        prior_count / (v + prior_count)
+    ) * catalogue_mean
+
 
 def rollup_key(doc: CPD, variant_axes: list[str] | None = None) -> str:
     """Which products collapse to one row on a results page.

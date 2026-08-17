@@ -57,14 +57,14 @@ def _score_candidates(svc, tenant: str):
     # entire subject of this screen.
     fields = candidate_fields(adapter.field_names_in_index(collection))
 
-    counts_by_field = {}
-    for field in fields:
-        try:
-            counts = adapter.facet_values(field, collection, min_count=1, limit=1000)
-        except Exception:  # noqa: BLE001 -- one bad field must not blank the page
-            continue
-        if counts:
-            counts_by_field[field] = counts
+    # ONE request for every candidate. A real catalogue yields ~333 of them, and
+    # a query each would be 333 round trips over the whole index -- the screen
+    # would look like it had hung.
+    try:
+        counts_by_field = adapter.facet_values_many(fields, collection,
+                                                    min_count=1, limit=1000)
+    except Exception:  # noqa: BLE001 -- a broken facet must not blank the page
+        counts_by_field = {}
 
     # Coverage is measured against the whole set, and the widest field is the
     # best available estimate of it -- summing one sparse field would make every

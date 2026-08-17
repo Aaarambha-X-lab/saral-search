@@ -524,6 +524,40 @@ class SolrAdapter:
         r.raise_for_status()
         return sorted(r.json().get("fields", {}))
 
+    def facet_values_many(self, fields: list[str], collection: str,
+                          min_count: int = 1,
+                          limit: int = 300) -> dict[str, dict[str, int]]:
+        """Facet counts for many fields in ONE request.
+
+        Solr accepts repeated `facet.field` and counts them in a single pass
+        over the result set, so this is one round trip and one scan rather than
+        N of each.
+
+        🔴 Not a micro-optimisation. The workbench facet screen called
+        `facet_values` in a loop, which is fine at the 5 candidates the ESCI
+        corpus used to yield and unusable at the 333 it yields once real product
+        attributes are loaded -- 333 sequential queries over 400,000 documents.
+        The screen would simply have appeared to hang.
+
+        POSTed, because 333 field names in a query string is exactly the shape
+        that produced the 414 outage this repo already paid for once.
+        """
+        if not fields:
+            return {}
+        # A LIST under one key is how httpx encodes a repeated form field --
+        # `facet.field=a&facet.field=b`, which is what Solr expects.
+        data = {"q": "*:*", "rows": "0", "facet": "true",
+                "facet.mincount": str(min_count), "facet.limit": str(limit),
+                "wt": "json", "facet.field": list(fields)}
+        r = self._client.post(f"{self._base}/{collection}/select", data=data)
+        r.raise_for_status()
+        raw = r.json().get("facet_counts", {}).get("facet_fields", {})
+        return {
+            field: dict(zip(flat[::2], flat[1::2], strict=False))
+            for field, flat in raw.items()
+            if flat
+        }
+
     def facet_values(self, field: str, collection: str, min_count: int = 1,
                      limit: int = 300) -> dict[str, int]:
         """Distinct values of one field, with counts. The vocabulary a

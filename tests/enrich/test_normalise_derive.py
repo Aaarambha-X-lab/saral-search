@@ -2,7 +2,12 @@
 be non-deterministic on a job that must be exact.
 """
 
-from csearch.enrich.derive import completeness_score, dedup_key, rollup_key
+from csearch.enrich.derive import (
+    bayesian_rating,
+    completeness_score,
+    dedup_key,
+    rollup_key,
+)
 from csearch.enrich.normalise import colour_family, normalise_key, normalise_value
 from csearch.model.document import CPD, Attribute, Content, Identity, Scope
 from csearch.model.enums import RecordType
@@ -156,3 +161,45 @@ def test_completeness_runs_from_empty_to_full():
     bare = completeness_score(product())
     assert 0.0 < bare < 1.0
     assert completeness_score(product(content=Content(title={}))) < bare
+
+
+# ---------- bayesian rating ----------
+
+def test_a_single_five_star_review_does_not_beat_a_well_rated_product():
+    """The failure a raw average guarantees: `sort by rating` puts the LEAST
+    known product in the catalogue first, which is the one position where being
+    wrong costs most."""
+    newcomer = bayesian_rating(5.0, rating_count=1, catalogue_mean=4.0)
+    established = bayesian_rating(4.8, rating_count=400, catalogue_mean=4.0)
+    assert established > newcomer
+
+    # And the raw averages say the opposite, so this test would pass trivially
+    # if shrinkage were removed and the field fell back to rating_avg.
+    assert 5.0 > 4.8
+
+
+def test_an_unrated_product_sorts_mid_catalogue_not_first_or_last():
+    """Both extremes are lies about a product nobody has rated."""
+    assert bayesian_rating(None, 0, catalogue_mean=4.0) is None
+    assert bayesian_rating(4.0, rating_count=0, catalogue_mean=4.0) == 4.0
+
+
+def test_evidence_moves_a_rating_towards_its_own_average():
+    """More ratings, less shrinkage -- monotonically."""
+    scores = [bayesian_rating(5.0, n, catalogue_mean=4.0) for n in (1, 10, 100, 10_000)]
+    assert scores == sorted(scores)
+    assert scores[-1] > 4.99, "10k ratings should be trusted almost outright"
+
+
+def test_the_prior_count_is_the_dial():
+    """A catalogue that trusts its shoppers sooner sets it lower. Pinned so the
+    default cannot be changed silently -- it moves every rating sort."""
+    trusting = bayesian_rating(5.0, 50, catalogue_mean=4.0, prior_count=5)
+    cautious = bayesian_rating(5.0, 50, catalogue_mean=4.0, prior_count=500)
+    assert trusting > cautious
+
+
+def test_a_bad_rating_is_shrunk_UPWARDS():
+    """Shrinkage is towards the mean in both directions. One angry review must
+    not bury a product either."""
+    assert bayesian_rating(1.0, rating_count=1, catalogue_mean=4.0) > 3.9

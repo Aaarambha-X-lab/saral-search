@@ -74,3 +74,42 @@ def test_a_collection_with_no_alias_is_allowed(aliased):
     from tools.load_esci import _refuse_to_wipe_a_live_alias
 
     _refuse_to_wipe_a_live_alias(aliased, "catalog_esci_v1")
+
+
+# ---------- batched faceting ----------
+
+def test_faceting_many_fields_agrees_with_faceting_them_one_by_one(solr_url):
+    """The batched call must not be a different question. Same counts, or the
+    workbench and the CLI would disagree depending on which one they used."""
+    from csearch.model.document import CPD, Attribute, Content, Identity, Scope
+    from csearch.model.enums import RecordType
+
+    a = SolrAdapter(solr_url)
+    a.delete_by_query(COLLECTION, "*:*")
+    docs = [
+        CPD(identity=Identity(record_type=RecordType.SIMPLE, product_id=f"F{i}",
+                              sku=f"F{i}"),
+            scope=Scope(tenant_id="acme", site_id="US", catalog_id="master",
+                        locale="en-US"),
+            content=Content(title={"en-US": f"batched {i}"}, brand=f"B{i % 3}"),
+            attributes=[Attribute(key="material", value=["wool", "silk"][i % 2])])
+        for i in range(10)
+    ]
+    a.upsert(docs, COLLECTION)
+    a.commit(COLLECTION)
+    try:
+        fields = ["brand_exact", "attr_s_material"]
+        batched = a.facet_values_many(fields, COLLECTION)
+        one_by_one = {f: a.facet_values(f, COLLECTION) for f in fields}
+        assert batched == one_by_one
+        # Discriminating: if the fixture stopped producing counts, the equality
+        # above would hold trivially between two empty dicts.
+        assert batched["attr_s_material"] == {"wool": 5, "silk": 5}
+    finally:
+        a.delete_by_query(COLLECTION, "*:*")
+
+
+def test_faceting_no_fields_is_not_a_request_at_all(solr_url):
+    """Guards the empty case: a tenant with no candidates must get {} rather
+    than a Solr query with no facet.field, which returns every document."""
+    assert SolrAdapter(solr_url).facet_values_many([], COLLECTION) == {}
