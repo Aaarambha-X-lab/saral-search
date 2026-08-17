@@ -35,7 +35,7 @@ from csearch.registry.recommend import (  # noqa: E402
 )
 from csearch.registry.recommend import (  # noqa: E402
     explain,
-    score_facet,
+    recommend_facets,
 )
 
 SOLR = "http://localhost:8983/solr/catalog_esci_v1"
@@ -73,18 +73,20 @@ def main() -> int:
     if not total:
         return 1
 
-    scored = []
+    counts_by_field = {}
     for field, _docs in sorted(candidate_fields().items()):
         params = {"q": q, "rows": 0, "facet": "true", "facet.field": field,
                   "facet.limit": -1, "facet.mincount": 1}
         if q != "*:*":
             params |= {"defType": "edismax", "qf": "title_en brand_exact"}
         raw = get("select", **params)["facet_counts"]["facet_fields"][field]
-        counts = [(raw[i], raw[i + 1]) for i in range(0, len(raw), 2)]
+        counts = {raw[i]: raw[i + 1] for i in range(0, len(raw), 2)}
         if counts:
-            scored.append(score_facet(field, counts, total))
+            counts_by_field[field] = counts
 
-    scored.sort(key=lambda s: -s.score)
+    # The shared entry point, so the CLI and the workbench cannot disagree about
+    # redundancy any more than they disagree about coverage.
+    scored = recommend_facets(counts_by_field, total)
     hard_coded = {"brand_exact", "primary_category", "attr_s_color"}
 
     print("  RECOMMENDED")

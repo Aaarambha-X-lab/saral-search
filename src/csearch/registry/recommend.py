@@ -20,7 +20,7 @@ this, and the workbench screen is the other caller.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # Which fields are even eligible to become a facet. Shared, because the CLI and
 # the workbench screen each had their OWN copy and they had already drifted --
@@ -64,6 +64,9 @@ class FacetScore:
     # Which gate rejected it, or None. The explanation READS this rather than
     # re-deriving it, so the sentence cannot disagree with the number.
     rejected_because: str | None = None
+    # The twin, when this was rejected as a duplicate. Named, because "this is
+    # redundant" is not actionable without saying redundant with WHAT.
+    duplicate_of: str | None = None
 
     @property
     def recommended(self) -> bool:
@@ -132,6 +135,56 @@ def score_facet(field: str, counts: list[tuple[str, int]],
     )
 
 
+def recommend_facets(counts_by_field: dict[str, dict[str, int]],
+                     total: int) -> list[FacetScore]:
+    """Score every candidate, then reject the ones that say the same thing.
+
+    Scoring is per-field, and that is precisely why it cannot see redundancy.
+    On the real corpus `brand_exact` and `attr_s_brand` are the SAME data
+    indexed twice -- 2,000 identical values on 100% of products -- and both
+    scored well, so the screen recommended both. A merchandiser following that
+    advice ships a panel with the same refinement in it twice.
+
+    A feature whose selling point is judgement cannot recommend one distinction
+    twice, so this is a gate like any other, recorded like any other.
+
+    Identity is the full value/count distribution, not just cardinality: two
+    fields agreeing on 2,000 distinct values AND every one of their counts are
+    carrying one fact under two names.
+    """
+    scored = {
+        field: score_facet(field, sorted(counts.items(), key=lambda kv: -kv[1]),
+                           total)
+        for field, counts in counts_by_field.items()
+    }
+
+    groups: dict[tuple, list[str]] = {}
+    for field in sorted(scored):
+        groups.setdefault(tuple(sorted(counts_by_field[field].items())),
+                          []).append(field)
+
+    for fields in groups.values():
+        if len(fields) < 2:
+            continue
+        keeper = _preferred(fields)
+        for field in fields:
+            if field != keeper:
+                scored[field] = replace(scored[field], score=0.0,
+                                        rejected_because="duplicate",
+                                        duplicate_of=keeper)
+
+    return sorted(scored.values(), key=lambda s: (-s.score, s.field))
+
+
+def _preferred(fields: list[str]) -> str:
+    """Which twin survives. A declared field beats an `attr_*` mirror of it,
+    because the declared one is what the query layer already searches and
+    boosts; the mirror is an accident of the feed projecting brand twice.
+    Otherwise alphabetical, so the answer never depends on dict order."""
+    declared = sorted(f for f in fields if f in CANDIDATE_FIELDS)
+    return declared[0] if declared else sorted(fields)[0]
+
+
 def explain(s: FacetScore, total: int) -> str:
     """The sentence a merchandiser reads instead of a black box.
 
@@ -139,6 +192,9 @@ def explain(s: FacetScore, total: int) -> str:
     Re-deriving the verdict here is how the sentence and the number came to
     disagree twice -- see score_facet.
     """
+    if s.rejected_because == "duplicate":
+        return (f"identical to {s.duplicate_of} — same {s.values} values, same "
+                f"counts. Offering both puts one refinement in the panel twice")
     if s.rejected_because == "coverage":
         return (f"only {s.coverage:.0%} of products carry it — too few for a "
                 f"panel slot")

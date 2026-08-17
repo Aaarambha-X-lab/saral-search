@@ -49,6 +49,10 @@ def scoreable_catalogue():
         # One product in twenty: 5% coverage, under MIN_COVERAGE.
         if i == 0:
             attrs.append(Attribute(key="rareish", value="only"))
+        # The same value as `brand` on every product, so this field and
+        # `brand_exact` are one fact under two names -- the shape the ESCI feed
+        # really produces by projecting brand as an attribute as well.
+        attrs.append(Attribute(key="mirror", value="Acme"))
         return CPD(
             identity=Identity(record_type=RecordType.SIMPLE,
                               product_id=f"FS{i}", sku=f"FS{i}"),
@@ -137,8 +141,24 @@ def test_the_verdict_and_the_sentence_never_disagree(merchandiser):
     the same invariant the unit tests pin on synthetic distributions."""
     for r in merchandiser.get("/facets/").context["rows"]:
         rejecting = ("too few" in r["why"] or "separates nothing" in r["why"]
-                     or "barely narrows" in r["why"])
+                     or "barely narrows" in r["why"] or "identical to" in r["why"])
         assert rejecting is (not r["recommended"]), r
+
+
+def test_a_field_DUPLICATING_another_is_not_recommended_alongside_it(merchandiser):
+    """The fixture gives every product `brand="Acme"` and `attr_s_mirror` with
+    the same single value, so the two carry one fact under two names -- the
+    shape `brand_exact` and `attr_s_brand` really have on the ESCI corpus, where
+    the screen recommended both.
+
+    Both are single-valued here so neither is recommended anyway; what this
+    pins is that the SENTENCE names the redundancy rather than reporting them as
+    two unrelated rejects.
+    """
+    rows = {r["field"]: r for r in merchandiser.get("/facets/").context["rows"]}
+    mirror = rows["attr_s_mirror"]
+    assert mirror["duplicate_of"] == "brand_exact"
+    assert "brand_exact" in mirror["why"]
 
 
 def test_the_screen_is_tenant_scoped(merchandiser, rival, db):

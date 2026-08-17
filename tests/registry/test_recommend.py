@@ -13,6 +13,7 @@ import pytest
 from csearch.registry.recommend import (
     MAX_VALUES,
     explain,
+    recommend_facets,
     score_facet,
 )
 
@@ -74,6 +75,78 @@ def test_the_explanation_never_contradicts_the_verdict():
             f"{field}: score says recommended={s.recommended} and the sentence "
             f"says {sentence!r}"
         )
+
+
+# ---------- redundancy, which is a CROSS-field property ----------
+
+def test_two_fields_carrying_identical_data_are_not_both_recommended():
+    """🔴 Measured on the real corpus: `brand_exact` and `attr_s_brand` are the
+    same 2,000 brands on 100% of products, the feed having projected brand
+    twice. Both scored well, so the screen recommended both -- advice that
+    ships a panel with one refinement in it twice.
+
+    Per-field scoring cannot see this by construction, which is why it is a
+    gate here and not inside score_facet.
+    """
+    counts = {f"b{i}": 5 for i in range(20)}
+    out = {s.field: s for s in recommend_facets(
+        {"brand_exact": counts, "attr_s_brand": dict(counts)}, total=100)}
+
+    assert out["brand_exact"].recommended
+    assert not out["attr_s_brand"].recommended
+    assert out["attr_s_brand"].duplicate_of == "brand_exact"
+
+
+def test_the_surviving_twin_is_the_DECLARED_field_not_the_mirror():
+    """The declared field is what the query layer already searches and boosts.
+    Keeping the `attr_*` mirror instead would point a merchandiser at the copy."""
+    counts = {"a": 50, "b": 50}
+    out = {s.field: s for s in recommend_facets(
+        {"attr_s_brand": counts, "brand_exact": dict(counts)}, total=100)}
+    assert out["brand_exact"].recommended
+    assert not out["attr_s_brand"].recommended
+
+
+def test_which_twin_survives_does_not_depend_on_input_order():
+    """Two `attr_*` mirrors with no declared field between them still have to
+    resolve the same way every time, or the screen changes its advice on
+    refresh."""
+    counts = {"a": 50, "b": 50}
+    forward = recommend_facets({"attr_s_x": counts, "attr_s_y": dict(counts)}, 100)
+    reverse = recommend_facets({"attr_s_y": counts, "attr_s_x": dict(counts)}, 100)
+    kept = lambda rs: {s.field for s in rs if s.recommended}  # noqa: E731
+    assert kept(forward) == kept(reverse) == {"attr_s_x"}
+
+
+def test_fields_that_merely_share_a_SHAPE_are_both_kept():
+    """Redundancy is identical VALUES, not an identical histogram. Two 50/50
+    splits over different vocabularies are two real distinctions."""
+    out = {s.field: s for s in recommend_facets(
+        {"attr_s_colour": {"red": 50, "blue": 50},
+         "attr_s_size": {"S": 50, "M": 50}}, total=100)}
+    assert out["attr_s_colour"].recommended
+    assert out["attr_s_size"].recommended
+
+
+def test_the_duplicate_sentence_NAMES_the_twin():
+    """"This is redundant" is not actionable without saying redundant with
+    what."""
+    counts = {"a": 50, "b": 50}
+    out = {s.field: s for s in recommend_facets(
+        {"brand_exact": counts, "attr_s_brand": dict(counts)}, total=100)}
+    sentence = explain(out["attr_s_brand"], 100)
+    assert "brand_exact" in sentence
+
+
+def test_the_duplicate_verdict_and_its_sentence_agree():
+    """The same invariant as every other gate: a rejected field must read as
+    rejected. A new gate whose sentence sounds like a recommendation is exactly
+    the black box this module exists to avoid."""
+    counts = {"a": 50, "b": 50}
+    for s in recommend_facets({"brand_exact": counts,
+                               "attr_s_brand": dict(counts)}, total=100):
+        rejected = "identical to" in explain(s, 100)
+        assert rejected is (not s.recommended)
 
 
 # ---------- balance ----------

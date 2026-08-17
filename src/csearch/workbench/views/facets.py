@@ -13,7 +13,11 @@ live configuration is an opinion; next to it, it is a work item.
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
-from csearch.registry.recommend import candidate_fields, explain, score_facet
+from csearch.registry.recommend import (
+    candidate_fields,
+    explain,
+    recommend_facets,
+)
 from csearch.workbench.context import WorkbenchContext
 from csearch.workbench.services import services
 
@@ -53,24 +57,31 @@ def _score_candidates(svc, tenant: str):
     # entire subject of this screen.
     fields = candidate_fields(adapter.field_names_in_index(collection))
 
-    total = 0
-    rows = []
+    counts_by_field = {}
     for field in fields:
         try:
             counts = adapter.facet_values(field, collection, min_count=1, limit=1000)
         except Exception:  # noqa: BLE001 -- one bad field must not blank the page
             continue
-        if not counts:
-            continue
-        total = total or sum(counts.values())
-        s = score_facet(field, sorted(counts.items(), key=lambda kv: -kv[1]),
-                        total or sum(counts.values()))
-        rows.append({
+        if counts:
+            counts_by_field[field] = counts
+
+    # Coverage is measured against the whole set, and the widest field is the
+    # best available estimate of it -- summing one sparse field would make every
+    # other attribute look universal.
+    total = max((sum(c.values()) for c in counts_by_field.values()), default=0)
+
+    # recommend_facets, not score_facet per field: redundancy is a CROSS-field
+    # property and per-field scoring recommended `brand_exact` and its
+    # `attr_s_brand` mirror both.
+    rows = [
+        {
             "field": s.field, "score": round(s.score, 3),
             "coverage": s.coverage, "values": s.values,
             "kind": s.facet_kind, "recommended": s.recommended,
+            "duplicate_of": s.duplicate_of,
             "why": explain(s, total or 1),
-        })
-
-    rows.sort(key=lambda r: -r["score"])
+        }
+        for s in recommend_facets(counts_by_field, total or 1)
+    ]
     return total, rows
