@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from csearch.model.document import CPD
+from csearch.model.document import CPD, Price
 from csearch.registry.model import AttributePolicy
 
 _LOCALE_SUFFIX = {"en-US": "en", "en": "en", "es-US": "es", "es": "es"}
@@ -36,6 +36,55 @@ def _solr_date(value: datetime) -> str:
     `.isoformat()` alone emits `+00:00`, which Solr rejects.
     """
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# The group a shopper with no contract is quoted. Everything else -- trade,
+# wholesale, a named account -- is privileged pricing that must never be the
+# public default.
+PUBLIC_PRICE_GROUP = "default"
+
+
+def _effective(price: Price) -> float:
+    """What the product actually costs. The ONE definition; filters and display
+    both read it, because they disagreeing is what this function exists to
+    stop."""
+    return price.sale_price or price.list_price
+
+
+def _display_price(prices: list[Price]) -> dict[str, Any]:
+    """The price a shopper is SHOWN, which must be the price that filtered them
+    onto the page.
+
+    Until 2026-08-16 this was `prices[0].list_price`, which was wrong twice:
+
+    * `list_price` ignored the sale, so a product filtered into a 20-120 band at
+      its sale price of 50 and then rendered "100".
+    * `prices[0]` is whichever group the FEED happened to serialise first, so a
+      catalogue carrying trade terms showed the trade price to the public --
+      a contract-pricing leak decided by JSON ordering.
+
+    Both were user-visible through `query/stages/present.py` and agent-visible
+    through `capability/tools.py`, and no test asserted a display price at all.
+
+    The fallback is the alphabetically-first group rather than the first in the
+    list, so a catalogue with no `default` group is at least DETERMINISTIC. It
+    is still a guess, and a tenant whose public group is named something else
+    should say so -- the alternative, emitting no price, breaks every storefront.
+    """
+    if not prices:
+        return {"price": None}
+    chosen = next(
+        (p for p in prices if p.price_group == PUBLIC_PRICE_GROUP),
+        min(prices, key=lambda p: p.price_group),
+    )
+    out: dict[str, Any] = {"price": _effective(chosen)}
+    # Only when it differs, so a storefront can treat its presence as "show a
+    # strikethrough" without comparing numbers itself.
+    if chosen.sale_price is not None and chosen.sale_price != chosen.list_price:
+        out["list_price"] = chosen.list_price
+    if chosen.currency:
+        out["currency"] = chosen.currency
+    return out
 
 
 def _attr_field(key: str, value: Any) -> str:
@@ -151,7 +200,7 @@ def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str
     out["attributes_projected_by"] = "registry" if policy is not None else "value_type"
 
     for price in doc.prices:
-        effective = price.sale_price or price.list_price
+        effective = _effective(price)
         # The fast-lane half: in-place updatable, therefore NOT indexed.
         out[f"price_grp_f_{price.price_group}"] = effective
         # The derived half: indexed, so a range filter is an index lookup rather
@@ -193,12 +242,11 @@ def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str
         out["image_vector"] = doc.derived.image_vector
 
     hero = next((i.url for i in doc.images if i.role == "hero"), None)
-    base_price = doc.prices[0].list_price if doc.prices else None
     out["display_min_s"] = json.dumps(
         {
             "title": next(iter(doc.content.title.values()), None),
             "image": hero,
-            "price": base_price,
+            **_display_price(doc.prices),
         }
     )
     return out

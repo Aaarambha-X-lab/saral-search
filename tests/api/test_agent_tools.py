@@ -68,6 +68,24 @@ def test_every_product_carries_what_an_agent_needs_to_CITE_it(client,
         assert first.get(field), f"{field} missing; an agent cannot cite this"
 
 
+def test_a_price_reaches_the_agent_WITH_its_currency(client, suggest_catalogue):
+    """An agent asked to compare prices was handed bare numbers. Across a
+    multi-currency catalogue "60" and "60" are not the same price, and the
+    agent has no way to find out -- so it compares them anyway.
+
+    Q1 is 80 EUR on sale at 60. All three facts must survive to the agent: the
+    tool dropped currency and list_price outright, and `display_min_s` carried
+    the LIST price under the key `price`, so the one number that did arrive was
+    the wrong one.
+    """
+    out = client.post("/mcp/tools/search_products",
+                      json={"query": "quixotic", "limit": 5}).json()
+    fan = next(p for p in out["products"] if p["sku"] == "Q1")
+    assert fan["price"] == 60.0, "the agent must be quoted the SALE price"
+    assert fan["list_price"] == 80.0, "and be able to say it is discounted"
+    assert fan["currency"] == "EUR", "a number with no currency is not a price"
+
+
 def test_an_excluded_product_is_not_returned_through_the_tool(client,
                                                               suggest_catalogue):
     """The FOURTH door. Search, autocomplete, the API and now the agent surface

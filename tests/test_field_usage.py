@@ -40,7 +40,11 @@ CLIENT_ONLY = {
     "channel": "scope a client narrows by; the server filters tenant and site",
     "market": "the market a storefront narrows by, like channel; the server "
               "scopes tenant and site and has no opinion about market",
-    "currency": "a multi-currency storefront filters by it; we never assume one",
+    # `currency` GRADUATED off this list on 2026-08-16 and the guard is what
+    # noticed. It was "a storefront filters by it", which was true and also
+    # meant nothing on the server ever read it -- so the agent surface handed
+    # out bare numbers and an agent compared 60 EUR against 60 USD. It is now
+    # read by `capability/tools.py`, so it is no longer client-only.
     "rating_bayes_f": "made filterable by the field audit so a client can ask "
                       "for 4+ stars; the server has no opinion about ratings",
 }

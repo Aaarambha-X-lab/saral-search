@@ -111,6 +111,11 @@ def product_for_agent(hit) -> dict:
         "title": display.get("title"),
         "brand": hit.fields.get("brand_exact"),
         "price": display.get("price"),
+        # A bare number is not comparable across a multi-currency catalogue,
+        # and "compare these prices" is the whole reason an agent asked.
+        "currency": display.get("currency"),
+        # Present only when the product is discounted, so an agent can say so.
+        "list_price": display.get("list_price"),
         "image": display.get("image"),
         # Never defaulted to "in_stock". An agent recommending something
         # unbuyable is worse than one recommending nothing, and a cheerful

@@ -6,7 +6,7 @@ from csearch.api import deps
 from csearch.api.config import Settings
 from csearch.api.deps import Services
 from csearch.auth.model import Scope as AuthScope
-from csearch.model.document import CPD, Content, Identity, Scope
+from csearch.model.document import CPD, Content, Identity, Price, Scope
 from csearch.model.enums import RecordType
 
 pytestmark = pytest.mark.live
@@ -109,9 +109,15 @@ def _product(sku: str, title: str) -> CPD:
 
 
 def _suggest_product(tenant: str, sku: str, title: str,
-                     excluded: bool = False) -> CPD:
+                     excluded: bool = False,
+                     price: "Price | None" = None) -> CPD:
     """A product for the autocomplete tests, in two tenants and with one the
-    merchandiser hid -- the two boundaries a second retrieval path can leak."""
+    merchandiser hid -- the two boundaries a second retrieval path can leak.
+
+    `price` is optional and DISCOUNTED where supplied, because a product whose
+    sale price equals its list price cannot tell the two apart, and the agent
+    surface was returning the wrong one of them.
+    """
     from csearch.model.document import Merchandising
 
     return CPD(
@@ -120,6 +126,7 @@ def _suggest_product(tenant: str, sku: str, title: str,
                     locale="en-US"),
         content=Content(title={"en-US": title}, brand="Generic"),
         merchandising=Merchandising(exclude_from_search=excluded),
+        prices=[price] if price else [],
     )
 
 
@@ -129,7 +136,12 @@ def suggest_catalogue(services):
     adapter.delete_by_query(COLLECTION, "*:*")
     adapter.upsert(
         [
-            _suggest_product("acme", "Q1", "Quixotic Ceiling Fan"),
+            # Priced in EUR and on sale, so the agent surface has to carry both
+            # the currency and the original -- it carried neither until
+            # 2026-08-16.
+            _suggest_product("acme", "Q1", "Quixotic Ceiling Fan",
+                             price=Price(price_group="default", currency="EUR",
+                                         list_price=80.0, sale_price=60.0)),
             _suggest_product("acme", "Q2", "Quixotic Hidden Prototype",
                              excluded=True),
             _suggest_product("rival", "Q3", "Quixotic Rival Widget"),
