@@ -1,0 +1,57 @@
+{% extends "workbench/base.html" %}
+{% block title %}Facet recommendations{% endblock %}
+
+{% block body %}
+<h1>Facet recommendations</h1>
+<p class="sub">
+  Which attributes deserve a slot in the refinement panel, and why. Scored over
+  {{ total }} documents. No machine learning — four statistics, each of which can
+  be said out loud.
+</p>
+
+{% if missing or unexpected %}
+<div class="why" style="border-left-color:var(--warn);margin-top:16px">
+  <b>Where the registry and the recommendation disagree</b>
+  {% if missing %}
+  <div style="margin-top:6px">
+    <b>Recommended, not configured:</b> {{ missing|join:", " }}
+    — <a href="{% url 'workbench_editor' %}?{{ ctx.query }}">add in the editor</a>
+  </div>
+  {% endif %}
+  {% if unexpected %}
+  <div style="margin-top:6px">
+    <b>Configured, not recommended:</b> {{ unexpected|join:", " }}
+    — the reason each was rejected is in the table below
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<p class="none" style="margin-top:16px">
+  The registry and the recommendation agree on every attribute.
+</p>
+{% endif %}
+
+<h3 style="margin-top:26px">Every candidate, scored</h3>
+<div class="tree">
+  {% for r in rows %}
+    <div class="tnode">
+      <span class="name">
+        {{ r.field }}
+        {% if r.field in configured %}<b>· configured</b>{% endif %}
+      </span>
+      <span class="meta">
+        {{ r.score }} · {{ r.kind }} facet ·
+        {% if r.recommended %}recommended{% else %}not recommended{% endif %}
+        {% comment %} The sentence is the product. A score with no explanation is
+           the black box these competitors ship. {% endcomment %}
+        <br>{{ r.why }}
+      </span>
+    </div>
+  {% empty %}
+    <p class="none">
+      No candidate attributes in the index yet — facet scoring needs products
+      carrying attributes.
+    </p>
+  {% endfor %}
+</div>
+{% endblock %}

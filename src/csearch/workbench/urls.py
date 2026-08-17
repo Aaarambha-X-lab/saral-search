@@ -15,6 +15,7 @@ from wagtail.documents import urls as wagtaildocs_urls
 
 from csearch.workbench.views import (
     editor,
+    facets,
     health,
     inspector,
     preview,
@@ -31,6 +32,7 @@ urlpatterns = [
     path("preview/", preview.preview, name="workbench_preview"),
     path("timeline/", timeline.timeline, name="workbench_timeline"),
     path("health/", health.health, name="workbench_health"),
+    path("facets/", facets.facets, name="workbench_facets"),
     path("readiness/", readiness.readiness, name="workbench_readiness"),
     path("synonyms/", synonyms.synonyms, name="workbench_synonyms"),
     path("synonyms/save/", synonyms.save_synonyms, name="workbench_synonyms_save"),
