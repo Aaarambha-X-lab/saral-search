@@ -38,9 +38,15 @@ def scoreable_catalogue():
     collection = svc.settings.collection
 
     def product(i: int) -> CPD:
-        attrs = [Attribute(key="material", value=["wool", "silk", "linen"][i % 3])]
-        if i < 18:
-            attrs.append(Attribute(key="lopsided", value="same"))
+        attrs = [
+            # Even 3-way split on every product -> recommended.
+            Attribute(key="material", value=["wool", "silk", "linen"][i % 3]),
+            # TWO values, 19 to 1. One value is a different rejection
+            # ("separates nothing"); lopsided means there IS a choice and it is
+            # not worth offering. 19/1 sits below MIN_BALANCE, 18/2 does not.
+            Attribute(key="lopsided", value="common" if i < 19 else "rare"),
+        ]
+        # One product in twenty: 5% coverage, under MIN_COVERAGE.
         if i == 0:
             attrs.append(Attribute(key="rareish", value="only"))
         return CPD(
@@ -69,6 +75,37 @@ def test_every_candidate_carries_its_REASONING(merchandiser):
     rows = merchandiser.get("/facets/").context["rows"]
     assert rows, "no candidates scored — the fixture proves nothing"
     assert all(r["why"] for r in rows)
+
+
+def test_PRODUCT_ATTRIBUTES_are_candidates_at_all(merchandiser):
+    """🔴 The regression this screen shipped with. `attr_s_material` is an
+    instance of a DYNAMIC field, so the schema does not list it; the screen
+    filtered schema fields by an `attr_s_` prefix and therefore matched nothing,
+    ever. It scored the three statically-declared fields and could not see a
+    single product attribute -- in a feature that exists to judge product
+    attributes.
+
+    The fixture above had seeded three deliberate shapes since the day it was
+    written and none of them were being scored, so every assertion here was
+    passing on `brand_exact` alone. Trap #9, self-inflicted: a fixture that
+    cannot discriminate is not a fixture.
+    """
+    fields = {r["field"] for r in merchandiser.get("/facets/").context["rows"]}
+    assert "attr_s_material" in fields
+
+
+def test_each_seeded_SHAPE_gets_the_verdict_it_was_built_for(merchandiser):
+    """The fixture seeds an even split, a lopsided one and a too-sparse one so
+    the screen has a real verdict of each kind to render. Naming the expected
+    verdict per shape is what stops the fixture quietly ceasing to discriminate
+    again."""
+    rows = {r["field"]: r for r in merchandiser.get("/facets/").context["rows"]}
+
+    assert rows["attr_s_material"]["recommended"], "even 3-way split, 100% covered"
+    assert not rows["attr_s_lopsided"]["recommended"]
+    assert "lopsided" in rows["attr_s_lopsided"]["why"]
+    assert not rows["attr_s_rareish"]["recommended"]
+    assert "too few" in rows["attr_s_rareish"]["why"]
 
 
 def test_it_names_attributes_CONFIGURED_but_not_recommended(merchandiser, db):

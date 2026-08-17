@@ -13,12 +13,9 @@ live configuration is an opinion; next to it, it is a work item.
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
-from csearch.registry.recommend import explain, score_facet
+from csearch.registry.recommend import candidate_fields, explain, score_facet
 from csearch.workbench.context import WorkbenchContext
 from csearch.workbench.services import services
-
-CANDIDATE_PREFIXES = ("attr_s_", "attr_i_", "attr_f_", "attr_b_")
-CANDIDATE_FIELDS = ("brand_exact", "primary_category", "availability_s")
 
 
 @login_required
@@ -51,11 +48,10 @@ def _score_candidates(svc, tenant: str):
     adapter = svc.adapter
     collection = svc.settings.collection
 
-    concrete, _dynamic, _types = adapter._field_flags(collection)
-    fields = sorted(
-        name for name in concrete
-        if name.startswith(CANDIDATE_PREFIXES) or name in CANDIDATE_FIELDS
-    )
+    # Luke, NOT the schema. `attr_s_material` is an instance of a dynamic
+    # pattern, so a schema read cannot see it -- and product attributes are the
+    # entire subject of this screen.
+    fields = candidate_fields(adapter.field_names_in_index(collection))
 
     total = 0
     rows = []

@@ -22,6 +22,27 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+# Which fields are even eligible to become a facet. Shared, because the CLI and
+# the workbench screen each had their OWN copy and they had already drifted --
+# the CLI considered `record_type` and the screen did not, so the two callers of
+# this module answered the same question differently.
+CANDIDATE_PREFIXES = ("attr_s_", "attr_ms_", "attr_i_", "attr_f_", "attr_b_")
+CANDIDATE_FIELDS = ("brand_exact", "primary_category", "availability_s",
+                    "record_type")
+
+
+def candidate_fields(names: list[str]) -> list[str]:
+    """The facet-eligible subset of the field names really in the index.
+
+    Takes NAMES rather than reading Solr, so the workbench, the CLI and a unit
+    test all narrow identically without this module learning what Solr is.
+    """
+    return sorted(
+        n for n in names
+        if n.startswith(CANDIDATE_PREFIXES) or n in CANDIDATE_FIELDS
+    )
+
+
 # Below this, a facet applies to too little of the set to be worth a slot.
 MIN_COVERAGE = 0.10
 # One value is no choice at all; hundreds is an unusable plain list.

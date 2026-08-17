@@ -31,6 +31,9 @@ import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from csearch.registry.recommend import (  # noqa: E402
+    candidate_fields as _eligible,
+)
+from csearch.registry.recommend import (  # noqa: E402
     explain,
     score_facet,
 )
@@ -49,15 +52,16 @@ def get(path: str, **params) -> dict:
 
 
 def candidate_fields() -> dict[str, int]:
-    """Every attribute-ish field really in the index, with its document count."""
+    """Every attribute-ish field really in the index, with its document count.
+
+    Luke, because `attr_s_material` is an instance of a dynamic pattern and the
+    schema only knows the pattern. Which of those names are ELIGIBLE is the
+    shared rule -- this list used to be duplicated here and in the workbench,
+    and the two had already drifted over `record_type`.
+    """
     info = get("admin/luke", numTerms=0)
-    out = {}
-    for name, spec in info.get("fields", {}).items():
-        if name.startswith(("attr_s_", "attr_i_", "attr_f_", "attr_b_")) or name in (
-            "brand_exact", "primary_category", "availability_s", "record_type",
-        ):
-            out[name] = spec.get("docs", 0)
-    return out
+    fields = info.get("fields", {})
+    return {name: fields[name].get("docs", 0) for name in _eligible(list(fields))}
 
 
 def main() -> int:

@@ -486,6 +486,29 @@ class SolrAdapter:
         flat = r.json().get("terms", {}).get(field, [])
         return list(flat[::2])
 
+    def field_names_in_index(self, collection: str) -> list[str]:
+        """Field names documents ACTUALLY carry, dynamic instances included.
+
+        The schema cannot answer this. `attr_s_*` is a pattern, so a schema read
+        returns the pattern and never `attr_s_material` -- and the whole point of
+        a dynamic field is that the interesting names are the ones nobody
+        declared. Luke reports what is really in the index.
+
+        🔴 This exists because the facet recommender's workbench screen filtered
+        SCHEMA fields by an `attr_s_` prefix, which matched nothing, ever. The
+        screen therefore scored only the three statically-declared candidates and
+        could not see a single product attribute -- in a feature whose entire
+        purpose is deciding which product attributes deserve to be facets. The
+        CLI had it right and asked Luke directly, so the two callers of one
+        recommender silently disagreed.
+        """
+        r = self._client.get(
+            f"{self._base}/{collection}/admin/luke",
+            params={"numTerms": 0, "wt": "json"},
+        )
+        r.raise_for_status()
+        return sorted(r.json().get("fields", {}))
+
     def facet_values(self, field: str, collection: str, min_count: int = 1,
                      limit: int = 300) -> dict[str, int]:
         """Distinct values of one field, with counts. The vocabulary a
