@@ -112,19 +112,30 @@ Worth telling anyone integrating, because two of these are visible immediately.
 
 ---
 
-## 🔴 VPS3 has no aliases, and that is worth fixing
+## ✅ VPS3 now has an alias, so blue/green actually runs
 
-`catalog_v1` is a plain collection. Every blue/green mechanism in this codebase
--- `reindex()`, `swap_alias()`, `add-search-node.sh` -- assumes an alias, so none
-of them can run there, and the deploy falls back to editing `.env` and
-restarting.
+Until 2026-08-16 `catalog_v1` was a plain collection, and every blue/green
+mechanism here -- `reindex()`, `swap_alias()`, `add-search-node.sh` -- assumes an
+alias. None could run, and a deploy meant editing `.env` and restarting.
 
-**The fix, once, at a quiet moment:** build `catalog_v2`, point `.env` at it,
-restart, delete `catalog_v1`, then create alias `catalog_v1 -> catalog_v2` and
-point `.env` back at the alias. After that every later deploy is a real alias
-swap with no restart and no config edit.
+Now `CSEARCH_COLLECTION=catalog_live`, an alias. Proven on production the same
+day rather than asserted: `reindex()` built `catalog_live_1786926091`, projected
+4,998 of 4,998, verified the count, swapped the alias, and the API served the new
+collection **with no restart**.
 
-Until then, a deploy costs one API restart.
+So a release that does NOT change field flags is three commands:
+
+```bash
+git pull origin master
+./ops/bin/init-db.sh                       # only if tables were added
+curl -sf -X POST http://localhost:8097/admin/reindex \
+  -H "Authorization: Bearer $CSEARCH_ADMIN_KEY" \
+  -d '{"tenant_id":"acme","alias":"catalog_live"}'
+```
+
+A field-flag change still needs the dated configset from step 3, passed to
+reindex as `"configset"`, because the new collection must be built with the new
+schema. What it no longer needs is a restart.
 
 ---
 
