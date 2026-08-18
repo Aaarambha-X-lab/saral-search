@@ -54,8 +54,10 @@ def _score_candidates(svc, tenant: str):
 
     # Luke, NOT the schema. `attr_s_material` is an instance of a dynamic
     # pattern, so a schema read cannot see it -- and product attributes are the
-    # entire subject of this screen.
-    fields = candidate_fields(adapter.field_names_in_index(collection))
+    # entire subject of this screen. Luke also carries the per-field DOCUMENT
+    # count, which is the only correct basis for coverage.
+    docs_by_field = adapter.field_doc_counts(collection)
+    fields = candidate_fields(list(docs_by_field))
 
     # ONE request for every candidate. A real catalogue yields ~333 of them, and
     # a query each would be 333 round trips over the whole index -- the screen
@@ -66,10 +68,9 @@ def _score_candidates(svc, tenant: str):
     except Exception:  # noqa: BLE001 -- a broken facet must not blank the page
         counts_by_field = {}
 
-    # Coverage is measured against the whole set, and the widest field is the
-    # best available estimate of it -- summing one sparse field would make every
-    # other attribute look universal.
-    total = max((sum(c.values()) for c in counts_by_field.values()), default=0)
+    # The corpus size, taken as the widest field's document count -- not a sum
+    # of facet counts, which truncates.
+    total = max((docs_by_field.get(f, 0) for f in counts_by_field), default=0)
 
     # recommend_facets, not score_facet per field: redundancy is a CROSS-field
     # property and per-field scoring recommended `brand_exact` and its
@@ -82,6 +83,6 @@ def _score_candidates(svc, tenant: str):
             "duplicate_of": s.duplicate_of,
             "why": explain(s, total or 1),
         }
-        for s in recommend_facets(counts_by_field, total or 1)
+        for s in recommend_facets(counts_by_field, total or 1, docs_by_field)
     ]
     return total, rows

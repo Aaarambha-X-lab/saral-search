@@ -52,13 +52,20 @@ def scoreable_catalogue():
         # The same value as `brand` on every product, so this field and
         # `brand_exact` are one fact under two names -- the shape the ESCI feed
         # really produces by projecting brand as an attribute as well.
-        attrs.append(Attribute(key="mirror", value="Acme"))
+        #
+        # SEVEN brands, not one. Duplicate detection ignores fields with a
+        # handful of values, because at that size agreement is coincidence: on
+        # the real corpus two unrelated yes/no attributes were grouped as one
+        # facet for both holding "No". A one-value mirror could not exercise
+        # this gate, and the fixture that used one passed while proving nothing.
+        brand = f"Brand{i % 7}"
+        attrs.append(Attribute(key="mirror", value=brand))
         return CPD(
             identity=Identity(record_type=RecordType.SIMPLE,
                               product_id=f"FS{i}", sku=f"FS{i}"),
             scope=Scope(tenant_id="acme", site_id="US", catalog_id="master",
                         locale="en-US"),
-            content=Content(title={"en-US": f"Facet fixture {i}"}, brand="Acme"),
+            content=Content(title={"en-US": f"Facet fixture {i}"}, brand=brand),
             taxonomy=Taxonomy(primary_category="cat"),
             attributes=attrs,
         )
@@ -141,7 +148,8 @@ def test_the_verdict_and_the_sentence_never_disagree(merchandiser):
     the same invariant the unit tests pin on synthetic distributions."""
     for r in merchandiser.get("/facets/").context["rows"]:
         rejecting = ("too few" in r["why"] or "separates nothing" in r["why"]
-                     or "barely narrows" in r["why"] or "identical to" in r["why"])
+                     or "barely narrows" in r["why"]
+                     or "same distinction as" in r["why"])
         assert rejecting is (not r["recommended"]), r
 
 

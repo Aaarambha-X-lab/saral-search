@@ -100,7 +100,7 @@ def test_two_fields_carrying_identical_data_are_not_both_recommended():
 def test_the_surviving_twin_is_the_DECLARED_field_not_the_mirror():
     """The declared field is what the query layer already searches and boosts.
     Keeping the `attr_*` mirror instead would point a merchandiser at the copy."""
-    counts = {"a": 50, "b": 50}
+    counts = {f"v{i}": 50 for i in range(8)}
     out = {s.field: s for s in recommend_facets(
         {"attr_s_brand": counts, "brand_exact": dict(counts)}, total=100)}
     assert out["brand_exact"].recommended
@@ -111,7 +111,7 @@ def test_which_twin_survives_does_not_depend_on_input_order():
     """Two `attr_*` mirrors with no declared field between them still have to
     resolve the same way every time, or the screen changes its advice on
     refresh."""
-    counts = {"a": 50, "b": 50}
+    counts = {f"v{i}": 50 for i in range(8)}
     forward = recommend_facets({"attr_s_x": counts, "attr_s_y": dict(counts)}, 100)
     reverse = recommend_facets({"attr_s_y": counts, "attr_s_x": dict(counts)}, 100)
     kept = lambda rs: {s.field for s in rs if s.recommended}  # noqa: E731
@@ -131,7 +131,7 @@ def test_fields_that_merely_share_a_SHAPE_are_both_kept():
 def test_the_duplicate_sentence_NAMES_the_twin():
     """"This is redundant" is not actionable without saying redundant with
     what."""
-    counts = {"a": 50, "b": 50}
+    counts = {f"v{i}": 50 for i in range(8)}
     out = {s.field: s for s in recommend_facets(
         {"brand_exact": counts, "attr_s_brand": dict(counts)}, total=100)}
     sentence = explain(out["attr_s_brand"], 100)
@@ -142,10 +142,10 @@ def test_the_duplicate_verdict_and_its_sentence_agree():
     """The same invariant as every other gate: a rejected field must read as
     rejected. A new gate whose sentence sounds like a recommendation is exactly
     the black box this module exists to avoid."""
-    counts = {"a": 50, "b": 50}
+    counts = {f"v{i}": 50 for i in range(8)}
     for s in recommend_facets({"brand_exact": counts,
                                "attr_s_brand": dict(counts)}, total=100):
-        rejected = "identical to" in explain(s, 100)
+        rejected = "same distinction as" in explain(s, 100)
         assert rejected is (not s.recommended)
 
 
@@ -190,3 +190,138 @@ def test_an_empty_attribute_scores_zero_rather_than_raising():
     s = score_facet("attr_s_none", [], total=1000)
     assert s.score == 0.0
     assert not s.recommended
+
+
+# ---------- coverage must not be derived from TRUNCATED facet counts ----------
+
+def test_coverage_comes_from_the_document_count_not_the_facet_sum():
+    """🔴 Measured on 400,000 real products: `brand_exact` is on 96% of the
+    catalogue and the recommender read it as 25%, because it summed the top
+    1,000 facet values and divided by the corpus.
+
+    Coverage is the PRIMARY gate, so understating it by seventy points rejects
+    the best facets a catalogue has -- with a confident sentence attached
+    saying too few products carry them.
+    """
+    # 1,000 values returned out of a field that is really on 96,000 of 100,000.
+    truncated = [(f"brand{i}", 25) for i in range(1000)]      # sums to 25,000
+
+    naive = score_facet("brand_exact", truncated, total=100_000)
+    assert naive.coverage == pytest.approx(0.25)              # the bug
+
+    corrected = score_facet("brand_exact", truncated, total=100_000,
+                            doc_count=96_000)
+    assert corrected.coverage == pytest.approx(0.96)
+    assert corrected.score > naive.score, "the better facet must score higher"
+
+
+def test_a_truncated_field_is_not_rejected_for_coverage_it_actually_has():
+    """The consequence, stated as a behaviour: a field on 96% of products is
+    recommended, not rejected as sparse."""
+    truncated = [(f"v{i}", 5) for i in range(1000)]           # sums to 5%
+    s = score_facet("attr_s_brand", truncated, total=100_000, doc_count=96_000)
+    assert s.rejected_because != "coverage"
+
+
+def test_balance_still_uses_the_DISTRIBUTION_in_hand():
+    """Coverage and balance answer different questions, so they take different
+    denominators. Balance describes the values actually observed; feeding it the
+    field's document count would make every truncated field look lopsided."""
+    even = [("a", 50), ("b", 50)]
+    with_docs = score_facet("f", even, total=1000, doc_count=900)
+    without = score_facet("f", even, total=1000)
+    assert with_docs.balance == without.balance == pytest.approx(1.0)
+    assert with_docs.coverage != without.coverage
+
+
+def test_doc_counts_flow_through_recommend_facets():
+    """The entry point both callers use has to carry it, or the fix exists and
+    nothing reaches it."""
+    counts = {"brand_exact": {f"b{i}": 25 for i in range(1000)}}
+    out = {s.field: s for s in recommend_facets(counts, total=100_000,
+                                                docs_by_field={"brand_exact": 96_000})}
+    assert out["brand_exact"].coverage == pytest.approx(0.96)
+
+
+def test_NEAR_duplicates_are_caught_not_just_exact_ones():
+    """🔴 The gate existed, was tested, and did nothing on the only case it was
+    written for.
+
+    Requiring exact distribution equality passed on a fixture built identical
+    and could never fire on real data. Measured on 400,000 products:
+    `brand_exact` and `attr_s_brand` differ by 188 documents in 383,000 (0.05%)
+    and agree on 987 of 999 shared counts. 99.8% the same; 0% detected.
+
+    Reproduced here: same vocabulary bar two values, counts off by one.
+    """
+    a = {f"b{i}": 25 for i in range(1000)}
+    b = {f"b{i}": 25 for i in range(1000)}
+    b["b0"] = 26                      # a count that drifted
+    del b["b999"]                     # a value one field has and the other lacks
+    b["b1000"] = 25
+
+    out = {s.field: s for s in recommend_facets(
+        {"brand_exact": a, "attr_s_brand": b}, total=100_000,
+        docs_by_field={"brand_exact": 25_000, "attr_s_brand": 25_010})}
+
+    assert out["brand_exact"].recommended
+    assert not out["attr_s_brand"].recommended
+    assert out["attr_s_brand"].duplicate_of == "brand_exact"
+
+
+def test_fields_on_similar_numbers_of_products_are_NOT_merged_by_size_alone():
+    """Both conditions are required. Two fields of similar popularity with
+    different vocabularies are two real distinctions -- merging them would
+    delete a facet a merchandiser needs."""
+    colour = {f"colour{i}": 25 for i in range(1000)}
+    size_ = {f"size{i}": 25 for i in range(1000)}
+    out = {s.field: s for s in recommend_facets(
+        {"attr_s_colour": colour, "attr_s_size": size_}, total=100_000,
+        docs_by_field={"attr_s_colour": 25_000, "attr_s_size": 25_000})}
+    assert out["attr_s_colour"].recommended
+    assert out["attr_s_size"].recommended
+
+
+def test_fields_sharing_a_vocabulary_but_not_the_CATALOGUE_are_not_merged():
+    """The other half. `colour` on 95% of products and `accent_colour` on 3%
+    draw from the same vocabulary and are not the same facet."""
+    vocab = {f"c{i}": 25 for i in range(1000)}
+    out = {s.field: s for s in recommend_facets(
+        {"attr_s_colour": dict(vocab), "attr_s_accent_colour": dict(vocab)},
+        total=100_000,
+        docs_by_field={"attr_s_colour": 95_000, "attr_s_accent_colour": 3_000})}
+    assert out["attr_s_colour"].recommended
+    assert out["attr_s_accent_colour"].duplicate_of is None
+
+
+def test_two_yes_no_attributes_are_not_the_same_distinction():
+    """🔴 A false positive seen on the real corpus: `dual-sided_printing` and
+    `batteries_required` were grouped as one facet because each holds the single
+    value "No" on a similar number of products.
+
+    Below a handful of distinct values, agreement is coincidence -- real
+    catalogues are full of yes/no attributes -- and telling a merchandiser two
+    unrelated attributes are the same thing is worse than saying nothing.
+    """
+    out = {s.field: s for s in recommend_facets(
+        {"attr_s_dual_sided": {"No": 500},
+         "attr_s_batteries_required": {"No": 500}}, total=100_000,
+        docs_by_field={"attr_s_dual_sided": 500,
+                       "attr_s_batteries_required": 500})}
+    assert out["attr_s_dual_sided"].duplicate_of is None
+    assert out["attr_s_batteries_required"].duplicate_of is None
+
+
+def test_the_duplicate_sentence_does_not_claim_more_than_was_measured():
+    """Detection is a 95% similarity, so the sentence must not say "identical".
+    A gate whose wording overstates its own evidence is the black box wearing
+    better manners."""
+    a = {f"v{i}": 10 for i in range(50)}
+    b = dict(a)
+    b["v0"] = 11
+    out = {s.field: s for s in recommend_facets(
+        {"brand_exact": a, "attr_s_brand": b}, total=1000,
+        docs_by_field={"brand_exact": 500, "attr_s_brand": 501})}
+    sentence = explain(out["attr_s_brand"], 1000)
+    assert "identical" not in sentence
+    assert "brand_exact" in sentence

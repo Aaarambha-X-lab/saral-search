@@ -73,8 +73,9 @@ def main() -> int:
     if not total:
         return 1
 
+    docs = candidate_fields()
     counts_by_field = {}
-    for field, _docs in sorted(candidate_fields().items()):
+    for field, _docs in sorted(docs.items()):
         params = {"q": q, "rows": 0, "facet": "true", "facet.field": field,
                   "facet.limit": -1, "facet.mincount": 1}
         if q != "*:*":
@@ -85,8 +86,10 @@ def main() -> int:
             counts_by_field[field] = counts
 
     # The shared entry point, so the CLI and the workbench cannot disagree about
-    # redundancy any more than they disagree about coverage.
-    scored = recommend_facets(counts_by_field, total)
+    # redundancy any more than they disagree about coverage. Doc counts come
+    # from Luke: summing facet counts truncates at facet.limit and understated
+    # brand_exact as 25% of a catalogue it is on 96% of.
+    scored = recommend_facets(counts_by_field, total, docs)
     hard_coded = {"brand_exact", "primary_category", "attr_s_color"}
 
     print("  RECOMMENDED")

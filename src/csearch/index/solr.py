@@ -517,12 +517,27 @@ class SolrAdapter:
         CLI had it right and asked Luke directly, so the two callers of one
         recommender silently disagreed.
         """
+        return sorted(self.field_doc_counts(collection))
+
+    def field_doc_counts(self, collection: str) -> dict[str, int]:
+        """Field name -> how many documents actually carry it.
+
+        🔴 The only correct source for facet COVERAGE. The recommender derived
+        coverage by summing facet counts, which is right only while no field
+        exceeds `facet.limit`. At 400,000 real products every interesting field
+        does, so the sum covers the top N values and nothing else:
+        `brand_exact` read as 25% when it is on 96% of the catalogue, and
+        `primary_category` as 53% against a true 87%. Coverage is the primary
+        gate, so understating it by seventy points rejects the best facets in
+        the catalogue -- silently, with a confident sentence attached.
+        """
         r = self._client.get(
             f"{self._base}/{collection}/admin/luke",
             params={"numTerms": 0, "wt": "json"},
         )
         r.raise_for_status()
-        return sorted(r.json().get("fields", {}))
+        return {name: spec.get("docs", 0)
+                for name, spec in r.json().get("fields", {}).items()}
 
     def facet_values_many(self, fields: list[str], collection: str,
                           min_count: int = 1,

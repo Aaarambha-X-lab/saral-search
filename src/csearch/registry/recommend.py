@@ -81,22 +81,37 @@ class FacetScore:
 
 
 def score_facet(field: str, counts: list[tuple[str, int]],
-                total: int) -> FacetScore:
-    """Four terms, each of which can be said out loud."""
-    covered = sum(c for _, c in counts)
+                total: int, doc_count: int | None = None) -> FacetScore:
+    """Four terms, each of which can be said out loud.
+
+    `doc_count` is how many documents carry the field AT ALL, which is a
+    different question from how many are accounted for by `counts`.
+
+    🔴 They diverge the moment a field has more distinct values than the facet
+    limit, and every interesting field in a real catalogue does. Summing counts
+    then measures the top N values and calls it coverage: `brand_exact` read as
+    25% when it is on 96% of 400,000 products. Coverage is the primary gate, so
+    that rejects the best facets in the catalogue with a confident sentence
+    attached. Pass it from `SolrAdapter.field_doc_counts`.
+
+    The observed sum is still the right denominator for balance and
+    selectivity -- those describe the distribution in hand, not the field.
+    """
+    observed = sum(c for _, c in counts)
+    covered = observed if doc_count is None else doc_count
     coverage = covered / total if total else 0.0
     n = len(counts)
 
     # Normalised entropy: 1.0 = a perfectly even split, 0.0 = everything in one
     # bucket. A facet where 95% of products share a value separates nothing.
     balance = 0.0
-    if covered and n > 1:
-        h = -sum((c / covered) * math.log(c / covered) for _, c in counts if c)
+    if observed and n > 1:
+        h = -sum((c / observed) * math.log(c / observed) for _, c in counts if c)
         balance = h / math.log(n)
 
     # Clicking the median value should meaningfully reduce the set.
     median = sorted(c for _, c in counts)[n // 2] if n else 0
-    selectivity = 1 - (median / covered) if covered else 0.0
+    selectivity = 1 - (median / observed) if observed else 0.0
 
     if n < MIN_VALUES:
         size_fit = 0.0
@@ -136,7 +151,9 @@ def score_facet(field: str, counts: list[tuple[str, int]],
 
 
 def recommend_facets(counts_by_field: dict[str, dict[str, int]],
-                     total: int) -> list[FacetScore]:
+                     total: int,
+                     docs_by_field: dict[str, int] | None = None,
+                     ) -> list[FacetScore]:
     """Score every candidate, then reject the ones that say the same thing.
 
     Scoring is per-field, and that is precisely why it cannot see redundancy.
@@ -148,24 +165,22 @@ def recommend_facets(counts_by_field: dict[str, dict[str, int]],
     A feature whose selling point is judgement cannot recommend one distinction
     twice, so this is a gate like any other, recorded like any other.
 
-    Identity is the full value/count distribution, not just cardinality: two
-    fields agreeing on 2,000 distinct values AND every one of their counts are
-    carrying one fact under two names.
+    🔴 Identity is a SIMILARITY, not an equality, and the first version got
+    that wrong. Requiring the value/count distributions to match exactly worked
+    on the synthetic fixture -- where they were built identical -- and could
+    never fire on real data. Measured on 400,000 products, `brand_exact` and
+    `attr_s_brand` differ by 188 documents in 383,000 (0.05%) and agree on 987
+    of 999 shared counts: 99.8% the same, exactly 0% detected. So the gate
+    existed, was tested, and did nothing on the only case it was written for.
     """
+    docs_by_field = docs_by_field or {}
     scored = {
         field: score_facet(field, sorted(counts.items(), key=lambda kv: -kv[1]),
-                           total)
+                           total, doc_count=docs_by_field.get(field))
         for field, counts in counts_by_field.items()
     }
 
-    groups: dict[tuple, list[str]] = {}
-    for field in sorted(scored):
-        groups.setdefault(tuple(sorted(counts_by_field[field].items())),
-                          []).append(field)
-
-    for fields in groups.values():
-        if len(fields) < 2:
-            continue
+    for fields in _duplicate_groups(counts_by_field, docs_by_field):
         keeper = _preferred(fields)
         for field in fields:
             if field != keeper:
@@ -174,6 +189,60 @@ def recommend_facets(counts_by_field: dict[str, dict[str, int]],
                                         duplicate_of=keeper)
 
     return sorted(scored.values(), key=lambda s: (-s.score, s.field))
+
+
+# Two fields are the same distinction when their value vocabularies almost
+# coincide AND they are on almost the same documents. Both are required: a
+# vocabulary match alone would merge `colour` with `secondary_colour`, and a
+# document-count match alone would merge any two fields of similar popularity.
+DUPLICATE_JACCARD = 0.95
+DUPLICATE_DOC_TOLERANCE = 0.05
+# Below this many distinct values, agreement is coincidence rather than
+# evidence. Real catalogues are full of yes/no attributes, and on the 400,000
+# product corpus `dual-sided_printing` and `batteries_required` were grouped as
+# one distinction because both hold the single value "No" on a similar number of
+# products. They are unrelated, and saying otherwise in a sentence a
+# merchandiser reads is worse than saying nothing.
+MIN_DUPLICATE_VALUES = 5
+
+
+def _duplicate_groups(counts_by_field: dict[str, dict[str, int]],
+                      docs_by_field: dict[str, int]) -> list[list[str]]:
+    """Fields carrying one fact under several names.
+
+    Compared pairwise, but only within a document-count window: sorted by size,
+    the scan stops as soon as the next field is more than the tolerance larger.
+    A real catalogue offers ~1,500 candidates and the naive all-pairs form is
+    over a million set intersections, which would make the screen slower than
+    the 333 sequential facet queries it just stopped making.
+    """
+    def size(f: str) -> int:
+        return docs_by_field.get(f) or sum(counts_by_field[f].values())
+
+    fields = [f for f in sorted(counts_by_field, key=lambda f: (size(f), f))
+              if len(counts_by_field[f]) >= MIN_DUPLICATE_VALUES]
+    values = {f: set(counts_by_field[f]) for f in fields}
+
+    groups: list[list[str]] = []
+    claimed: set[str] = set()
+    for i, a in enumerate(fields):
+        if a in claimed or not values[a]:
+            continue
+        group = [a]
+        ceiling = size(a) * (1 + DUPLICATE_DOC_TOLERANCE)
+        for b in fields[i + 1:]:
+            if size(b) > ceiling:
+                break  # sorted ascending, so nothing further can qualify
+            if b in claimed or not values[b]:
+                continue
+            union = values[a] | values[b]
+            if union and len(values[a] & values[b]) / len(union) >= DUPLICATE_JACCARD:
+                group.append(b)
+                claimed.add(b)
+        if len(group) > 1:
+            claimed.add(a)
+            groups.append(group)
+    return groups
 
 
 def _preferred(fields: list[str]) -> str:
@@ -193,8 +262,13 @@ def explain(s: FacetScore, total: int) -> str:
     disagree twice -- see score_facet.
     """
     if s.rejected_because == "duplicate":
-        return (f"identical to {s.duplicate_of} — same {s.values} values, same "
-                f"counts. Offering both puts one refinement in the panel twice")
+        # NOT "identical". Detection is a similarity -- 95% shared vocabulary on
+        # the same products -- and claiming exactness would be the sentence
+        # disagreeing with what the gate actually measured, which is the failure
+        # this whole module is built to avoid.
+        return (f"the same distinction as {s.duplicate_of} — nearly all of its "
+                f"{s.values} values, on the same products. Offering both puts "
+                f"one refinement in the panel twice")
     if s.rejected_because == "coverage":
         return (f"only {s.coverage:.0%} of products carry it — too few for a "
                 f"panel slot")
