@@ -3,7 +3,7 @@
 {% block title %}Page editor{% endblock %}
 
 {% block body %}
-<h1>Page editor <span style="font-family:ui-monospace,monospace;font-size:14px;color:var(--dim)">{{ trigger.key }}</span></h1>
+<h1>Page editor <span class="trigger-id">{{ trigger.key }}</span></h1>
 <p class="sub">
   The template is the baseplate; the business snaps widgets into slots.
   {% if exists %}Editing an existing page.{% else %}This trigger has no page yet — saving creates one.{% endif %}
@@ -40,13 +40,13 @@
     <label>Ends
       <input type="datetime-local" name="end_time" value="{{ page.end_time|date:'Y-m-d\TH:i' }}">
     </label>
-    <button type="submit">Save</button>
+    <button type="submit" class="accent">Save</button>
   </div>
 
   {% if orphaned %}
     {% comment %} A template edit can strand widgets. Silently dropping them on the next
        save would delete a merchandiser's work without saying so. {% endcomment %}
-    <div class="msg error" style="margin-top:12px">
+    <div class="msg error section-tight">
       This page has widgets in zone(s) <b>{{ orphaned|join:", " }}</b> which the
       “{{ trigger.page_type }}” template no longer declares. They are not shown below and
       <b>saving will remove them</b>.
@@ -80,7 +80,7 @@
        the browser, not from a request. {% endcomment %}
     <aside class="palette" id="palette">
       <h3>Palette</h3>
-      <p style="font-size:12px;color:var(--dim);margin:0 0 8px" id="palette-hint">
+      <p class="small muted" id="palette-hint">
         Click a zone to see what it accepts.
       </p>
       <div id="palette-items"></div>
@@ -91,29 +91,29 @@
 {% if exists %}
   <form method="post" action="{% url 'workbench_editor_delete' %}?{{ ctx.query }}&amp;page_type={{ trigger.page_type }}&amp;nav_state={{ nav_state|urlencode }}"
         onsubmit="return confirm('Delete {{ trigger.key|escapejs }}? Archiving is usually what you want instead.')"
-        style="margin-top:20px">
+        class="section">
     {% csrf_token %}
     <button class="danger" type="submit">Delete this page</button>
   </form>
 {% endif %}
 
 <dialog id="wdialog">
-  <h3 id="wdialog-title" style="margin-top:0"></h3>
+  <h3 id="wdialog-title" class="section-flush"></h3>
   <div id="wdialog-fields" class="wfields"></div>
-  <div style="display:flex;gap:8px;margin-top:14px">
-    <button type="button" id="wdialog-save">Apply</button>
+  <div class="row section-tight">
+    <button type="button" id="wdialog-save" class="accent">Apply</button>
     <button type="button" class="ghost" id="wdialog-cancel">Cancel</button>
   </div>
 </dialog>
 
 <dialog id="pdialog">
-  <h3 style="margin-top:0">Find products</h3>
-  <div style="display:flex;gap:8px">
-    <input id="pdialog-q" placeholder="search the live index" style="flex:1">
+  <h3 class="section-flush">Find products</h3>
+  <div class="row">
+    <input id="pdialog-q" placeholder="search the live index" class="grow">
     <button type="button" id="pdialog-go">Search</button>
   </div>
-  <div id="pdialog-results" style="max-height:320px;overflow:auto;margin-top:10px"></div>
-  <div style="display:flex;gap:8px;margin-top:12px">
+  <div id="pdialog-results" class="scrollpane"></div>
+  <div class="row section-tight">
     <button type="button" class="ghost" id="pdialog-close">Done</button>
   </div>
 </dialog>

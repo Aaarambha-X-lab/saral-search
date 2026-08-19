@@ -25,22 +25,21 @@
   </label>
 </form>
 
-<p class="sub" style="margin-top:14px">
+<p class="sub section-tight">
   {{ start|date:"j M Y" }} → {{ end|date:"j M Y" }} · marker at <b>{{ centre|date:"j M Y" }}</b>
 </p>
 
-<div class="tree" style="padding:10px 0">
+<div class="tree tl-row">
   {% for row in rows %}
-    <div class="tnode" style="align-items:center">
-      <span class="name" style="width:38%;flex:none;font-size:12px">
+    <div class="tnode center">
+      <span class="name tl-label">
         {% if row.live_now %}●{% else %}○{% endif %}
         {{ row.nav_state|default:"(default)" }}{% if row.profile %}<span class="badge variant">@{{ row.profile }}</span>{% endif %}
         {% if row.status != "active" %}<span class="badge draft">{{ row.status }}</span>{% endif %}
       </span>
-      <span style="flex:1;position:relative;height:16px;background:var(--bg);border-radius:3px">
-        <span style="position:absolute;left:{{ row.offset_pct }}%;width:{{ row.width_pct }}%;
-                     top:0;bottom:0;border-radius:3px;
-                     background:{% if row.live_now %}var(--hit){% else %}var(--miss){% endif %}"></span>
+      <span class="tl-track">
+        <span class="tl-bar{% if row.live_now %} live{% endif %}"
+              style="--at:{{ row.offset_pct }}%;--span:{{ row.width_pct }}%"></span>
         {% comment %}
           The as-of marker lives INSIDE the track, at the same percentage basis
           as the bars. Positioned against the outer container with a hand-tuned
@@ -48,10 +47,9 @@
           started yet appeared to be live today, on the one screen whose job is
           answering exactly that. Same parent, same percentages, no arithmetic.
         {% endcomment %}
-        <span style="position:absolute;left:{{ centre_pct }}%;top:-4px;bottom:-4px;
-                     width:2px;background:var(--warn);opacity:.85"></span>
+        <span class="tl-marker" style="--at:{{ centre_pct }}%"></span>
       </span>
-      <span class="meta" style="width:150px;flex:none;justify-content:flex-end">
+      <span class="meta tl-when">
         {% if row.always %}always{% else %}{{ row.start_time|date:"j M"|default:"…" }}–{{ row.end_time|date:"j M"|default:"…" }}{% endif %}
       </span>
     </div>
@@ -60,7 +58,7 @@
   {% endfor %}
 </div>
 
-<p class="sub" style="margin-top:12px">
+<p class="sub section-tight">
   ● live at the selected date · ○ scheduled but not live then.
   A page with no dates is <b>always</b> live and spans the whole window.
 </p>

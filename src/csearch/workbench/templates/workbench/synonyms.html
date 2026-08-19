@@ -38,7 +38,7 @@
     <h3>{% if current %}Edit {{ current.set_id }}{% else %}New set{% endif %}</h3>
 
     {% if prefill and not current %}
-      <p style="font-size:11px;color:var(--warn);margin:0 0 8px">
+      <p class="small caution">
         Prefilled from a query that found nothing. Add what the shopper meant.
       </p>
     {% endif %}
@@ -61,7 +61,7 @@
         </select>
       </label>
 
-      <label>Source <span style="color:var(--dim)">(one_way only)</span>
+      <label>Source <span class="muted">(one_way only)</span>
         {% comment %}
           The placeholder was a fixed example, "trainers" -- which, arriving from
           Query Health for the query "trainers", read as though the field was
@@ -72,16 +72,16 @@
                placeholder="the word shoppers type">
       </label>
 
-      <label>Terms <span style="color:var(--dim)">one per line</span>
+      <label>Terms <span class="muted">one per line</span>
         <textarea name="terms" rows="5" required>{{ terms_text }}</textarea>
       </label>
 
-      <label style="flex-direction:row;align-items:center;gap:6px">
+      <label class="row center tight">
         <input type="checkbox" name="enabled" {% if not current or current.enabled %}checked{% endif %}>
         enabled
       </label>
 
-      <button type="submit">Save</button>
+      <button type="submit" class="accent">Save</button>
     </form>
 
     {% comment %}
@@ -91,7 +91,7 @@
       required, which is why enabling a synonym does not silently break the very
       query it was meant to fix.
     {% endcomment %}
-    <p style="font-size:11px;color:var(--dim);margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+    <p class="footnote">
       Expansion <b>broadens recall and costs precision</b>. Multi-word terms stay
       quoted so they remain phrases, but a catalogue needing heavy multi-word
       synonymy should revisit index-side.

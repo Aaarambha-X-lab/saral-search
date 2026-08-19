@@ -10,28 +10,28 @@
 </p>
 
 {% if missing or unexpected %}
-<div class="why" style="border-left-color:var(--warn);margin-top:16px">
+<div class="why alert section">
   <b>Where the registry and the recommendation disagree</b>
   {% if missing %}
-  <div style="margin-top:6px">
+  <div class="section-tight">
     <b>Recommended, not configured:</b> {{ missing|join:", " }}
     — <a href="{% url 'workbench_editor' %}?{{ ctx.query }}">add in the editor</a>
   </div>
   {% endif %}
   {% if unexpected %}
-  <div style="margin-top:6px">
+  <div class="section-tight">
     <b>Configured, not recommended:</b> {{ unexpected|join:", " }}
     — the reason each was rejected is in the table below
   </div>
   {% endif %}
 </div>
 {% else %}
-<p class="none" style="margin-top:16px">
+<p class="none section">
   The registry and the recommendation agree on every attribute.
 </p>
 {% endif %}
 
-<h3 style="margin-top:26px">Every candidate, scored</h3>
+<h3 class="section">Every candidate, scored</h3>
 <div class="tree">
   {% for r in rows %}
     <div class="tnode">

@@ -8,34 +8,34 @@
   facets — it cannot cite what it cannot understand.
 </p>
 
-<div style="display:flex;gap:14px;margin-top:18px;flex-wrap:wrap">
-  <div class="why" style="flex:1;min-width:160px">
+<div class="tiles">
+  <div class="why tile">
     <b>Ready</b>
-    <span style="font-size:22px;font-weight:600">{{ report.ready }}</span>
-    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+    <span class="n">{{ report.ready }}</span>
+    <div class="k">
       of {{ report.products_examined }} examined
     </div>
   </div>
-  <div class="why" style="flex:1;min-width:160px;border-left-color:var(--warn)">
+  <div class="why tile alert">
     <b>Distinct gaps</b>
-    <span style="font-size:22px;font-weight:600">{{ report.gaps|length }}</span>
-    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+    <span class="n">{{ report.gaps|length }}</span>
+    <div class="k">
       attributes missing somewhere
     </div>
   </div>
-  <div class="why" style="flex:1;min-width:160px">
+  <div class="why tile">
     <b>Catalogue</b>
-    <span style="font-size:22px;font-weight:600">{{ report.products_total }}</span>
+    <span class="n">{{ report.products_total }}</span>
     {% if report.truncated %}
-    <div style="font-size:11px;color:var(--warn);margin-top:4px">
+    <div class="k alert">
       only the first {{ limit }} were examined
     </div>
     {% endif %}
   </div>
 </div>
 
-<h3 style="margin-top:26px">Gaps, widest first</h3>
-<p class="sub" style="margin-top:-6px">
+<h3 class="section">Gaps, widest first</h3>
+<p class="sub follows">
   {% comment %} Breadth, not traffic — and it says so, because ranking by traffic
      is the better question and needs behavioural data this deployment does not
      collect. One attribute missing from 4,000 products is a single import; 4,000
@@ -62,7 +62,7 @@
   {% endfor %}
 </div>
 
-<h3 style="margin-top:26px">Least ready products</h3>
+<h3 class="section">Least ready products</h3>
 <div class="tree">
   {% for p in report.worst_products %}
     <div class="tnode">

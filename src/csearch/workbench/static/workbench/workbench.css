@@ -1,138 +1,451 @@
 /* Shared skin for the merchandiser workbench.
-   Palette carried over from the search console and the old inspector so the
-   three surfaces read as one product rather than three. */
+
+   The DAYLIGHT counterpart of the search console. The console's palette --
+   warm charcoal, brass amber, Instrument Serif over DM Mono -- is ported here
+   and inverted, so the two surfaces read as one product at two times of day
+   rather than as two products.
+
+   🔴 EDIT static/, NEVER _static/. The second is the collectstatic output and
+   an edit there survives until the next collect silently reverts it.
+   tests/workbench/test_design_system.py asserts the two agree.
+
+   🔴 Every colour pair here is asserted by test_design_system.py::test_token_contrast.
+   Four hand-picked values were rejected by that test before any CSS changed. */
+
+/* ── fonts: SELF-HOSTED ───────────────────────────────────────────────────
+   Not fonts.googleapis.com. Anvi runs inside the customer's infrastructure and
+   its positioning is that no data leaves; a font CDN is an outbound request on
+   every admin page load. test_no_outbound_requests enforces this. */
+@font-face { font-family: 'Instrument Serif'; font-style: normal; font-weight: 400;
+  font-display: swap; src: url('fonts/instrument-serif-400.woff2') format('woff2'); }
+@font-face { font-family: 'DM Sans'; font-style: normal; font-weight: 400 700;
+  font-display: swap; src: url('fonts/dm-sans.woff2') format('woff2-variations'); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400;
+  font-display: swap; src: url('fonts/dm-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500;
+  font-display: swap; src: url('fonts/dm-mono-500.woff2') format('woff2'); }
+
 :root {
-  --ink: #1c2b3a;
-  --dim: #6b7c8c;
-  --hit: #0a7f5f;
-  --warn: #a8620a;
-  --miss: #b0bcc6;
-  --line: #dfe5ea;
-  --bg: #f7f9fa;
-  --err: #b3261e;
+  /* ── surfaces: four levels, warm-neutral ── */
+  --paper:      #fbfaf7;
+  --card:       #ffffff;
+  --sunk:       #f4f2ed;
+  --line:       #e5e1d8;
+  --line-firm:  #cfc9bb;
+
+  /* ── ink: four levels, with the measured contrast on --paper ── */
+  --ink:        #1c1a17;   /* 16.63 */
+  --ink-2:      #4a463f;   /*  8.99 */
+  --ink-3:      #6b655a;   /*  5.54 -- labels, meta */
+  --ink-4:      #8c8577;   /*  3.51 -- disabled, "miss" */
+
+  /* ── accent: the console's brass, darkened for light.
+     #8a5c00 is 5.57 on paper and 5.81 under white text, so ONE token serves
+     both text and button ground. The console's own #d4a017 measures 2.28 here
+     and cannot be used directly. ── */
+  --amber:      #8a5c00;
+  --amber-soft: #fdf6e3;
+  --amber-line: #e0c37a;
+
+  /* ── semantic: the console's phosphor / brick / violet, translated ── */
+  --hit:        #0a7f5f;
+  --warn:       #a8620a;
+  --err:        #b3261e;
+  --variant:    #5b3fa0;
+
+  /* ── a 4pt scale, replacing 2,3,6,7,9,12,14,18,28,40 ── */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 24px; --s6: 32px; --s7: 48px;
+
+  /* ── type: declared ONCE. Changing the mono face is one edit here, not
+     eight scattered through the file. ── */
+  --font-sans:  'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono:  'DM Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius:      6px;
+  --radius-lg:  10px;
+  --focus:      0 0 0 3px rgb(138 92 0 / .22);
+  --shadow-card: 0 1px 2px rgb(28 26 23 / .05);
+  --tick:       120ms ease;
+
+  /* Supplied per element by a template as DATA, not styling -- the tree passes a
+     row's depth. Declared here so it has a documented default and so
+     test_no_undefined_tokens stays absolute. */
+  --depth:      0px;
+  --at:         0%;      /* timeline: a bar's start, as a percentage of the window */
+  --span:       0%;      /* timeline: a bar's width */
 }
+
 * { box-sizing: border-box; }
+
 body {
-  font: 14px/1.5 ui-sans-serif, -apple-system, system-ui, sans-serif;
-  color: var(--ink); margin: 0; background: #fff;
+  font: 400 14px/1.6 var(--font-sans);
+  color: var(--ink);
+  background: var(--paper);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
 }
+::selection { background: var(--amber-soft); }
 a { color: var(--ink); }
-h1 { font-size: 18px; margin: 0 0 2px; }
-.sub { color: var(--dim); margin: 0 0 18px; }
-.wrap { padding: 18px 28px 40px; max-width: 1180px; }
+a:hover { color: var(--amber); }
+
+/* Display type is the serif. It is what makes this the console's relative
+   rather than a stranger. */
+h1 {
+  font: 400 24px/1.25 var(--font-serif);
+  margin: 0 0 var(--s1);
+}
+.sub { color: var(--ink-3); margin: 0 0 var(--s5); }
+
+.wrap {
+  max-width: 1180px;
+  margin-inline: auto;              /* 🔴 was absent: content hugged the left */
+  padding: var(--s5) var(--s6) var(--s7);
+}
 
 /* Context bar: one component, one piece of state, present on every screen.
    as-of and profile are TRIGGERS, not preview toggles -- changing them here
    changes what every screen shows. */
 .bar {
-  display: flex; gap: 14px; align-items: end; flex-wrap: wrap;
-  padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--bg);
+  display: flex; gap: var(--s3); align-items: end; flex-wrap: wrap;
+  padding: var(--s2) var(--s6);
+  border-bottom: 1px solid var(--line); background: var(--sunk);
 }
-.bar .tenant { font-weight: 600; }
+.bar .tenant { font: 400 17px/1.2 var(--font-serif); }
 .bar .spacer { margin-left: auto; }
-.nav { display: flex; gap: 4px; padding: 0 28px; border-bottom: 1px solid var(--line); }
+
+.nav { display: flex; gap: var(--s1); padding: 0 var(--s6); border-bottom: 1px solid var(--line); }
 .nav a {
-  padding: 8px 14px; text-decoration: none; color: var(--dim);
+  padding: var(--s2) var(--s3); text-decoration: none; color: var(--ink-3);
   border-bottom: 2px solid transparent; font-weight: 500;
+  transition: color var(--tick), border-color var(--tick);
 }
-.nav a.on { color: var(--ink); border-bottom-color: var(--ink); }
+.nav a:hover { color: var(--ink); border-bottom-color: var(--line-firm); }
+.nav a.on { color: var(--ink); border-bottom-color: var(--amber); }
 
-label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--dim); }
+/* ── controls ─────────────────────────────────────────────────────────────── */
+label {
+  display: flex; flex-direction: column; gap: var(--s1);
+  font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-3);
+}
 input, select, textarea {
-  font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px;
-  background: #fff; color: var(--ink);
+  font: inherit; padding: 6px 9px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); color: var(--ink);
+  transition: border-color var(--tick), box-shadow var(--tick);
 }
+input:hover, select:hover, textarea:hover { border-color: var(--line-firm); }
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--amber); box-shadow: var(--focus);
+}
+input::placeholder { color: var(--ink-4); }
+
+/* The OS arrow is the loudest "unstyled" signal a form gives off. The chevron is
+   a data-URI, which cannot use var() -- so its colour is written literally and
+   test_data_uri_colours_match_a_token asserts it EQUALS --ink-3. Change the token
+   and that test fails until this follows. */
+select {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b655a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px 6px;
+}
+select:disabled { opacity: .5; }
+
+/* ⚠️ The `mm/dd/yyyy, --:-- --` text is drawn by the OPERATING SYSTEM and cannot
+   be restyled or replaced in CSS. Monospaced digits and a toned-down picker icon
+   are the whole available fix. If it still reads as cheap the answer is a JS date
+   component, which is a product decision rather than a styling one. */
+input[type="date"], input[type="datetime-local"], input[type="time"] {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: -.01em;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  opacity: .4; cursor: pointer; transition: opacity var(--tick);
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+/* The OS renders the unfilled parts of a date field; tone them toward --ink-4 so
+   an empty field reads as a placeholder rather than as content. */
+input[type="date"]::-webkit-datetime-edit-text,
+input[type="datetime-local"]::-webkit-datetime-edit-text { color: var(--ink-4); padding: 0 1px; }
+input[type="date"]:invalid::-webkit-datetime-edit,
+input[type="datetime-local"]:invalid::-webkit-datetime-edit { color: var(--ink-4); }
+
 button, .btn {
-  font: inherit; padding: 6px 14px; border: 0; border-radius: 5px;
-  background: var(--ink); color: #fff; cursor: pointer; text-decoration: none;
-  display: inline-block;
+  font: inherit; font-weight: 500; padding: 7px var(--s4);
+  border: 0; border-radius: var(--radius);
+  background: var(--ink); color: var(--card); cursor: pointer;
+  text-decoration: none; display: inline-block;
+  transition: filter var(--tick), transform var(--tick), box-shadow var(--tick);
 }
+button:hover, .btn:hover { filter: brightness(1.35); }
+button:focus-visible, .btn:focus-visible { outline: none; box-shadow: var(--focus); }
+button:active, .btn:active { transform: translateY(1px); }
+/* ONE accent per screen: the primary action, and nothing else. */
+button.accent, .btn.accent { background: var(--amber); }
 button.ghost, .btn.ghost {
-  background: #fff; color: var(--ink); border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); border: 1px solid var(--line);
 }
-button.danger { background: var(--err); }
+button.ghost:hover, .btn.ghost:hover { filter: none; border-color: var(--line-firm); background: var(--sunk); }
+button.danger, .btn.danger { background: var(--err); }
+
 .controls {
-  display: flex; gap: 10px; flex-wrap: wrap; align-items: end;
-  padding: 14px; border: 1px solid var(--line); border-radius: 8px;
+  display: flex; gap: var(--s3); flex-wrap: wrap; align-items: end;
+  padding: var(--s4); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
-.msg { padding: 9px 14px; border-radius: 6px; margin-bottom: 12px; }
-.msg.error { background: #fdecea; color: var(--err); }
-.msg.success { background: #eaf7f1; color: var(--hit); }
+/* Tints are MIXED from the semantic tokens rather than hand-picked, so there is
+   no second place a colour can drift. */
+.msg { padding: var(--s2) var(--s3); border-radius: var(--radius); margin-bottom: var(--s3); border-left: 3px solid; }
+.msg.error   { background: color-mix(in srgb, var(--err) 8%, var(--card)); color: var(--err); border-color: var(--err); }
+.msg.success { background: color-mix(in srgb, var(--hit) 8%, var(--card)); color: var(--hit); border-color: var(--hit); }
 
-/* --- inspector --- */
-.walk { margin-top: 20px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+/* ── inspector ────────────────────────────────────────────────────────────── */
+.walk { margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--card); }
 .cand {
-  display: flex; align-items: center; gap: 10px; padding: 9px 14px;
-  border-bottom: 1px solid var(--line); font-family: ui-monospace, monospace;
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line); font-family: var(--font-mono);
+  font-size: 13px;
 }
 .cand:last-child { border-bottom: 0; }
 .cand .mark { width: 16px; text-align: center; }
 .cand .advice { margin-left: auto; font-size: 11px; font-family: inherit; }
-.cand .links { display: flex; gap: 8px; font-size: 11px; font-family: inherit; }
-.cand.v-matched { background: #f0faf6; color: var(--hit); font-weight: 600; }
-.cand.v-absent, .cand.v-never_reached, .cand.v-exact_skipped, .cand.v-archived { color: var(--miss); }
-.cand.v-draft, .cand.v-expired, .cand.v-not_yet { color: var(--warn); }
+.cand .links { display: flex; gap: var(--s2); font-size: 11px; font-family: inherit; }
+.cand.v-matched {
+  background: color-mix(in srgb, var(--hit) 7%, var(--card));
+  color: var(--hit); font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--hit);
+}
+.cand.v-absent, .cand.v-never_reached, .cand.v-exact_skipped, .cand.v-archived { color: var(--ink-4); }
+.cand.v-draft, .cand.v-expired, .cand.v-not_yet { color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+
 .why {
-  margin-top: 14px; padding: 12px 14px; background: var(--bg);
-  border-left: 3px solid var(--ink); border-radius: 0 6px 6px 0;
+  margin-top: var(--s4); padding: var(--s3) var(--s4); background: var(--sunk);
+  border-left: 3px solid var(--amber); border-radius: 0 var(--radius) var(--radius) 0;
 }
 .why b {
   display: block; font-size: 11px; text-transform: uppercase;
-  letter-spacing: .05em; color: var(--dim); margin-bottom: 3px;
+  letter-spacing: .05em; color: var(--ink-3); margin-bottom: var(--s1);
 }
-pre { background: var(--bg); padding: 12px; border-radius: 6px; overflow: auto; font-size: 12px; }
-.none { padding: 16px; color: var(--dim); }
+pre {
+  background: var(--sunk); padding: var(--s3); border-radius: var(--radius);
+  overflow: auto; font: 400 12px/1.5 var(--font-mono);
+  border: 1px solid var(--line);
+}
+.none { padding: var(--s4); color: var(--ink-3); }
 
-/* --- tree --- */
-.tree { margin-top: 18px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+/* ── tables ───────────────────────────────────────────────────────────────── */
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--ink-3); padding: var(--s2) var(--s3);
+  border-bottom: 2px solid var(--line); font-weight: 500;
+}
+td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); color: var(--ink-2); }
+tbody tr:nth-child(even) { background: var(--sunk); }
+tbody tr:hover { background: var(--amber-soft); }
+
+/* ── tree ─────────────────────────────────────────────────────────────────── */
+.tree { margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--card); }
 .tnode {
-  display: flex; align-items: center; gap: 8px; padding: 7px 14px;
-  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line); transition: background var(--tick);
 }
 .tnode:last-child { border-bottom: 0; }
+.tnode:hover { background: var(--sunk); }
 .tnode .dot { width: 14px; }
-.tnode .name { font-family: ui-monospace, monospace; }
-.tnode.unconfigured .name { color: var(--miss); }
-.tnode .meta { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--dim); }
-.badge {
-  font-size: 10px; padding: 1px 7px; border-radius: 10px;
-  background: var(--bg); border: 1px solid var(--line); color: var(--dim);
-}
-.badge.draft { background: #fff4e5; border-color: #f0d5ad; color: var(--warn); }
-.badge.sched { background: #eef4fb; border-color: #cfe0f2; color: #2b5f9e; }
-.badge.variant { background: #f3eefb; border-color: #ddd0f2; color: #5b3fa0; }
+.tnode .name { font-family: var(--font-mono); font-size: 13px; }
+.tnode.unconfigured .name { color: var(--ink-4); }
+.tnode .meta { margin-left: auto; display: flex; gap: var(--s2); align-items: center; font-size: 11px; color: var(--ink-3); }
 
-/* --- editor --- */
-.lego { display: grid; grid-template-columns: 1fr 300px; gap: 18px; margin-top: 18px; }
-.zone { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+.badge {
+  font-size: 10px; padding: 2px var(--s2); border-radius: 10px;
+  background: var(--sunk); border: 1px solid var(--line); color: var(--ink-3);
+}
+.badge.draft   { background: color-mix(in srgb, var(--warn) 10%, var(--card));    border-color: var(--amber-line); color: var(--warn); }
+.badge.sched   { background: color-mix(in srgb, var(--hit) 10%, var(--card));     border-color: color-mix(in srgb, var(--hit) 30%, var(--card)); color: var(--hit); }
+.badge.variant { background: color-mix(in srgb, var(--variant) 10%, var(--card)); border-color: color-mix(in srgb, var(--variant) 30%, var(--card)); color: var(--variant); }
+
+/* ── editor ───────────────────────────────────────────────────────────────── */
+.lego { display: grid; grid-template-columns: 1fr 300px; gap: var(--s5); margin-top: var(--s5); }
+.zone {
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  margin-bottom: var(--s3); background: var(--card);
+  transition: border-color var(--tick);
+}
 .zone > header {
-  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-  background: var(--bg); border-bottom: 1px solid var(--line);
-  font-family: ui-monospace, monospace; font-size: 12px;
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  background: var(--sunk); border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  font-family: var(--font-mono); font-size: 12px;
 }
-.zone > header .count { margin-left: auto; color: var(--dim); font-family: inherit; }
-.zone.focused { border-color: var(--ink); }
-.zone .drop { min-height: 46px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.zone .drop.over { background: #eef7f3; }
-.zone .empty { color: var(--miss); font-size: 12px; padding: 4px; }
+.zone > header .count { margin-left: auto; color: var(--ink-3); font-family: inherit; }
+.zone.focused { border-color: var(--amber); box-shadow: var(--focus); }
+.zone .drop { min-height: 46px; padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); }
+.zone .drop.over { background: var(--amber-soft); }
+.zone .empty { color: var(--ink-4); font-size: 12px; padding: var(--s1); }
+
 .chip {
-  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
-  border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: grab;
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  cursor: grab; transition: border-color var(--tick), transform var(--tick);
 }
-.chip .kind { font-family: ui-monospace, monospace; font-size: 12px; }
-.chip .x { margin-left: auto; color: var(--dim); cursor: pointer; border: 0; background: none; padding: 2px 6px; }
-.palette { border: 1px solid var(--line); border-radius: 8px; padding: 12px; align-self: start; position: sticky; top: 12px; }
-.palette h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+.chip:hover { border-color: var(--line-firm); transform: translateY(-1px); }
+.chip:active { cursor: grabbing; transform: none; }
+.chip .kind { font-family: var(--font-mono); font-size: 12px; }
+.chip .x {
+  margin-left: auto; color: var(--ink-3); cursor: pointer;
+  border: 0; background: none; padding: 2px var(--s2); border-radius: var(--radius);
+}
+.chip .x:hover { color: var(--err); filter: none; }
+
+.palette {
+  border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--s3);
+  align-self: start; position: sticky; top: var(--s3); background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.palette h3 {
+  margin: 0 0 var(--s2); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--ink-3); font-weight: 500;
+}
 .palette .item {
-  padding: 6px 10px; border: 1px dashed var(--line); border-radius: 6px;
-  margin-bottom: 6px; cursor: grab; font-family: ui-monospace, monospace; font-size: 12px;
+  padding: var(--s2) var(--s3); border: 1px dashed var(--line-firm); border-radius: var(--radius);
+  margin-bottom: var(--s2); cursor: grab;
+  font-family: var(--font-mono); font-size: 12px;
+  transition: border-color var(--tick), background var(--tick);
 }
-.palette .item.off { opacity: .35; cursor: not-allowed; border-style: solid; }
-.wfields { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.palette .item:hover { border-color: var(--amber); background: var(--amber-soft); }
+.palette .item.off { opacity: .4; cursor: not-allowed; border-style: solid; }
+.palette .item.off:hover { border-color: var(--line); background: none; }
+
+.wfields { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
 .wfields .errors { color: var(--err); font-size: 12px; }
-dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px; max-width: 520px; width: 92%; }
-dialog::backdrop { background: rgba(28, 43, 58, .35); }
-.picker-hit { display: flex; gap: 8px; align-items: center; padding: 5px; border-bottom: 1px solid var(--line); cursor: pointer; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--s5);
+  max-width: 520px; width: 92%; background: var(--card); color: var(--ink);
+}
+dialog::backdrop { background: rgb(28 26 23 / .38); }
+.picker-hit {
+  display: flex; gap: var(--s2); align-items: center; padding: var(--s1);
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.picker-hit:hover { background: var(--sunk); }
 .picker-hit img { width: 34px; height: 34px; object-fit: contain; }
-.picker-hit .pid { margin-left: auto; font-family: ui-monospace, monospace; font-size: 11px; color: var(--dim); }
+.picker-hit .pid {
+  margin-left: auto; font-family: var(--font-mono);
+  font-size: 11px; color: var(--ink-3);
+}
+
+/* ── scrollbar ────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--sunk); }
+::-webkit-scrollbar-thumb { background: var(--line-firm); border-radius: var(--radius); }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-4); }
+
+/* A merchandiser lives on this screen all day. That is exactly the person this
+   preference exists for. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── components extracted from 74 inline style attributes ──────────────────
+   Each is named for its MEANING, never for a pixel value: `.tile`, not `.w-160`.
+   A class named after a measurement is an inline style with extra steps.
+   tests/workbench/test_design_system.py::test_no_inline_styles keeps them out. */
+
+/* Metric tiles. Health and Agent-readiness both hand-rolled this with
+   flex:1;min-width:160px repeated per tile. */
+.tiles { display: flex; gap: var(--s3); margin-top: var(--s5); flex-wrap: wrap; }
+.tile { flex: 1; min-width: 160px; }
+.tile.alert { border-left-color: var(--warn); }
+/* Serif numerals, as the console sets rank numbers -- the strongest single tie
+   between the two surfaces. */
+.tile .n { display: block; font: 400 30px/1.1 var(--font-serif); margin-top: var(--s1); }
+.tile .k { font-size: 11px; color: var(--ink-3); margin-top: var(--s1); }
+.tile .k.alert { color: var(--warn); }
+/* 🔴 The LEAD tile. Query Health was specced around the zero-result count, but a
+   nonsense query returns 207 results with fell_back=yes -- so zero-result queries
+   are rare BECAUSE the fallback hides them. The fallback rate is the real headline. */
+.tile.lead { flex: 0 0 100%; }
+.tile.lead .n { font-size: 46px; color: var(--warn); }
+
+/* Vertical rhythm, by role rather than by pixel count. */
+.section { margin-top: var(--s5); }
+.section-tight { margin-top: var(--s3); }
+.section-flush { margin-top: 0; }
+.follows { margin-top: calc(var(--s1) * -1.5); }   /* a caption under its heading */
+
+/* Horizontal groupings. */
+.row { display: flex; gap: var(--s2); }
+.row.center { align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.row.tight { gap: var(--s1); }
+.grow { flex: 1; }
+.push { margin-left: auto; }
+
+/* Text roles. */
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--ink-3); }
+.small { font-size: 11px; }
+.caution { color: var(--warn); }
+.trigger-id { font-family: var(--font-mono); font-size: 14px; color: var(--ink-3); }
+.footnote {
+  font-size: 11px; color: var(--ink-3); margin-top: var(--s3);
+  border-top: 1px solid var(--line); padding-top: var(--s2);
+}
+
+/* Scroll-bounded panes (the product picker). */
+.scrollpane { max-height: 320px; overflow: auto; margin-top: var(--s2); }
+
+/* Preview: a rendered zone and its widgets. */
+.slot-empty { border-style: dashed; }
+.rendered { padding: var(--s3); background: var(--sunk); border-radius: var(--radius); }
+.rendered .headline { font: 400 20px/1.25 var(--font-serif); }
+.rendered .body { white-space: pre-wrap; margin: 0; }
+.linkchip { padding: var(--s1) 0; font-size: 11px; border: 0; }
+
+/* Timeline: a bar chart of scheduled windows. */
+.tl-row { padding: var(--s2) 0; align-items: center; }
+.tl-label { width: 38%; flex: none; font-size: 12px; }
+.tl-track {
+  flex: 1; position: relative; height: 16px;
+  background: var(--sunk); border-radius: 3px;
+}
+.tl-when { width: 150px; flex: none; justify-content: flex-end; }
+
+/* tree.html passes a per-row DEPTH, which is data rather than styling. It arrives
+   as a custom property so the RULE stays here. */
+.tnode { padding-left: calc(var(--s3) + var(--depth, 0px)); }
+.tl-bar {
+  position: absolute; left: var(--at); width: var(--span);
+  top: 0; bottom: 0; border-radius: 3px; background: var(--ink-4);
+}
+.tl-bar.live { background: var(--hit); }
+.tl-marker {
+  position: absolute; left: var(--at); top: -4px; bottom: -4px;
+  width: 2px; background: var(--warn); opacity: .85;
+}
+
+/* An empty zone must not look like a filled one. Before this they were identical
+   grey boxes, so the editor gave no clue where anything could go.
+
+   ⚠️ NOT `:empty`. That matches only an element with no children AT ALL, and a
+   Django template leaves a newline inside the div -- so `:empty` never fired and
+   the rule looked broken. `:not(:has(*))` asks about ELEMENT children, which is
+   the actual question. */
+.zone:has(.drop:not(:has(*))) { border-style: dashed; border-color: var(--line-firm); }
+.zone .drop:not(:has(*))::after {
+  content: "Drag a widget here";
+  display: grid; place-items: center; min-height: 52px;
+  color: var(--ink-4); font-size: 12px;
+}

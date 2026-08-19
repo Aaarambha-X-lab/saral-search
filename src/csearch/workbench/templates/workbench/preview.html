@@ -28,13 +28,13 @@
 </form>
 
 {% if showing_unpublished %}
-  <div class="msg error" style="margin-top:14px">
+  <div class="msg error section-tight">
     ⚠️ This page is <b>{{ page.status.value }}</b>. You are seeing it because
     “draft included” is on — <b>a shopper cannot see this.</b>
   </div>
 {% endif %}
 
-<div class="lego" style="margin-top:18px">
+<div class="lego section">
   <div>
     {% if page %}
       {% for zone in zones %}
@@ -48,27 +48,27 @@
                   leave a merchandiser wondering whether it saved; saying what it
                   does is the honest preview.
                 {% endcomment %}
-                <div class="chip" style="border-style:dashed">
+                <div class="chip slot-empty">
                   <span class="kind">{{ w.type }}</span>
-                  <span class="meta" style="margin-left:auto;font-size:11px;color:var(--dim)">
+                  <span class="meta push small muted">
                     affects RANKING, not layout — nothing to see here
                   </span>
                 </div>
               {% elif w.type == "banner" %}
-                <div style="padding:14px;background:var(--bg);border-radius:6px">
-                  <div style="font-size:17px;font-weight:600">{{ w.payload.headline }}</div>
+                <div class="rendered">
+                  <div class="headline">{{ w.payload.headline }}</div>
                   {% if w.payload.cta_label %}
-                    <a class="btn" style="margin-top:8px" href="{{ w.payload.cta_url|default:'#' }}">{{ w.payload.cta_label }}</a>
+                    <a class="btn section-tight"  href="{{ w.payload.cta_url|default:'#' }}">{{ w.payload.cta_label }}</a>
                   {% endif %}
                 </div>
               {% elif w.type == "rich_text" %}
                 {% comment %} textContent, never innerHTML: this is merchandiser
                    input and rendering it raw would be stored XSS. {% endcomment %}
-                <pre style="white-space:pre-wrap;margin:0">{{ w.payload.html }}</pre>
+                <pre class="body">{{ w.payload.html }}</pre>
               {% elif w.type == "product_carousel" %}
                 <div>
                   <b>{{ w.payload.title }}</b>
-                  <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+                  <div class="row wrap section-tight">
                     {% for d in w.payload.doc_ids %}
                       <span class="badge">{{ d }}</span>
                     {% endfor %}
@@ -95,13 +95,13 @@
   <aside class="palette">
     <h3>Why this page</h3>
     {% for row in rows %}
-      <div class="cand v-{{ row.verdict }}" style="padding:5px 0;font-size:11px;border:0">
+      <div class="cand v-{{ row.verdict }} linkchip">
         <span class="mark">{% if row.verdict == 'matched' %}✓{% else %}·{% endif %}</span>
-        <span style="font-family:ui-monospace,monospace">{{ row.key }}</span>
+        <span class="mono">{{ row.key }}</span>
       </div>
     {% endfor %}
-    <p style="font-size:11px;color:var(--dim);margin-top:8px">{{ resolution.reason }}</p>
-    <a class="btn ghost" style="margin-top:8px"
+    <p class="small muted section-tight">{{ resolution.reason }}</p>
+    <a class="btn ghost section-tight" 
        href="{% url 'workbench_inspector' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ nav_state|urlencode }}">Open inspector</a>
   </aside>
 </div>

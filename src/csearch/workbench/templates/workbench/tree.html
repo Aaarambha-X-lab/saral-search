@@ -34,7 +34,7 @@
    full taxonomy is unusable and buries the few nodes that matter. {% endcomment %}
 <div class="tree">
   {% for row in rows %}
-    <div class="tnode {% if not row.node.configured %}unconfigured{% endif %}" style="padding-left:{{ row.indent }}px">
+    <div class="tnode {% if not row.node.configured %}unconfigured{% endif %}" style="--depth:{{ row.indent }}px">
       <span class="dot">{% if row.node.configured %}●{% else %}○{% endif %}</span>
       <span class="name">{{ row.node.label }}</span>
 
@@ -52,7 +52,7 @@
         </span>
       {% endif %}
 
-      <span class="links" style="display:flex;gap:8px;font-size:11px;margin-left:12px">
+      <span class="links row small">
         <a href="{% url 'workbench_inspector' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ row.nav_state|urlencode }}">resolve</a>
         <a href="{% url 'workbench_editor' %}?{{ ctx.query }}&amp;page_type={{ page_type }}&amp;nav_state={{ row.nav_state|urlencode }}">{% if row.node.configured %}edit{% else %}create{% endif %}</a>
       </span>

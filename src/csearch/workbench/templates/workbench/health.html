@@ -14,27 +14,27 @@
   </label>
 </form>
 
-<div style="display:flex;gap:14px;margin-top:18px;flex-wrap:wrap">
-  <div class="why" style="flex:1;min-width:160px;border-left-color:var(--warn)">
+<div class="tiles">
+  <div class="why tile lead alert">
     <b>Fallback rate</b>
-    <span style="font-size:22px;font-weight:600">{{ summary.fallback_pct|floatformat:1 }}%</span>
-    <div style="font-size:11px;color:var(--dim);margin-top:4px">
+    <span class="n">{{ summary.fallback_pct|floatformat:1 }}%</span>
+    <div class="k">
       {{ summary.fell_back }} of {{ summary.queries }} only matched after the
       strict pass gave up
     </div>
   </div>
-  <div class="why" style="flex:1;min-width:160px">
+  <div class="why tile">
     <b>Zero results</b>
-    <span style="font-size:22px;font-weight:600">{{ summary.zero_result }}</span>
-    <div style="font-size:11px;color:var(--dim);margin-top:4px">returned nothing at all</div>
+    <span class="n">{{ summary.zero_result }}</span>
+    <div class="k">returned nothing at all</div>
   </div>
-  <div class="why" style="flex:1;min-width:160px">
+  <div class="why tile">
     <b>Queries</b>
-    <span style="font-size:22px;font-weight:600">{{ summary.queries }}</span>
+    <span class="n">{{ summary.queries }}</span>
   </div>
-  <div class="why" style="flex:1;min-width:160px">
+  <div class="why tile">
     <b>Avg latency</b>
-    <span style="font-size:22px;font-weight:600">{{ summary.avg_latency_ms }} ms</span>
+    <span class="n">{{ summary.avg_latency_ms }} ms</span>
   </div>
 </div>
 
@@ -44,7 +44,7 @@
   fell_back=yes. On this configuration a failing query comes back full of the
   wrong things rather than empty -- which no zero-result report can ever show.
 {% endcomment %}
-<h3 style="margin-top:26px">Queries that only matched after falling back</h3>
+<h3 class="section">Queries that only matched after falling back</h3>
 <p class="sub">
   The strict pass found nothing, so the pipeline loosened. These returned results —
   but probably not the right ones, and nobody will report them as broken.
@@ -65,8 +65,8 @@
   {% endfor %}
 </div>
 
-<h3 style="margin-top:26px">What shoppers actually search for</h3>
-<p class="sub" style="margin-top:-6px">
+<h3 class="section">What shoppers actually search for</h3>
+<p class="sub follows">
   The denominator for everything above. Ten broken queries out of a hundred is a
   different problem from ten out of a million.
 </p>
@@ -91,7 +91,7 @@
   {% endfor %}
 </div>
 
-<h3 style="margin-top:26px">Queries that returned nothing</h3>
+<h3 class="section">Queries that returned nothing</h3>
 <div class="tree">
   {% for row in zeros %}
     <div class="tnode">
@@ -117,7 +117,7 @@
 </div>
 
 {% if not ctr_available %}
-  <p class="none" style="margin-top:22px">
+  <p class="none section">
     <b>Click-through data is not shown.</b> Behavioural capture is off or has produced
     no data yet. A CTR column of zeros reads as “nobody clicked” rather than
     “not measured”, so it is omitted rather than filled in.

@@ -15,14 +15,14 @@
    Amber-on-dark reads as measurement equipment, and it stops the product
    imagery we mostly do not have from pretending to be the point.          */
 :root{
-  --bg:#12110f; --panel:#1a1815; --panel-2:#211e1a; --rule:#2e2a24;
-  --ink:#e8e2d4; --ink-dim:#8d8577; --ink-faint:#5d574d;
-  --amber:#d4a017; --phosphor:#7fb069; --brick:#c1554a; --violet:#8b7bb8;
+  --paper:#12110f; --card:#1a1815; --sunk:#211e1a; --line:#2e2a24;
+  --ink:#e8e2d4; --ink-3:#8d8577; --ink-4:#5d574d;
+  --amber:#d4a017; --hit:#7fb069; --err:#c1554a; --variant:#8b7bb8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
-  background:var(--bg);color:var(--ink);
+  background:var(--paper);color:var(--ink);
   font:400 13px/1.5 "DM Mono",ui-monospace,monospace;
   background-image:
     repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px),
@@ -31,72 +31,72 @@ body{
 }
 .serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
 .shell{display:grid;grid-template-rows:auto 1fr;height:100vh}
-header{border-bottom:1px solid var(--rule);background:linear-gradient(180deg,var(--panel-2),var(--panel))}
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--sunk),var(--card))}
 .bar{display:flex;align-items:baseline;gap:18px;padding:14px 22px 0}
 .mark{font-size:26px;letter-spacing:-.02em}
 .mark em{color:var(--amber);font-style:italic}
-.tag{color:var(--ink-faint);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
-.tag a{color:var(--ink-faint);text-decoration:none}.tag a:hover{color:var(--amber)}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--ink-faint);display:inline-block;margin-right:6px}
-.dot.up{background:var(--phosphor);box-shadow:0 0 8px rgba(127,176,105,.7)}
-.dot.down{background:var(--brick);box-shadow:0 0 8px rgba(193,85,74,.7)}
+.tag{color:var(--ink-4);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+.tag a{color:var(--ink-4);text-decoration:none}.tag a:hover{color:var(--amber)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ink-4);display:inline-block;margin-right:6px}
+.dot.up{background:var(--hit);box-shadow:0 0 8px rgba(127,176,105,.7)}
+.dot.down{background:var(--err);box-shadow:0 0 8px rgba(193,85,74,.7)}
 .query{display:flex;gap:12px;padding:12px 22px 16px}
-#q{flex:1;background:var(--bg);border:1px solid var(--rule);border-radius:2px;color:var(--ink);
+#q{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:2px;color:var(--ink);
    font:400 22px/1 "DM Mono",monospace;padding:16px 18px;outline:none;transition:border-color .18s,box-shadow .18s}
 #q:focus{border-color:var(--amber);box-shadow:0 0 0 1px rgba(212,160,23,.25),0 0 24px -8px rgba(212,160,23,.5)}
-#q::placeholder{color:var(--ink-faint)}
+#q::placeholder{color:var(--ink-4)}
 .go{background:var(--amber);color:#17140d;border:0;border-radius:2px;font:500 12px/1 "DM Mono",monospace;
     letter-spacing:.16em;text-transform:uppercase;padding:0 26px;cursor:pointer;transition:filter .15s,transform .1s}
 .go:hover{filter:brightness(1.12)}.go:active{transform:translateY(1px)}
 .knobs{display:flex;gap:22px;flex-wrap:wrap;padding:0 22px 14px;align-items:center}
-.knob{display:flex;align-items:center;gap:7px;color:var(--ink-dim);font-size:11px}
-.knob>label{letter-spacing:.1em;text-transform:uppercase;font-size:10px;color:var(--ink-faint)}
-select,input[type=number],input[type=text]{background:var(--panel-2);color:var(--ink);border:1px solid var(--rule);
+.knob{display:flex;align-items:center;gap:7px;color:var(--ink-3);font-size:11px}
+.knob>label{letter-spacing:.1em;text-transform:uppercase;font-size:10px;color:var(--ink-4)}
+select,input[type=number],input[type=text]{background:var(--sunk);color:var(--ink);border:1px solid var(--line);
   border-radius:2px;font:400 11.5px "DM Mono",monospace;padding:5px 8px;outline:none}
 select:focus,input:focus{border-color:var(--amber)}
 .sw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
 .sw input{display:none}
-.sw i{width:26px;height:14px;border-radius:8px;background:var(--rule);position:relative;transition:background .2s}
+.sw i{width:26px;height:14px;border-radius:8px;background:var(--line);position:relative;transition:background .2s}
 .sw i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;
-  background:var(--ink-faint);transition:.2s}
+  background:var(--ink-4);transition:.2s}
 .sw input:checked + i{background:rgba(139,123,184,.35)}
-.sw input:checked + i::after{left:14px;background:var(--violet)}
+.sw input:checked + i::after{left:14px;background:var(--variant)}
 .cols{display:grid;grid-template-columns:250px 1fr 330px;overflow:hidden}
 .col{overflow-y:auto;padding:18px 20px}
 .col::-webkit-scrollbar{width:8px}
-.col::-webkit-scrollbar-thumb{background:var(--rule);border-radius:4px}
-.col.left{border-right:1px solid var(--rule);background:rgba(0,0,0,.16)}
-.col.right{border-left:1px solid var(--rule);background:rgba(0,0,0,.16)}
-h2{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);
-   margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+.col::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+.col.left{border-right:1px solid var(--line);background:rgba(0,0,0,.16)}
+.col.right{border-left:1px solid var(--line);background:rgba(0,0,0,.16)}
+h2{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-4);
+   margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
 h2.later{margin-top:26px}
 .dim{margin-bottom:22px}
 .dim-name{color:var(--amber);font-size:11px;letter-spacing:.06em;margin-bottom:8px}
-.dim-name .imp{color:var(--ink-faint);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
+.dim-name .imp{color:var(--ink-4);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
 .val{display:block;width:100%;text-align:left;background:none;border:0;cursor:pointer;
-     color:var(--ink-dim);font:400 11.5px "DM Mono",monospace;padding:4px 0;position:relative}
+     color:var(--ink-3);font:400 11.5px "DM Mono",monospace;padding:4px 0;position:relative}
 .val:hover{color:var(--ink)}
 .val .row{display:flex;justify-content:space-between;gap:10px;position:relative;z-index:1}
-.val .n{color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.val .n{color:var(--ink-4);font-variant-numeric:tabular-nums}
 .val .bar{position:absolute;left:-4px;top:3px;bottom:3px;background:rgba(212,160,23,.13);
           border-left:2px solid rgba(212,160,23,.5);border-radius:1px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
 .val.on{color:var(--amber)}.val.on .bar{background:rgba(212,160,23,.26)}
 .meta{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
 .count{font-size:40px;line-height:.9;color:var(--ink)}
-.count small{font-size:11px;color:var(--ink-faint);letter-spacing:.14em;text-transform:uppercase;
+.count small{font-size:11px;color:var(--ink-4);letter-spacing:.14em;text-transform:uppercase;
              margin-left:8px;font-family:"DM Mono",monospace}
-.ms{color:var(--ink-faint);font-size:11px}
+.ms{color:var(--ink-4);font-size:11px}
 .dym{color:var(--amber);font-size:12px;margin-bottom:14px}
 .dym b{cursor:pointer;border-bottom:1px dashed}.dym b:hover{color:var(--ink)}
 .hit{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:start;padding:13px 0;
-     border-bottom:1px solid var(--rule);opacity:0;animation:rise .38s ease forwards}
+     border-bottom:1px solid var(--line);opacity:0;animation:rise .38s ease forwards}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-.rank{font-family:"Instrument Serif",serif;font-size:27px;color:var(--ink-faint);text-align:right;
+.rank{font-family:"Instrument Serif",serif;font-size:27px;color:var(--ink-4);text-align:right;
       line-height:1;padding-top:2px;font-variant-numeric:tabular-nums}
 .hit.pinned .rank{color:var(--amber)}
 .title{color:var(--ink);line-height:1.45;font-size:12.5px}
-.sub{color:var(--ink-faint);font-size:10.5px;margin-top:4px;letter-spacing:.02em}
-.score{color:var(--ink-faint);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:right}
+.sub{color:var(--ink-4);font-size:10.5px;margin-top:4px;letter-spacing:.02em}
+.score{color:var(--ink-4);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:right}
 .pin{display:inline-block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#17140d;
      background:var(--amber);padding:1px 6px;border-radius:2px;margin-left:8px}
 .zone{border:1px solid rgba(212,160,23,.35);background:rgba(212,160,23,.07);padding:12px 14px;
@@ -104,24 +104,40 @@ h2.later{margin-top:26px}
 .zone .z-tag{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
 .zone .z-title{font-family:"Instrument Serif",serif;font-size:19px;margin-top:3px}
 .stage{margin-bottom:9px}
-.stage .lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-dim);margin-bottom:3px}
-.stage .lab i{font-style:normal;color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.track{height:5px;background:var(--panel-2);border-radius:3px;overflow:hidden}
+.stage .lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-3);margin-bottom:3px}
+.stage .lab i{font-style:normal;color:var(--ink-4);font-variant-numeric:tabular-nums}
+.track{height:5px;background:var(--sunk);border-radius:3px;overflow:hidden}
 .fill{height:100%;background:linear-gradient(90deg,rgba(212,160,23,.55),var(--amber));border-radius:3px;
       width:0;transition:width .55s cubic-bezier(.2,.8,.2,1)}
-.stage.err .fill{background:var(--brick)}.stage.err .lab{color:var(--brick)}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dotted var(--rule);font-size:11px}
-.kv span:first-child{color:var(--ink-faint)}
+.stage.err .fill{background:var(--err)}.stage.err .lab{color:var(--err)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11px}
+.kv span:first-child{color:var(--ink-4)}
 .chip{display:inline-block;font-size:10px;padding:2px 7px;border-radius:2px;margin:2px 4px 2px 0;
       background:rgba(212,160,23,.16);color:var(--amber);border:1px solid rgba(212,160,23,.3)}
-.chip.v{background:rgba(139,123,184,.16);color:var(--violet);border-color:rgba(139,123,184,.3)}
+.chip.v{background:rgba(139,123,184,.16);color:var(--variant);border-color:rgba(139,123,184,.3)}
 .chip.x{cursor:pointer}.chip.x:hover{filter:brightness(1.3)}
-.empty{color:var(--ink-faint);font-size:11px;font-style:italic}
-.err-box{border:1px solid var(--brick);background:rgba(193,85,74,.09);color:#e5a49c;padding:10px 12px;
+.empty{color:var(--ink-4);font-size:11px;font-style:italic}
+.err-box{border:1px solid var(--err);background:rgba(193,85,74,.09);color:#e5a49c;padding:10px 12px;
          border-radius:2px;font-size:11px;margin-bottom:14px;white-space:pre-wrap}
-footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--rule);color:var(--ink-faint);
+footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color:var(--ink-4);
        font-size:10px;letter-spacing:.08em}
 @media(max-width:1100px){.cols{grid-template-columns:1fr}.col.left,.col.right{border:0}}
+.keybtn{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:5px;
+  background:var(--card);color:var(--ink-3);cursor:pointer}
+.keybtn:hover{border-color:var(--amber);color:var(--ink)}
+.keybtn.set{color:var(--amber);border-color:var(--amber)}
+#keydlg{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:440px;
+  width:92%;background:var(--card);color:var(--ink)}
+#keydlg::backdrop{background:rgba(0,0,0,.55)}
+#keydlg h3{margin:0 0 6px;font-size:19px}
+.dlg-note{font-size:12px;color:var(--ink-3);margin:0 0 12px;line-height:1.5}
+#keydlg input{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);
+  border-radius:6px;background:var(--paper);color:var(--ink)}
+#keydlg input:focus{outline:none;border-color:var(--amber);
+  box-shadow:0 0 0 3px rgba(212,160,23,.22)}
+.dlg-row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.dlg-row .ghost{background:var(--card);color:var(--ink-3);border:1px solid var(--line);
+  border-radius:5px;padding:5px 12px;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -137,7 +153,7 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--rule);color
       <button class="go" id="go">search</button>
     </div>
     <div class="knobs">
-      <div class="knob"><label for="apikey">api key</label><input type="password" id="apikey" placeholder="sk_live_..." style="width:170px" autocomplete="off"></div>
+      <div class="knob"><label for="keybtn">credential</label><button type="button" id="keybtn" class="keybtn">set api key</button></div>
       <div class="knob"><label for="mode">match</label>
         <select id="mode"><option>any</option><option>all</option><option>partial</option><option>all_partial</option></select>
       </div>
@@ -235,7 +251,7 @@ function diagPanel(diag, elapsed){
       el("div",{cls:"lab"},[el("span",{text:s.name}), el("i",{text:(s.ms||0).toFixed(1)+"ms"})]),
       el("div",{cls:"track"},[el("div",{cls:"fill", style:"width:"+((s.ms||0)/worst*100).toFixed(1)+"%"})])
     ];
-    if(s.error) kids.push(el("div",{cls:"sub", style:"color:var(--brick)", text:String(s.error).slice(0,200)}));
+    if(s.error) kids.push(el("div",{cls:"sub", style:"color:var(--err)", text:String(s.error).slice(0,200)}));
     return el("div",{cls:"stage" + (s.error?" err":"")}, kids);
   }) : [el("div",{cls:"empty", text:"no stages"})]);
 
@@ -349,6 +365,35 @@ note($("#notes"), "none");
 note($("#hits"), "The index holds real products. Try “ceiling fan”, “bathroom fan”, “headphones”.");
 health(); setInterval(health, 30000);
 $("#q").focus();
+</script>
+<dialog id="keydlg">
+  <h3 class="serif">API key</h3>
+  <p class="dlg-note">Kept in this browser only (localStorage) and sent as a bearer
+     token. The tenant comes from the KEY — nothing here can change it.</p>
+  <input type="password" id="apikey" placeholder="sk_live_..." autocomplete="off">
+  <div class="dlg-row">
+    <button type="button" id="keyclear" class="ghost">forget</button>
+    <button type="button" id="keysave" class="go">save</button>
+  </div>
+</dialog>
+<script>
+(function(){
+  var K="anvi.console.apikey", dlg=document.getElementById("keydlg"),
+      inp=document.getElementById("apikey"), btn=document.getElementById("keybtn");
+  function label(){ btn.textContent = inp.value ? "api key set" : "set api key";
+                    btn.classList.toggle("set", !!inp.value); }
+  try { inp.value = localStorage.getItem(K) || ""; } catch(e) {}
+  label();
+  btn.addEventListener("click", function(){ dlg.showModal(); inp.focus(); });
+  document.getElementById("keysave").addEventListener("click", function(){
+    try { localStorage.setItem(K, inp.value.trim()); } catch(e) {}
+    label(); dlg.close();
+  });
+  document.getElementById("keyclear").addEventListener("click", function(){
+    inp.value=""; try { localStorage.removeItem(K); } catch(e) {}
+    label(); dlg.close();
+  });
+})();
 </script>
 </body>
 </html>

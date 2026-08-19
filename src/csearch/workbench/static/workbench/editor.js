@@ -156,22 +156,27 @@
 
   function renderPalette() {
     paletteItems.replaceChildren();
+    // Before a zone is picked, show every widget type DIMMED rather than an empty
+    // panel. An empty panel teaches nothing: a merchandiser opening this screen
+    // could not tell whether the product has two widget types or twenty.
+    var allowed = focusedZone ? (ALLOWED[focusedZone] || []) : [];
     if (!focusedZone) {
-      paletteHint.textContent = "Click a zone to see what it accepts.";
-      return;
+      paletteHint.textContent = "Click a zone to see which of these it accepts.";
+    } else {
+      paletteHint.textContent = allowed.length
+        ? "Allowed in “" + focusedZone + "” — drag one in:"
+        : "“" + focusedZone + "” accepts no widget types yet.";
     }
-    var allowed = ALLOWED[focusedZone] || [];
-    paletteHint.textContent = allowed.length
-      ? "Allowed in “" + focusedZone + "” — drag one in:"
-      : "“" + focusedZone + "” accepts no widget types yet.";
 
     Object.keys(SCHEMAS).sort().forEach(function (type) {
       var ok = allowed.indexOf(type) !== -1;
       var item = el("div", "item" + (ok ? "" : " off"), type);
       item.draggable = ok;
-      item.title = ok
-        ? "drag into " + focusedZone
-        : type + " is not allowed in " + focusedZone;
+      item.title = !focusedZone
+        ? "pick a zone to see whether " + type + " is allowed there"
+        : ok
+          ? "drag into " + focusedZone
+          : type + " is not allowed in " + focusedZone;
       if (ok) {
         item.addEventListener("dragstart", function (e) {
           e.dataTransfer.setData("text/plain", JSON.stringify({ type: type }));

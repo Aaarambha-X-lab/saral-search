@@ -234,11 +234,13 @@ def picker(request):
     if not term:
         return JsonResponse({"results": []})
 
+    from csearch.capability.resolve import PipelineKey
+
     svc = services()
     query = QueryContext.new(raw=term, tenant_id=ctx.tenant, site_id=ctx.site)
     query.input.rows = 20
     try:
-        out = svc.pipeline().run(query)
+        out = svc.pipeline(PipelineKey(ctx.tenant)).run(query)
     except Exception as exc:
         # A picker that 500s takes the whole editor down with it. Report the
         # failure in the panel instead, so the rest of the page still saves.
