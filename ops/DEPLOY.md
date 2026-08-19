@@ -139,6 +139,60 @@ schema. What it no longer needs is a restart.
 
 ---
 
+## 🔴 Since the capability framework, a deploy has a step that cannot be skipped
+
+`effective = deployment ∩ tenant ∩ runtime ∩ privacy ∩ health`, and the TENANT
+gate reads rows in `tenant_capability`. A tenant with **no rows gets the bare
+core**: no rules, no synonyms, no CMS pages, no semantic, and 404 on the 13
+routes those capabilities declare.
+
+That is the framework working as designed, and it is also how you take
+production's features away by pulling and restarting. Provision BEFORE the
+restart — the old process does not read the table, so there is no window:
+
+```bash
+./ops/bin/init-db.sh                     # creates tenant_capability
+for c in cms rules semantic rerank recommend migrate; do
+  .venv/bin/python ops/bin/capability.py enable --tenant <tenant> --name $c --actor <you>
+done
+.venv/bin/python ops/bin/capability.py list --tenant <tenant>
+sudo systemctl restart saral-search-api
+```
+
+`signals` and `personalize` are privacy-sensitive and will REFUSE without
+`--acknowledge-dpia`. Do not add the flag to make the error go away: it records
+who acknowledged, and it is asking whether a DPIA, a consent surface, a
+retention period and a pepper-rotation policy exist. Rotating the pepper later
+orphans existing rows and breaks erasure for them.
+
+**Prove parity, don't assume it.** Capture `/search` for a few real queries
+BEFORE the merge and compare the ordered `doc_id` list afterwards. Comparing
+`total` alone misses a reordering; comparing whole responses flags `diag`
+changes the deploy is supposed to introduce.
+
+## 🔴 The box has no GitHub credentials — ship a bundle, don't add a PAT
+
+`/root/.git-credentials` is empty (the stored token expired 2026-08-17), so
+`git pull` fails with "could not read Username". Putting a fresh PAT on a
+server is how the aarambhax-legal token leaked. Ship the commits instead:
+
+```bash
+git bundle create /tmp/x.bundle <remote-head>..master     # on the laptop
+scp /tmp/x.bundle root@2.25.146.97:/root/
+# on the box:
+git fetch /root/x.bundle master:refs/remotes/origin/master --force
+git merge --ff-only origin/master && rm /root/x.bundle
+```
+
+`git bundle verify` names the commit the box must already have, so a bundle
+built from the wrong base fails loudly instead of half-applying.
+
+**`collectstatic` is not optional for a UI change.** Django serves `_static/`;
+editing `static/` alone changes nothing that is served. Verify by hashing what
+the server RETURNS against the committed file, not by checking the file exists.
+
+---
+
 ## Rolling back
 
 Postgres is the source of truth and Solr is a disposable projection, so a
