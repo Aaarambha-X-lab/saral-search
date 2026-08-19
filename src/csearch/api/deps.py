@@ -1,3 +1,4 @@
+import os
 import pathlib
 
 from sqlalchemy import create_engine
@@ -6,11 +7,22 @@ from csearch.api.config import Settings
 from csearch.audit.log import PostgresAuditLog
 from csearch.auth.service import AuthService
 from csearch.auth.store import PostgresApiKeyStore
+from csearch.capability.declare import SKELETON
+from csearch.capability.health import HealthWindow
+from csearch.capability.probes import probe_model_dir, probe_pepper
+from csearch.capability.resolve import PipelineKey, Resolution
+from csearch.capability.resolve import resolve as resolve_capabilities
+
+# Imported at MODULE level, not inside capabilities(): the import is what
+# registers tenant_capability on the shared MetaData. A lazy import leaves the
+# table unregistered at start-up -- trap #12, which this repo has paid for once.
+from csearch.capability.store import TenantCapabilityStore
 from csearch.events.service import EventService
 from csearch.events.store import PostgresEventStore
 from csearch.experience.registry import default_registry
 from csearch.experience.repository import PageRepository
 from csearch.experience.service import PageService
+from csearch.experience.stage import PageStage
 from csearch.experience.store import PostgresPageStore
 from csearch.feed.service import IngestService
 from csearch.fragments.precedence import PrecedenceConfig
@@ -20,21 +32,21 @@ from csearch.model.enums import Domain
 from csearch.observe.querylog import PostgresQueryLog
 from csearch.observe.ratelimit import RateLimiter
 from csearch.query.attributes import discover
+from csearch.query.compose import build_pipeline
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
 from csearch.query.stages.attributes import AttributeResolveStage
 from csearch.query.stages.constraints import ConstraintStage
 from csearch.query.stages.navigate import NavigateStage
-from csearch.query.stages.page import PageStage
 from csearch.query.stages.parse import ParseStage
 from csearch.query.stages.present import PresentStage
 from csearch.query.stages.rerank import RerankStage
 from csearch.query.stages.retrieve import RetrieveStage
-from csearch.query.stages.rules import RulesStage
 from csearch.query.stages.spell import SpellStage
-from csearch.query.stages.synonyms import SynonymStage
 from csearch.registry.store import AttributeRegistryStore
+from csearch.rules.stage import RulesStage
 from csearch.rules.store import RuleStore, SynonymStore
+from csearch.rules.synonym_stage import SynonymStage
 
 _INSTANCE: "Services | None" = None
 
@@ -119,6 +131,13 @@ class Services:
         self.auth = AuthService(PostgresApiKeyStore(self.engine, audit=self.audit))
 
         self._ingest: IngestService | None = None
+        # Rolling latency window backing the health gate. Built on first use so
+        # constructing Services stays free of runtime state.
+        self._health = None
+        # model_dir -> provenance. Hashing is done once per process.
+        self._provenance: dict[str, dict] = {}
+        # Runtime probe results. None until first use; see _runtime_probes.
+        self._probes: dict[str, bool] | None = None
         self.embedder = None
         self.reranker = None
         if self.settings.semantic:
@@ -136,6 +155,71 @@ class Services:
             from csearch.enrich.reranker import CrossEncoderReranker
 
             self.reranker = CrossEncoderReranker(rerank_dir)
+
+    def _runtime_probes(self) -> dict[str, bool]:
+        """Static runtime facts, probed ONCE per process.
+
+        🔴 These were re-probed on EVERY request until 2026-08-18, and
+        probe_model_dir() LOADS THE ONNX GRAPH -- roughly 130MB per search. It was
+        caught by tests/api/test_rate_limit_and_telemetry.py, which stopped seeing
+        429s: four requests became slow enough that the token bucket refilled
+        between them. A latency regression found by a throttling test.
+
+        Cached because these are filesystem and environment facts, which do not
+        change while the process runs. The HEALTH gate is deliberately NOT cached --
+        that one is supposed to move.
+        """
+        if self._probes is None:
+            self._probes = {
+                "embedder_model": probe_model_dir(
+                    pathlib.Path(self.settings.model_dir)
+                ).ok,
+                "reranker_model": probe_model_dir(
+                    pathlib.Path(self.settings.reranker_dir)
+                ).ok,
+                "event_pepper": probe_pepper(self.settings.event_pepper).ok,
+            }
+        return self._probes
+
+    def model_provenance(self, model_dir: str) -> dict:
+        """SHA-256 of a model graph, computed ONCE per process.
+
+        Hashing ~130MB on every /architecture call would make an audit endpoint a
+        denial-of-service vector against its own deployment.
+        """
+        if model_dir not in self._provenance:
+            from csearch.capability.attest import model_provenance
+
+            self._provenance[model_dir] = model_provenance(pathlib.Path(model_dir))
+        return self._provenance[model_dir]
+
+    def capabilities(self, key: "PipelineKey") -> "Resolution":
+        """Which capabilities are EFFECTIVE for this tenant and pipeline, right now.
+
+        Assembles the six inputs `capability.resolve.resolve()` needs. That
+        function is deliberately PURE so every gate can be driven in a test without
+        a database, a filesystem or a clock; this is the one place the real six come
+        together.
+
+        ⚠️ Nothing CONSUMES this yet. The pipeline is still built from the hardcoded
+        list below -- composition is Plan 3. Wiring it here now is what makes the
+        resolver reachable from production rather than only from its own tests,
+        which tests/test_module_reachability.py requires and which six modules
+        already failed once on 2026-08-16.
+        """
+        if self._health is None:
+            self._health = HealthWindow()
+        store = TenantCapabilityStore(self.engine)
+        probes = self._runtime_probes()
+        tripped = {"rerank", "semantic"} if self._health.tripped() else set()
+        return resolve_capabilities(
+            key=key,
+            deployment=os.environ.get("CSEARCH_CAPABILITIES"),
+            tenant_enabled=store.enabled_for(key),
+            probes=probes,
+            privacy_acked=store.privacy_acked(key.tenant_id),
+            tripped=tripped,
+        )
 
     def ingest(self) -> IngestService:
         """Feed ingestion, sharing this process's adapter and enrichers.
@@ -312,48 +396,47 @@ class Services:
     def vocabularies(self):
         return discover(self.adapter, self.settings.collection, list(self.RESOLVABLE))
 
-    def pipeline(self) -> PipelineRunner:
-        """Stage ORDER is the design, not a list.
+    def pipeline(self, key: PipelineKey) -> PipelineRunner:
+        """The pipeline THIS tenant runs, built from its Resolution.
 
-        parse    -> normalise before anything matches against it
-        synonyms -> expand before rules read the query
-        rules    -> shape the plan BEFORE retrieval executes it
-        retrieve -> one branch, or two and fused if a vector is present
-        navigate -> needs facet counts, so after retrieve
-        spell    -> triggers on zero results, so after retrieve
-        present  -> builds the layout last
+        The ORDER is NOT here. It lives in capability.declare.SKELETON, with the
+        three defect-bought adjacencies documented beside it and pinned by
+        tests/query/test_frozen_pipeline_order.py. This method only says which
+        provider fills which slot; build_pipeline walks the skeleton.
+
+        🔴 An unfilled optional slot is OMITTED, not stubbed. A no-op stage appears
+        in diag.stages with ms: 0.0 and reads as "it ran and did nothing", which is
+        indistinguishable from the silent failures this framework exists to remove.
         """
+        resolution = self.capabilities(key)
         vocab = self.vocabulary()
-        return PipelineRunner(
-            [
-                ParseStage(),
-                SynonymStage(self.synonyms),
-                # Pages BEFORE rules: a page is the baseline layout and rules
-                # layer on top. Reversed, a page would append after a rule and a
-                # merchandiser's override would sit below the thing it was meant
-                # to override.
-                PageStage(self.pages),
-                RulesStage(self.rules),
-                RetrieveStage(self.adapter, self.settings.collection),
-                # AFTER retrieve, so it reorders what was found rather than
-                # changing what was found -- facet counts, `total` and guided
-                # navigation all describe the match set and survive untouched.
-                RerankStage(self.reranker, depth=self.settings.rerank_depth),
-                NavigateStage(),
-                # Before the speller: "blackish" is a spelling variant of a
-                # catalogue VALUE, not a typo, and the speller would suggest
-                # "blackest" (2 edits) over "black" (3).
-                AttributeResolveStage(
-                    self.adapter, self.settings.collection, self.embedder,
-                    self.vocabularies(), set(vocab.terms),
-                ),
-                SpellStage(vocab),
-                # Diagnoses an EMPTY result set, so it sits beside the speller
-                # and fires on the same trigger. The speller answers "did you
-                # mean something else?"; this answers "which of your
-                # constraints emptied it?" -- and only one of those helps an
-                # agent that filtered on size 10.
-                ConstraintStage(self.adapter, self.settings.collection),
-                PresentStage(),
-            ]
-        )
+
+        providers: dict[str, object] = {
+            "parse": ParseStage(),
+            "retrieve": RetrieveStage(self.adapter, self.settings.collection),
+            "navigate": NavigateStage(),
+            "attributes": AttributeResolveStage(
+                self.adapter, self.settings.collection, self.embedder,
+                self.vocabularies(), set(vocab.terms),
+            ),
+            # `spell` has no capability of its own today, so it stays unconditional
+            # until one declares it. It is marked optional in the SKELETON because
+            # the slot CAN be empty, not because it currently is.
+            "spell": SpellStage(vocab),
+            "constraints": ConstraintStage(self.adapter, self.settings.collection),
+            "present": PresentStage(),
+        }
+        if resolution.is_on("rules"):
+            providers["synonyms"] = SynonymStage(self.synonyms)
+            providers["rules"] = RulesStage(self.rules)
+        if resolution.is_on("cms"):
+            providers["page"] = PageStage(self.pages)
+        # BOTH conditions: the capability may be effective while the model failed to
+        # load on this box, and RerankStage(None) is exactly the silent no-op this
+        # framework removes.
+        if resolution.is_on("rerank") and self.reranker is not None:
+            providers["rerank"] = RerankStage(
+                self.reranker, depth=self.settings.rerank_depth
+            )
+
+        return build_pipeline(SKELETON, providers)

@@ -22,13 +22,37 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from csearch.capability.declare import CAPABILITIES
 from csearch.index.mapping import cpd_to_solr_doc
 from csearch.index.schema_flags import FieldFlags, resolve_flags, resolve_spec
 
 # Query capabilities the pipeline genuinely has, named for an agent rather than
 # for us. Hard-coded because they are properties of the CODE, not of the schema,
 # and each is covered by a test that fails if the capability is removed.
+# Lexical is CORE and always available. The rest are capability-dependent, so the
+# tuple below is only the ceiling -- `query_modes_for()` narrows it to what a given
+# deployment and tenant can actually run.
 QUERY_MODES = ("lexical", "semantic", "hybrid", "rerank")
+
+# capability name -> the query modes it makes possible.
+_MODES_BY_CAPABILITY = {
+    "semantic": ("semantic", "hybrid"),
+    "rerank": ("rerank",),
+}
+
+
+def query_modes_for(effective: set[str]) -> tuple[str, ...]:
+    """The modes THIS caller can actually use.
+
+    🔴 Hardcoding the full tuple was drift of exactly the kind this module's
+    docstring warns about: an agent composing a hybrid query against a deployment
+    with no embedder gets a 400 and stops trying. `lexical` is unconditional
+    because retrieval is core.
+    """
+    modes = {"lexical"}
+    for name in effective:
+        modes.update(_MODES_BY_CAPABILITY.get(name, ()))
+    return tuple(m for m in QUERY_MODES if m in modes)
 
 # Endeca's match modes, exposed because an agent sending a long constraint-heavy
 # query needs to know it can loosen. `all` demands every term appear, which long
@@ -38,7 +62,15 @@ MATCH_MODES = ("all", "all_partial", "any")
 # 🔴 Stated so an agent stops asking. Each entry is a real gap, not a
 # simplification, and each is named in the roadmap.
 UNSUPPORTED = {
-    "recommendations": "no recommendations endpoint; blocked on behavioural data",
+    # NOT "no recommendations endpoint" -- GET /recommend/{doc_id} exists and is
+    # declared by the `recommend` capability. What is missing is the BEHAVIOURAL
+    # half. Corrected 2026-08-18: the old wording was hand-written drift of exactly
+    # the kind this module's docstring warns about, and it was contradicted by the
+    # app's own route table.
+    "behavioural_recommendations": (
+        "recommendations are STRUCTURAL; behavioural ranking is blocked on "
+        "behavioural capture, which is off"
+    ),
     "personalization": "segment-based only; no per-shopper affinity",
     "conversational": "no generative answer layer; use these fields with your own",
     "autocomplete_terms": "suggestions are PRODUCTS, not query terms",
@@ -77,6 +109,10 @@ class Contract:
     query_modes: tuple[str, ...] = QUERY_MODES
     match_modes: tuple[str, ...] = MATCH_MODES
     unsupported: dict[str, str] = field(default_factory=lambda: dict(UNSUPPORTED))
+    # The optional tier this BUILD contains, from the in-code registry. This is
+    # what is DECLARED, not what is effective for the caller -- gating by
+    # deployment, tenant, runtime and health arrives with capability/resolve.py.
+    capabilities_declared: tuple[str, ...] = tuple(sorted(CAPABILITIES))
 
     @property
     def all_fields(self) -> list[str]:
@@ -93,6 +129,7 @@ class Contract:
             "query_modes": list(self.query_modes),
             "match_modes": list(self.match_modes),
             "unsupported": self.unsupported,
+            "capabilities_declared": list(self.capabilities_declared),
         }
 
 

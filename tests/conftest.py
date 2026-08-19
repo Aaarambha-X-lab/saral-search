@@ -44,11 +44,13 @@ def db(engine):
     """
     import csearch.audit.schema  # noqa: F401 -- registers `audit_log`
     import csearch.auth.schema  # noqa: F401 -- registers `api_keys`
+    import csearch.capability.schema  # noqa: F401 -- registers `tenant_capability`
     import csearch.events.store  # noqa: F401 -- registers `events`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
     import csearch.feed.schema  # noqa: F401 -- registers fast_lane_watermarks + bundle_dependencies
     import csearch.observe.querylog  # noqa: F401 -- registers `query_log`
     import csearch.registry.schema  # noqa: F401 -- registers `attribute_registry`
+    import csearch.registry.type_schema  # noqa: F401 -- registers `attribute_type_ledger`
     import csearch.rules.schema  # noqa: F401 -- registers `rules` + `synonyms`
     from csearch.fragments.schema import metadata
 
@@ -122,3 +124,87 @@ class InMemoryPageRepository:
 @pytest.fixture()
 def pages_repo() -> InMemoryPageRepository:
     return InMemoryPageRepository()
+
+
+# ── test-evidence capture (R35, R36) ──────────────────────────────────────────
+# The accumulator and the document builder live in tests/evidence.py so they can
+# be unit-tested directly. Only the pytest WIRING lives here -- because pytest
+# discovers fixtures from conftest.py and registered plugins only, never from an
+# arbitrary imported module. A fixture defined in tests/evidence.py is invisible.
+from tests.evidence import OBSERVED as _OBSERVED  # noqa: E402
+
+
+@pytest.fixture()
+def observations(request: pytest.FixtureRequest) -> dict:
+    """A dict a test writes measured values into, which land in the artifact.
+
+    Keyed by nodeid so the session-end hook can pair observations with outcomes.
+    """
+    bucket: dict = {}
+    _OBSERVED[request.node.nodeid] = bucket
+    return bucket
+
+
+# ── evidence artifact: the session hooks (R36) ─────────────────────────────────
+import json as _json  # noqa: E402
+import pathlib as _pathlib  # noqa: E402
+import subprocess as _subprocess  # noqa: E402
+from datetime import UTC as _UTC  # noqa: E402
+from datetime import datetime as _datetime  # noqa: E402
+
+from tests.evidence import OUTCOMES as _OUTCOMES  # noqa: E402
+from tests.evidence import build_evidence_document as _build_evidence_document  # noqa: E402
+
+
+def pytest_runtest_logreport(report):
+    """Record the outcome of the CALL phase only.
+
+    Setup and teardown also produce reports; taking the last one would let a
+    teardown error overwrite a genuine pass -- or, worse, a genuine failure.
+    """
+    if report.when == "call":
+        _OUTCOMES[report.nodeid] = report.outcome
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Write artifacts/test_evidence.json, if anything in this run was decorated.
+
+    Only decorated tests appear. An artifact holding every test would be a second,
+    noisier copy of the pass count rather than evidence of a specific claim.
+    """
+    entries = []
+    for item in getattr(session, "items", []):
+        meta = getattr(getattr(item, "obj", None), "__spec_assertion__", None)
+        if meta is None:
+            continue
+        entries.append(
+            {
+                "nodeid": item.nodeid,
+                "meta": meta,
+                "outcome": _OUTCOMES.get(item.nodeid, "not-run"),
+                "observed": _OBSERVED.get(item.nodeid, {}),
+            }
+        )
+    if not entries:
+        return
+
+    try:
+        sha = _subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except Exception:
+        sha = "unknown"
+
+    doc = _build_evidence_document(
+        git_sha=sha,
+        timestamp=_datetime.now(_UTC).isoformat(),
+        entries=entries,
+    )
+    out = _pathlib.Path(
+        os.environ.get("CSEARCH_EVIDENCE_PATH", "artifacts/test_evidence.json")
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(_json.dumps(doc, indent=2, sort_keys=True) + "\n")

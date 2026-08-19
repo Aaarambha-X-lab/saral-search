@@ -1,7 +1,7 @@
 from csearch.model.context import QueryContext
 from csearch.model.plan import RetrievalPlan
-from csearch.query.stages.rules import RulesStage
 from csearch.rules.model import Condition, Effect, Rule
+from csearch.rules.stage import RulesStage
 
 
 class _StaticStore:

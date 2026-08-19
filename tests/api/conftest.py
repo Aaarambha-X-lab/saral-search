@@ -39,6 +39,29 @@ def services(db, solr_url) -> Services:
     # against the AMBIENT Services instead. They stayed green only because the
     # dev defaults matched what the fixture asked for.
     deps.set_services(svc)
+
+    # A PROVISIONED tenant: `rules` and `cms` are what a customer who bought the
+    # merchandising tier has. Without this every api test would silently exercise a
+    # core-only pipeline, and the merchandising tests would fail for a reason that
+    # has nothing to do with merchandising.
+    #
+    # 🔴 Deliberately NOT all-on. `rerank`, `signals`, `recommend` and
+    # `personalize` stay off here, so a test that needs one has to say so -- and
+    # tests/api/test_pipeline_from_resolution.py proves the gating itself against a
+    # tenant with NO rows at all.
+    from csearch.capability.resolve import PipelineKey
+    from csearch.capability.store import TenantCapabilityStore
+
+    store = TenantCapabilityStore(svc.engine)
+    for tenant in ("acme", "rival"):
+        for name in ("rules", "cms", "semantic", "signals", "recommend"):
+            store.set(PipelineKey(tenant), name, True, actor="test-fixture")
+        # `signals` is privacy_sensitive: it needs an explicit DPIA acknowledgement
+        # as well as the pepper above, or the privacy gate keeps it unavailable.
+        # That is consistent with this fixture already setting event_pepper so the
+        # event tests do not skip silently.
+        store.acknowledge(tenant, "signals", actor="test-fixture")
+
     yield svc
     deps.reset_services()
 
@@ -65,6 +88,20 @@ def client(services) -> TestClient:
     return TestClient(
         app_module.create_app(),
         headers=_bearer(services, "acme", [AuthScope.SEARCH, AuthScope.ADMIN]),
+    )
+
+
+@pytest.fixture()
+def unprovisioned_client(services) -> TestClient:
+    """A tenant with NO capability rows at all.
+
+    The `client` fixture provisions rules+cms+semantic, so capability GATING can
+    only be observed through a tenant that has nothing. Without this fixture the
+    suite would show capabilities being provisioned and never being withheld.
+    """
+    return TestClient(
+        app_module.create_app(),
+        headers=_bearer(services, "bare", [AuthScope.SEARCH, AuthScope.ADMIN]),
     )
 
 

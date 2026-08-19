@@ -1,6 +1,6 @@
 from csearch.model.context import QueryContext
-from csearch.query.stages.synonyms import SynonymStage
 from csearch.rules.model import SynonymSet
+from csearch.rules.synonym_stage import SynonymStage
 
 
 class _StaticStore:

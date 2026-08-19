@@ -113,10 +113,20 @@ def test_the_contract_names_query_capabilities_not_just_fields(contract):
 
 
 def test_the_contract_states_what_is_NOT_supported(contract):
-    """🔴 The most useful half. An agent that knows there is no recommendations
-    endpoint asks somewhere else; one that discovers it by 404 has already
-    wasted the shopper's turn."""
-    assert "recommendations" in contract.unsupported
+    """🔴 The most useful half. An agent that knows a capability is missing asks
+    somewhere else; one that discovers it by 404 has already wasted the shopper's
+    turn.
+
+    ⚠️ This assertion used to read `"recommendations" in contract.unsupported`, and
+    its docstring said "there is no recommendations endpoint". That was FALSE:
+    GET /recommend/{doc_id} exists and is served. What is actually missing is the
+    BEHAVIOURAL half, so the entry is named for what it is. Corrected 2026-08-18
+    after the app's own route table contradicted the contract.
+    """
+    assert "behavioural_recommendations" in contract.unsupported
+    assert "recommendations" not in contract.unsupported, (
+        "the bare name claims the endpoint does not exist, and it does"
+    )
     assert all(reason for reason in contract.unsupported.values())
 
 

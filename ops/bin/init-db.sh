@@ -31,6 +31,8 @@ import csearch.feed.schema  # noqa: F401  -- registers fast_lane_watermarks + bu
 import csearch.registry.schema  # noqa: F401  -- registers attribute_registry
 import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `metadata`
 import csearch.experience.schema  # noqa: F401  -- registers pages on the same `metadata`
+import csearch.capability.schema  # noqa: F401  -- registers tenant_capability + tenant_privacy_ack
+import csearch.registry.type_schema  # noqa: F401 -- registers `attribute_type_ledger`
 
 engine = create_engine(sys.argv[1], future=True)
 metadata.create_all(engine)

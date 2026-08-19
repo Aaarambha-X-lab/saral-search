@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from csearch.experience.trigger import PageType
+from csearch.model.enums import PageType
 from csearch.model.plan import (
     Filter,
     Fusion,

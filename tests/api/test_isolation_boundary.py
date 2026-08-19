@@ -40,6 +40,8 @@ ISOLATION_TESTED = {
     ("GET", "/capabilities"): "test_the_capability_contract_is_the_CALLERS_tenants",
     ("GET", "/recommend/{doc_id:path}"): "test_recommendations_stay_inside_the_callers_catalogue",
     ("GET", "/readiness"): "test_a_readiness_report_covers_only_the_CALLERS_catalogue",
+    ("GET", "/architecture"): "test_the_attestation_describes_only_the_CALLERS_tenant",
+    ("GET", "/schema/discovered"): "test_the_discovered_schema_is_the_CALLERS_tenants",
     ("GET", "/mcp/tools"): "test_the_tool_list_is_shaped_by_the_CALLERS_registry",
     ("POST", "/mcp/tools/{tool_name}"): "test_a_tool_call_does_not_cross_a_tenant_boundary",
     ("GET", "/pages"): "test_pages_are_isolated",
@@ -482,3 +484,46 @@ def test_recommendations_stay_inside_the_callers_catalogue(client, rival_client,
     theirs = rival_client.get(f"/recommend/{seed}").json()["recommendations"]
     assert all(r["doc_id"].startswith("acme!") for r in mine)
     assert theirs == [], "the rival tenant got recommendations for a seed it cannot see"
+
+
+def test_the_attestation_describes_only_the_CALLERS_tenant(client, rival_client,
+                                                           services, engine):
+    """/architecture reports the caller's PIPELINE and effective capabilities.
+
+    Both fixtures provision the same set, so a naive check would pass while the
+    endpoint returned a global answer. This enables one capability for `acme` ALONE
+    and asserts `rival` cannot see it -- and that each response names its own tenant.
+    """
+    from csearch.capability.resolve import PipelineKey
+    from csearch.capability.store import TenantCapabilityStore
+
+    TenantCapabilityStore(engine).set(
+        PipelineKey("acme"), "rerank", True, actor="isolation-test"
+    )
+
+    mine = client.get("/architecture").json()
+    theirs = rival_client.get("/architecture").json()
+
+    assert mine["tenant"] == "acme"
+    assert theirs["tenant"] == "rival"
+    assert "rerank" in mine["capabilities"]["effective"]
+    assert "rerank" not in theirs["capabilities"]["effective"]
+
+
+def test_the_discovered_schema_is_the_CALLERS_tenants(client, rival_client, db,
+                                                      services):
+    """The ledger is keyed by tenant, so one customer's attribute vocabulary -- which
+    is commercially sensitive on its own -- must not reach another."""
+    from csearch.registry.type_store import AttributeTypeLedger
+
+    AttributeTypeLedger(services.engine).record(
+        "acme", {"secret_margin_band": "attr_s_"}, []
+    )
+
+    mine = client.get("/schema/discovered").json()
+    theirs = rival_client.get("/schema/discovered").json()
+
+    assert any(a["attribute"] == "secret_margin_band" for a in mine["attributes"])
+    assert not any(
+        a["attribute"] == "secret_margin_band" for a in theirs["attributes"]
+    )

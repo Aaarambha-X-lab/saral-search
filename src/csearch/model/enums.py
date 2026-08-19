@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 
 class RecordType(StrEnum):
@@ -33,3 +34,10 @@ class Availability(StrEnum):
     PREORDER = "preorder"
     DISCONTINUED = "discontinued"
     EOL = "eol"
+
+
+# Which KIND of page a request is for. Lives here rather than in experience/
+# because model/ must import NOTHING -- and until 2026-08-18 model/context.py
+# imported it from csearch.experience.trigger, which made the purest core module
+# depend on an optional capability. experience/ imports it back from here.
+PageType = Literal["search", "plp", "pdp", "category", "typeahead"]

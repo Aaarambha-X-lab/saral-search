@@ -2,7 +2,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-PageType = Literal["search", "plp", "pdp", "category", "typeahead"]
+# Re-exported from model/ so every existing `from csearch.experience.trigger
+# import PageType` keeps working. The DEFINITION lives in model/enums.py
+# because model/ must import nothing.
+from csearch.model.enums import PageType  # noqa: F401
 
 # How far a page's trigger reaches DOWN the hierarchy. Not the query match modes
 # (all/any/partial on TERMS) -- these traverse the category path.

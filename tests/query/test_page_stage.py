@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 
 from csearch.experience.model import Page, PageStatus
+from csearch.experience.stage import PageStage
 from csearch.experience.trigger import PageTrigger
 from csearch.model.context import QueryContext
-from csearch.query.stages.page import PageStage
 
 NOW = datetime(2026, 8, 12, 12, 0, tzinfo=UTC)
 
@@ -209,7 +209,7 @@ def test_a_page_boost_SURVIVES_the_rules_stage(pages_repo):
     goes, every page boost is silently discarded between the two stages and the
     unit tests above still pass. This is the test that would catch it.
     """
-    from csearch.query.stages.rules import RulesStage
+    from csearch.rules.stage import RulesStage
 
     class _NoRules:
         def list_active(self, tenant_id):
@@ -226,7 +226,7 @@ def test_a_page_boost_SURVIVES_the_rules_stage(pages_repo):
 
 
 def test_a_page_pin_survives_the_rules_stage(pages_repo):
-    from csearch.query.stages.rules import RulesStage
+    from csearch.rules.stage import RulesStage
 
     class _NoRules:
         def list_active(self, tenant_id):

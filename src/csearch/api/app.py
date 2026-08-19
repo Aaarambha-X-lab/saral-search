@@ -32,6 +32,10 @@ from csearch.auth.service import (
     bearer_token,
     require,
 )
+from csearch.capability import attest
+from csearch.capability.contract import query_modes_for
+from csearch.capability.declare import CAPABILITIES, SKELETON
+from csearch.capability.resolve import PipelineKey
 from csearch.events.model import Consent, EventType
 from csearch.experience.model import Page
 from csearch.experience.registry import default_registry
@@ -74,9 +78,24 @@ HEALTH_REQUIRED_TABLES = frozenset(
 # fast_lane_watermarks and bundle_dependencies are written by Lane B and Lane C
 # and read by neither query stage. Their absence breaks those lanes, which
 # report their own errors per record rather than failing a search.
+# tenant_capability and tenant_privacy_ack are read by Services.capabilities(),
+# which NO query stage calls yet -- composition is Plan 3. Their absence today
+# cannot silence a search because nothing in the request path touches them.
+# ⚠️ Both become REQUIRED the moment the pipeline is built from a Resolution: a
+# missing tenant_capability would then mean "this tenant bought nothing", and every
+# optional stage would vanish from every search with no error anywhere.
 HEALTH_OPTIONAL_TABLES = frozenset(
     {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry",
-     "fast_lane_watermarks", "bundle_dependencies"}
+     "fast_lane_watermarks", "bundle_dependencies",
+     "tenant_capability", "tenant_privacy_ack",
+     # attribute_type_ledger is read by the FEED, not by any query stage, and
+     # _resolve_types is fail-soft.
+     # ⚠️ But the fallback is SILENT and it restores the pre-2026-08-18 behaviour:
+     # attributes typed per document, so `size = 10` and `size = "10.5"` split
+     # across attr_i_size and attr_s_size again. Absent this table an ingest keeps
+     # working and quietly stops protecting the schema. OPTIONAL for /health, worth
+     # an alert of its own.
+     "attribute_type_ledger"}
 )
 
 
@@ -171,6 +190,33 @@ searcher = _scoped(Scope.SEARCH)
 administrator = _scoped(Scope.ADMIN)
 
 
+def requires(capability: str):
+    """Gate a route on a capability being EFFECTIVE for the caller's tenant.
+
+    🔴 404 when it is off at the deployment, tenant or privacy gate. NOT 501: a 501
+    confirms the software CONTAINS the feature, disclosing the codebase and the
+    roadmap to an unauthenticated prober. 404 hides that it exists here at all --
+    and the response carries NO detail, because a body saying "capability 'rules' is
+    disabled" would leak exactly what the 404 exists to hide.
+
+    🔴 503 when it is ON but its runtime probe or health gate failed. "Here and
+    broken" is an operator's problem and must not look like a deployment choice.
+    """
+
+    def dependency(who: Annotated[Principal, Depends(principal)]) -> None:
+        resolution = services().capabilities(PipelineKey(who.tenant_id))
+        if resolution.is_on(capability):
+            return
+        why = resolution.why_not(capability)
+        if why is not None and why.reason in ("runtime", "health"):
+            raise HTTPException(
+                status_code=503, detail="temporarily unavailable"
+            )
+        raise HTTPException(status_code=404)
+
+    return dependency
+
+
 def check_site(who: Principal, site_id: str) -> None:
     """403 for a site this credential may not touch -- never an empty result.
 
@@ -181,6 +227,23 @@ def check_site(who: Principal, site_id: str) -> None:
         require(who, Scope.SEARCH if who.allows(Scope.SEARCH) else Scope.ADMIN, site_id)
     except AuthorizationError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+def _git_commit() -> str:
+    """The deployed commit, for the attestation.
+
+    Lives in the composition root rather than in capability/, which is forbidden
+    from importing subprocess -- resolution must never be able to shell out.
+    """
+    import subprocess
+
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except Exception:
+        return "unknown"
 
 
 def create_app() -> FastAPI:
@@ -304,8 +367,10 @@ def create_app() -> FastAPI:
         if req.semantic and svc.embedder is not None:
             ctx.input.query_vector = svc.embedder.embed_query(req.q)
 
+        _key = PipelineKey(who.tenant_id)
+        _res = svc.capabilities(_key)
         started = time.monotonic()
-        out = svc.pipeline().run(ctx)
+        out = svc.pipeline(_key).run(ctx)
         results = out.output.results
         latency_ms = int((time.monotonic() - started) * 1000)
 
@@ -339,12 +404,22 @@ def create_app() -> FastAPI:
                 "stages": out.diag.stages,
                 "rules_fired": out.diag.rules_fired,
                 "notes": out.diag.notes,
+                # Which capabilities actually ran, and why the others did not.
+                # A support question -- "why did my pin not apply?" -- is answered
+                # from the RESPONSE rather than from the server.
+                "capabilities": {
+                    "effective": sorted(_res.effective),
+                    "suppressed": [
+                        {"name": u.name, "reason": u.reason}
+                        for u in _res.unavailable
+                    ],
+                },
             },
         )
 
     # ---------- merchandiser API ----------
 
-    @app.get("/recommend/{doc_id:path}")
+    @app.get("/recommend/{doc_id:path}", dependencies=[Depends(requires("recommend"))])
     def recommend(
         doc_id: str,
         who: Annotated[Principal, Depends(searcher)],
@@ -431,7 +506,7 @@ def create_app() -> FastAPI:
         if arguments.get("semantic") and svc.embedder is not None:
             ctx.input.query_vector = svc.embedder.embed_query(ctx.input.raw)
 
-        out = svc.pipeline().run(ctx)
+        out = svc.pipeline(PipelineKey(who.tenant_id)).run(ctx)
         results = out.output.results
         hits = results.hits if results else []
         return {
@@ -457,7 +532,105 @@ def create_app() -> FastAPI:
         The facet list is the tenant's, because a merchandiser decides it. That
         is why this needs a credential and is not a public document.
         """
-        return services().capability_contract(who.tenant_id).as_dict()
+        svc = services()
+        resolution = svc.capabilities(PipelineKey(who.tenant_id))
+        body = svc.capability_contract(who.tenant_id).as_dict()
+        body["query_modes"] = list(query_modes_for(set(resolution.effective)))
+        body["capabilities_effective"] = sorted(resolution.effective)
+        # 🔴 Gate REASONS are admin-only. "model not found at /opt/models/..."
+        # discloses the deployment's filesystem layout, and a storefront key has no
+        # use for it -- it can only act on what IS available.
+        if who.allows(Scope.ADMIN):
+            body["capabilities_unavailable"] = [
+                {"name": u.name, "reason": u.reason, "detail": u.detail}
+                for u in resolution.unavailable
+            ]
+        return body
+
+    @app.get("/schema/discovered")
+    def schema_discovered(who: Annotated[Principal, Depends(administrator)]) -> dict:
+        """The schema this tenant's PUSHED DATA implies, and where it disagreed.
+
+        The answer to "find out schema design using an API-based index": push data,
+        and the system states what it inferred rather than what someone documented.
+
+        🔴 `conflicts` is the half that matters. An attribute pushed as an int and
+        later as a string would otherwise split across attr_i_ and attr_s_, showing
+        half the catalogue in a facet and matching half the documents in a range
+        filter, with no error anywhere.
+        """
+        from csearch.registry.type_store import AttributeTypeLedger
+
+        svc = services()
+        rows = AttributeTypeLedger(svc.engine).report(who.tenant_id)
+        conflicts = [r for r in rows if r["conflict"] is not None]
+        return {
+            "tenant": who.tenant_id,
+            "attributes": rows,
+            "conflicts": conflicts,
+            "conflict_count": len(conflicts),
+            # Stated so a reader knows what this CANNOT see: attributes projected
+            # through a registry policy have a stable solr_field by construction and
+            # never reach the ledger.
+            "scope": (
+                "value-type projection only; attributes resolved through the "
+                "attribute registry carry a stable field and cannot conflict"
+            ),
+        }
+
+    @app.get("/architecture")
+    def architecture(who: Annotated[Principal, Depends(administrator)]) -> dict:
+        """What this process is COMPOSED of, for an auditor or a procurement review.
+
+        Admin-only: the pipeline topology, the concrete provider filling each slot
+        and the model hashes are exactly the deployment detail /capabilities
+        withholds from a storefront key.
+
+        Every field is read from the LIVE objects. Nothing here is declared.
+        """
+        svc = services()
+        key = PipelineKey(who.tenant_id)
+        resolution = svc.capabilities(key)
+        runner = svc.pipeline(key)
+
+        return {
+            "engine": "Anvi/csearch",
+            "commit": _git_commit(),
+            "tenant": who.tenant_id,
+            "pipeline": {
+                "skeleton": [
+                    {"slot": slot.name, "core": slot.core} for slot in SKELETON
+                ],
+                # The slots that ACTUALLY ran, with the class filling each. An
+                # unfilled optional slot is absent here, exactly as it is absent
+                # from the pipeline.
+                "active": [
+                    {"slot": stage.name, "provider": type(stage).__module__
+                     + "." + type(stage).__name__}
+                    for stage in runner._stages
+                ],
+            },
+            "capabilities": {
+                "declared": sorted(CAPABILITIES),
+                "effective": sorted(resolution.effective),
+                "unavailable": [
+                    {"name": u.name, "reason": u.reason, "detail": u.detail}
+                    for u in resolution.unavailable
+                ],
+            },
+            "models": {
+                "embedder": svc.model_provenance(svc.settings.model_dir),
+                "reranker": svc.model_provenance(svc.settings.reranker_dir),
+            },
+            "isolation": {
+                "mode": "logical_per_tenant_filter",
+                "tenant_from": "credential",
+                "audit_atomic": True,
+            },
+            "test_evidence": attest.evidence_summary(
+                pathlib.Path("artifacts/test_evidence.json")
+            ),
+        }
 
     @app.get("/suggest", response_model=SuggestResponse)
     def suggest(
@@ -489,7 +662,7 @@ def create_app() -> FastAPI:
             suggestions=[SuggestItem(text=i.text, doc_id=i.doc_id) for i in items]
         )
 
-    @app.put("/rules/{rule_id}", status_code=204)
+    @app.put("/rules/{rule_id}", status_code=204, dependencies=[Depends(requires("rules"))])
     def put_rule(
         rule_id: str, req: RuleRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
@@ -518,7 +691,7 @@ def create_app() -> FastAPI:
             actor=Actor.api_key(who.key_id or "unknown"),
         )
 
-    @app.put("/pages", status_code=204)
+    @app.put("/pages", status_code=204, dependencies=[Depends(requires("cms"))])
     def put_page(
         req: PageRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
@@ -545,7 +718,7 @@ def create_app() -> FastAPI:
             # 422, not 500: the merchandiser's input is what is wrong.
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    @app.get("/pages/resolve")
+    @app.get("/pages/resolve", dependencies=[Depends(requires("cms"))])
     def resolve_page(
         site_id: str,
         who: Annotated[Principal, Depends(searcher)],
@@ -581,25 +754,25 @@ def create_app() -> FastAPI:
             "page": res.page.model_dump() if res.page else None,
         }
 
-    @app.get("/pages")
+    @app.get("/pages", dependencies=[Depends(requires("cms"))])
     def list_pages(
         site_id: str, who: Annotated[Principal, Depends(administrator)]
     ) -> list[dict]:
         check_site(who, site_id)
         return [p.model_dump() for p in services().pages.list_active(who.tenant_id, site_id)]
 
-    @app.get("/rules")
+    @app.get("/rules", dependencies=[Depends(requires("rules"))])
     def list_rules(who: Annotated[Principal, Depends(administrator)]) -> list[dict]:
         return [r.model_dump() for r in services().rules.list_active(who.tenant_id)]
 
-    @app.get("/rules/{rule_id}")
+    @app.get("/rules/{rule_id}", dependencies=[Depends(requires("rules"))])
     def get_rule(rule_id: str, who: Annotated[Principal, Depends(administrator)]) -> dict:
         rule = services().rules.get(who.tenant_id, rule_id)
         if rule is None:
             raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
         return rule.model_dump()
 
-    @app.delete("/rules/{rule_id}", status_code=204)
+    @app.delete("/rules/{rule_id}", status_code=204, dependencies=[Depends(requires("rules"))])
     def delete_rule(rule_id: str, who: Annotated[Principal, Depends(administrator)]) -> None:
         """Disables rather than deletes.
 
@@ -716,7 +889,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=409, detail=report.model_dump())
         return report.model_dump()
 
-    @app.put("/synonyms/{set_id}", status_code=204)
+    @app.put("/synonyms/{set_id}", status_code=204, dependencies=[Depends(requires("rules"))])
     def put_synonyms(
         set_id: str, req: SynonymRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> None:
@@ -727,7 +900,7 @@ def create_app() -> FastAPI:
 
     # ---------- behavioural capture and subject rights ----------
 
-    @app.post("/events", status_code=202)
+    @app.post("/events", status_code=202, dependencies=[Depends(requires("signals"))])
     def capture_event(
         req: EventRequest, who: Annotated[Principal, Depends(searcher)]
     ) -> dict:
@@ -764,7 +937,7 @@ def create_app() -> FastAPI:
         # consent plumbing works, instead of assuming.
         return {"recorded": recorded}
 
-    @app.post("/privacy/export")
+    @app.post("/privacy/export", dependencies=[Depends(requires("signals"))])
     def export_subject(
         req: SubjectRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> dict:
@@ -778,7 +951,7 @@ def create_app() -> FastAPI:
         rows = services().events.export_subject(who.tenant_id, req.subject)
         return {"subject_events": rows, "count": len(rows)}
 
-    @app.post("/privacy/erase")
+    @app.post("/privacy/erase", dependencies=[Depends(requires("signals"))])
     def erase_subject(
         req: SubjectRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> dict:
@@ -786,7 +959,7 @@ def create_app() -> FastAPI:
         deleted = services().events.erase_subject(who.tenant_id, req.subject)
         return {"erased": deleted}
 
-    @app.get("/synonyms")
+    @app.get("/synonyms", dependencies=[Depends(requires("rules"))])
     def list_synonyms(who: Annotated[Principal, Depends(administrator)]) -> list[dict]:
         return [s.model_dump() for s in services().synonyms.list_active(who.tenant_id)]
 
