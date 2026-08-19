@@ -10,6 +10,13 @@ from csearch.fragments.store import Fragment, FragmentStore
 from csearch.model.document import CPD
 from csearch.model.enums import Domain
 
+# Imported at MODULE level, not lazily: the import is what registers
+# attribute_type_ledger on the shared MetaData. A lazy import inside
+# __init__ left the table unregistered until a FeedService happened to be
+# constructed, so tests/api/test_health_covers_schema.py passed in a full
+# run and failed in isolation -- trap #12, twice in one week.
+from csearch.registry.type_store import AttributeTypeLedger
+
 
 class UnknownSourceError(ValueError):
     """A feed named a source that is not in the tenant's precedence config.
@@ -64,6 +71,10 @@ class IngestService:
         self._store = store
         self._engine = store._engine
         self._adapter = adapter
+        # The attribute-type ledger (R33). Built here rather than injected because
+        # it needs the same engine the store already owns, and a second engine would
+        # mean a second connection pool for one small table.
+        self._type_ledger = AttributeTypeLedger(self._engine)
         self._collection = collection
         self._precedence = precedence
         self._assembler = Assembler(precedence)
@@ -235,9 +246,35 @@ class IngestService:
         # exists.
         for enricher in self._enrichers:
             enricher.run(docs)
-        self._adapter.upsert(docs, self._collection, policies=policies)
+        # 🔴 Attribute type conflicts (R33). Resolved BEFORE the upsert so the
+        # mapper projects to the FIRST-SEEN field, and recorded afterwards so a
+        # later push cannot re-decide the type. Only the value-type fallback path
+        # can conflict; a registry policy names a stable solr_field.
+        known_types = self._resolve_types(tenant_id, docs)
+        self._adapter.upsert(
+            docs, self._collection, policies=policies, known_types=known_types
+        )
         self._adapter.commit(self._collection)
         return len(docs)
+
+    def _resolve_types(self, tenant_id: str, docs: list[CPD]) -> dict[str, str]:
+        """First-seen attribute types for this tenant, updated with this batch.
+
+        Fail-soft: a ledger outage must not stop an ingest. Without the ledger the
+        mapper falls back to per-document typing, which is the pre-2026-08-18
+        behaviour -- degraded, not broken.
+        """
+        try:
+            from csearch.index.mapping import resolve_attribute_types
+
+            known = self._type_ledger.known(tenant_id)
+            resolved, conflicts = resolve_attribute_types(
+                [{a.key: a.value for a in d.attributes} for d in docs], known
+            )
+            self._type_ledger.record(tenant_id, resolved, conflicts)
+            return resolved
+        except Exception:  # noqa: BLE001 -- see the docstring
+            return {}
 
     def _prepare(self, docs: list[CPD]) -> tuple[list[CPD], dict]:
         """Lane A steps 6 to 9, per document."""

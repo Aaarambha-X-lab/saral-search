@@ -1,5 +1,7 @@
 import json
 import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -87,17 +89,75 @@ def _display_price(prices: list[Price]) -> dict[str, Any]:
     return out
 
 
-def _attr_field(key: str, value: Any) -> str:
+def _attr_prefix(value: Any) -> str:
+    """The dynamic-field prefix a value implies.
+
+    ⚠️ bool BEFORE int: `isinstance(True, int)` is True in Python, so reversing
+    these two files every boolean under attr_i_ and nothing complains.
+    """
     if isinstance(value, bool):
-        return f"attr_b_{key}"
+        return "attr_b_"
     if isinstance(value, int):
-        return f"attr_i_{key}"
+        return "attr_i_"
     if isinstance(value, float):
-        return f"attr_f_{key}"
-    return f"attr_s_{key}"
+        return "attr_f_"
+    return "attr_s_"
 
 
-def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str, Any]:
+def _attr_field(key: str, value: Any, known: Mapping[str, str] | None = None) -> str:
+    """The Solr field for one attribute value.
+
+    🔴 `known` is the per-tenant FIRST-SEEN type for each attribute key. Without it
+    this function types by the value of THIS document alone, so `size = 10` and
+    `size = "10.5"` land in attr_i_size and attr_s_size -- one attribute split
+    across two fields, with the facet showing half the catalogue, a range filter
+    matching half the documents, and no error anywhere.
+    """
+    prefix = (known or {}).get(key) or _attr_prefix(value)
+    return f"{prefix}{key}"
+
+
+@dataclass(frozen=True)
+class TypeConflict:
+    """One attribute whose observed type disagreed with its first-seen type."""
+
+    key: str
+    kept: str
+    saw: str
+
+
+def resolve_attribute_types(
+    attribute_maps: Iterable[Mapping[str, Any]],
+    known: Mapping[str, str],
+) -> tuple[dict[str, str], list[TypeConflict]]:
+    """First-seen type wins, and every disagreement is reported ONCE per key.
+
+    Pure: no I/O, no database. The LEDGER lives in registry/ and is passed in, the
+    same arrangement as `policy` -- index/ is forbidden from speaking SQL, and a
+    mapper that read a table could not be reasoned about per document.
+
+    Reported once per key rather than once per document because a 400k push with one
+    bad attribute would otherwise produce 400k rows, which is a second outage rather
+    than a report.
+    """
+    resolved = dict(known)
+    conflicts: dict[str, TypeConflict] = {}
+    for attributes in attribute_maps:
+        for key, value in attributes.items():
+            saw = _attr_prefix(value)
+            first = resolved.get(key)
+            if first is None:
+                resolved[key] = saw
+            elif first != saw and key not in conflicts:
+                conflicts[key] = TypeConflict(key=key, kept=first, saw=saw)
+    return resolved, list(conflicts.values())
+
+
+def cpd_to_solr_doc(
+    doc: CPD,
+    policy: AttributePolicy | None = None,
+    known_types: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """Strategy D: only fields used to filter, facet, sort or match are indexed.
 
     Display-only content (marketing copy, per-currency display prices) is
@@ -196,7 +256,7 @@ def cpd_to_solr_doc(doc: CPD, policy: AttributePolicy | None = None) -> dict[str
                 continue
             out[definition.solr_field] = attr.value
         else:
-            out[_attr_field(attr.key, attr.value)] = attr.value
+            out[_attr_field(attr.key, attr.value, known_types)] = attr.value
     out["attributes_projected_by"] = "registry" if policy is not None else "value_type"
 
     for price in doc.prices:

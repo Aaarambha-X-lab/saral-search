@@ -27,7 +27,8 @@ class IndexAdapter(Protocol):
         ...
 
     def upsert(self, docs: list[CPD], collection: str,
-               policies: dict[str, Any] | None = None) -> None:
+               policies: dict[str, Any] | None = None,
+               known_types: dict[str, str] | None = None) -> None:
         """Slow lane: full document write. Triggered by content changes.
 
         `policies` carries Lane A step 11 -- the registry's answer per document,

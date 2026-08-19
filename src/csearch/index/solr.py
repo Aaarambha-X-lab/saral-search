@@ -88,7 +88,8 @@ class SolrAdapter:
     # ---------- write ----------
 
     def upsert(self, docs: list[CPD], collection: str,
-               policies: dict[str, AttributePolicy] | None = None) -> None:
+               policies: dict[str, AttributePolicy] | None = None,
+               known_types: dict[str, str] | None = None) -> None:
         """`policies` is Lane A step 11: the registry's answer per document.
 
         Keyed by doc_id rather than passed alongside, because a list-position
@@ -97,7 +98,12 @@ class SolrAdapter:
         pre-registry path -- rather than projecting nothing.
         """
         policies = policies or {}
-        payload = [cpd_to_solr_doc(d, policies.get(d.doc_id)) for d in docs]
+        # `known_types` is the tenant's FIRST-SEEN attribute type ledger. Without
+        # it `size = 10` and `size = "10.5"` land in attr_i_size and attr_s_size --
+        # one attribute in two fields, and nothing errors.
+        payload = [
+            cpd_to_solr_doc(d, policies.get(d.doc_id), known_types) for d in docs
+        ]
         r = self._client.post(f"{self._base}/{collection}/update", json=payload)
         r.raise_for_status()
 
