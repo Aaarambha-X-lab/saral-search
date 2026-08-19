@@ -37,7 +37,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 798 tests
+uv run pytest                 # 1351 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -85,16 +85,110 @@ model/      pure data. Engine-agnostic plans and contexts. Imports nothing.
 fragments/  owns Postgres. Source of truth; Solr is a disposable projection.
 enrich/     the enrichment DAG. e5-small under ONNX Runtime, hash-gated.
 index/      owns Solr. THE ONLY module that knows Solr syntax exists.
+            🔴 ATTRIBUTE TYPE CONFLICTS. `_attr_field` typed an attribute by the
+            value of THAT document, so `size = 10` and `size = "10.5"` landed in
+            attr_i_size and attr_s_size -- one attribute in TWO fields, the facet
+            showing half the catalogue, a range filter matching half the documents,
+            and no error anywhere. `resolve_attribute_types()` is pure and returns
+            (first-seen types, conflicts); registry/type_store.AttributeTypeLedger
+            persists them per tenant and the feed passes the ledger in as
+            `known_types`, exactly as it passes `policy`. FIRST-SEEN WINS -- the
+            insert is ON CONFLICT DO NOTHING so two workers cannot each decide a
+            type. Conflicts are reported ONCE PER KEY: a 400k push with one bad
+            attribute would otherwise produce 400k rows.
+            ⚠️ Only the value-type FALLBACK path can conflict; a registry policy
+            names a stable solr_field. `GET /schema/discovered` (admin) reports the
+            inferred schema, the conflicts, and says so about its own scope.
 rules/      merchandiser rules + synonyms. Engine-agnostic by construction.
 nav/        guided navigation. Pure computation over facet counts, no I/O.
 feed/       ingestion. Claims in, canonical documents out. Monotonic guard,
             orphan replay, blue/green reindex with verify-before-swap.
 query/      the pipeline. parse -> synonyms -> page -> rules -> retrieve -> rerank ->
-            navigate -> attributes -> spell -> present. TEN stages: `attributes`
-            (AttributeResolveStage) sits between navigate and spell and was
-            missing from every document until 2026-08-15.
+            navigate -> attributes -> spell -> constraints -> present.
+            🔴 **ELEVEN stages**, captured from the running composition root on
+            2026-08-18 and pinned by tests/query/test_frozen_pipeline_order.py.
+            This line said TEN and omitted `constraints`, while the docstring on
+            Services.pipeline names only SEVEN. Both were wrong, which is why the
+            test reads the list from the code rather than from either document.
 api/        the composition root. FastAPI. The ONE module allowed to know about
             Postgres, Solr, rules and the pipeline at once -- wiring them is its job.
+capability/ what this deployment can do, produced by EXECUTING the system.
+            capability/declare.py holds the frozen `Capability` type, the `SKELETON`
+            of named pipeline slots (core owns the ORDER; a capability only says
+            which slot it FILLS, never where the slot goes) and `CAPABILITIES`, an
+            in-code MappingProxyType validated at IMPORT time so a bad declaration
+            fails the build. 🔴 The database will store only booleans naming these
+            entries -- resolving a name from a DB value to a callable would make
+            Postgres write access into code execution, which
+            tests/capability/test_no_dynamic_lookup.py forbids by scanning source.
+            capability/resolve.py is the RESOLVER:
+            effective = deployment ∩ tenant ∩ runtime ∩ privacy ∩ health, evaluated
+            in that order and stopping at the FIRST failure, so the reason reported
+            is the most actionable. 🔴 `validate_activation` NEVER auto-cascades:
+            enabling `personalize` while `signals` is off RAISES rather than turning
+            behavioural capture on as a side effect. 🔴 Probes EXECUTE (load the
+            ONNX graph) rather than stat the file -- api/deps.py:126 stats, and a
+            zero-byte model passes a stat. 🔴 `tenant_capability` is writable ONLY
+            via ops/bin/capability.py; tests/capability/test_cli.py parses src/ and
+            fails on a write from any api module. A privacy_sensitive capability
+            additionally needs --acknowledge-dpia.
+            🟢 The pipeline is now built FROM the Resolution:
+            `Services.pipeline(PipelineKey)` assembles PROVIDERS and
+            query/compose.build_pipeline walks capability.declare.SKELETON. An
+            unfilled optional slot is OMITTED, never stubbed. Two tenants in one
+            process get DIFFERENT pipelines -- impossible before, when the pipeline
+            was one hardcoded list for the whole deployment.
+            🔴 Each capability OWNS the stage that fills its slot: PageStage lives
+            in experience/, RulesStage and SynonymStage in rules/.
+            tests/test_layering.py::test_core_does_not_import_an_optional_capability
+            fails the build if core reaches back. That move also forced PageType out
+            of experience/trigger.py into model/enums.py -- model/ must import
+            NOTHING, and it had been importing an optional capability.
+            ⚠️ The api test fixture PROVISIONS rules+cms+semantic for its tenants.
+            The gating itself is proven in tests/api/test_pipeline_from_resolution.py
+            against a tenant with no rows at all.
+            🟢 The DEGRADATION CONTRACT is live. `requires(capability)` gates the
+            13 routes capabilities declare: 🔴 **404 when off** at the deployment,
+            tenant or privacy gate -- NOT 501, which would confirm the software
+            contains the feature and disclose the roadmap to an unauthenticated
+            prober -- and the body carries NO detail. **503** when it is ON but its
+            runtime probe or health gate failed: "here and broken" is an operator's
+            problem and must not look like a deployment choice.
+            `GET /capabilities` is CALLER-SCOPED: a search key sees effective NAMES,
+            an admin key also sees gate REASONS (a detail like "model not found at
+            /opt/..." discloses filesystem layout). `query_modes` are now DERIVED
+            from the resolution, so that module's "nothing here is hand-written"
+            claim is finally true. Every search response carries
+            `diag.capabilities.{effective,suppressed}`.
+            `GET /architecture` is an admin-only attestation: commit, ACTIVE
+            pipeline topology with the concrete provider class per slot, model
+            SHA-256, and the test-evidence summary -- which states honestly when
+            there is no artifact.
+            🔴 Runtime probes are cached PER PROCESS. They were re-probed on every
+            request, and probe_model_dir() LOADS the ONNX graph -- ~130MB per
+            search. Caught by the rate-limit test, which stopped seeing 429s because
+            requests became slow enough for the token bucket to refill between them.
+            The HEALTH gate is deliberately NOT cached; that one is meant to move.
+🎨 DESIGN SYSTEM. static/workbench/workbench.css is the DAYLIGHT counterpart of
+            the console: the same brass-and-charcoal palette, Instrument Serif over
+            DM Mono, inverted for a screen someone stares at all day. Both files now
+            speak ONE token vocabulary (paper/card/sunk/line, ink..ink-4, amber,
+            hit/warn/err/variant) -- renamed on 2026-08-18 with the console's VALUES
+            untouched.
+            🔴 NOTHING is hardcoded. Colours, FONTS and spacing all come from :root,
+            and tests/workbench/test_design_system.py (18 assertions) fails the build
+            on: an undefined token, a dead token, a hex outside :root, a font family
+            outside :root/@font-face, an inline style that is not a pure custom
+            property, an outbound URL, or a contrast pair below its WCAG floor.
+            🔴 That contrast test REJECTED FOUR hand-picked values from the design
+            spec before a line of CSS changed. Nobody notices a 3.7:1 label by
+            looking.
+            🔴 EDIT static/, NEVER _static/ -- the latter is the collectstatic output
+            and an edit there survives until the next collect. A test asserts they
+            agree. Fonts are SELF-HOSTED in static/workbench/fonts/; a Google Fonts
+            CDN is an outbound request on every admin page load.
+            ⚠️ DEBUG=False enables Django's cached template loader, so a template
+            edit needs a server restart to show up.
 workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the FastAPI
             app at /workbench. An admin SHELL, not an ORM: pages and widgets stay
             pydantic in experience/, and the widget forms are GENERATED from
@@ -193,6 +287,15 @@ the workbench, whose tenancy tests use the IN-MEMORY repo and cannot see a broke
 rule engine knows nothing about storage" a checked statement instead of a hope.
 
 ## Traps this repo has already paid for
+
+0. 🔴 **`tools/load_esci.py` OVERWRITES `tools/judged_set_esci.json`.** Running it to
+   seed a demo replaced the committed 26,416-query / 502,289-judgement set with the
+   191 queries that run happened to load -- a strict subset, silently, as a side
+   effect of a step whose stated purpose was indexing products. Recovered with
+   `git checkout -- tools/judged_set_esci.json`. **Check `git status` after any
+   corpus load**, and pass `--out` or restore the file if you only wanted the index.
+   The judged set is the evidence every relevance number in this repo rests on.
+
 
 Every one of these produced green tests or a success response while being broken.
 

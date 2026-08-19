@@ -321,7 +321,7 @@ the supply-chain posture in §6.
 | **Conversational answers** | No LLM in the request path. `GET /capabilities` and the agent tools make us usable by someone else's, which is the cheaper half |
 | **Platform connectors** | The adapter contract is stable; no ATG, WCS, Shopify or SFCC connector exists. The Endeca **configuration** importer does, at 80% coverage on documented fixtures |
 | **Failover** | Two nodes provably agree (`ops/HA.md`); routing between them is the customer's proxy |
-| **Product-level effectivity** | 🔴 `effective_from` / `effective_to` are POPULATED and enforced by nothing, so an expired product is still returned. Tracked in `tests/test_field_usage.py`, not accepted |
+| ~~**Product-level effectivity**~~ | 🟢 **ENFORCED — this row was WRONG until 2026-08-18.** `RetrievalPlan.include_out_of_window` defaults to `False` (`model/plan.py:146`) and `SolrAdapter` emits `-effective_from:[NOW TO *]` and `-effective_to:[* TO NOW]` (`index/solr.py:411-412`). The ranges are NEGATIVE on purpose: the positive form would drop every product that never set a window, treating "unmarked" as "expired". Pinned by `tests/query/test_effectivity.py` (7 tests). ⚠️ The false claim reached a design consult on 2026-08-18 and produced a recommendation to implement the positive form — i.e. to build the bug the code already avoids |
 
 ### Built since this document was first written
 
