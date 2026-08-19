@@ -26,6 +26,15 @@ CSS_SRC = WORKBENCH / "static" / "workbench" / "workbench.css"
 CSS_COLLECTED = WORKBENCH / "_static" / "workbench" / "workbench.css"
 TEMPLATES = WORKBENCH / "templates" / "workbench"
 
+# The search console is a second UI in a second package, and it is the one an
+# actual customer looks at. It is scanned for outbound requests and for the fonts
+# it self-hosts; it is NOT scanned for the workbench's token vocabulary, because
+# the two files deliberately invert the same palette rather than share a file.
+CONSOLE = (
+    WORKBENCH.parent / "api" / "static" / "console.html"
+)
+CONSOLE_FONTS = WORKBENCH.parent / "api" / "static" / "fonts"
+
 
 # ── contrast ──────────────────────────────────────────────────────────────────
 
@@ -225,12 +234,20 @@ def test_reduced_motion_is_honoured():
 )
 def test_no_outbound_requests(observations):
     """🔴 Anvi runs INSIDE the customer's infrastructure and its positioning is that
-    no data leaves. A font CDN is an outbound request on every admin page load and a
-    finding in any security review. The console currently @imports from
-    fonts.googleapis.com; the workbench must not.
+    no data leaves. A font CDN is an outbound request on every page load and a finding
+    in any security review.
+
+    🔴 This test used to scan the workbench ONLY, and said so in its own docstring:
+    "the console currently @imports from fonts.googleapis.com; the workbench must
+    not." So the rule was enforced on the ADMIN screen and waived on the
+    CUSTOMER-FACING one -- the wrong way round, if either. Measured on VPS3
+    2026-08-18: the console made three requests to fonts.gstatic.com and all three
+    FAILED, so it had been rendering in fallback faces with nothing reporting it.
+    An exemption a test carries in its own docstring is not a known issue; it is a
+    hole with a comment next to it. CONSOLE is now in the scan.
     """
     offenders = []
-    for path in [CSS_SRC, *TEMPLATES.glob("*.html")]:
+    for path in [CSS_SRC, CONSOLE, *TEMPLATES.glob("*.html")]:
         text = path.read_text()
         # A data-URI is inlined, so nothing in it is fetched -- and an SVG inside
         # one legitimately carries xmlns='http://www.w3.org/2000/svg', which is an
@@ -377,3 +394,61 @@ def test_date_inputs_use_mono():
     text = CSS_SRC.read_text()
     assert 'input[type="date"]' in text
     assert "calendar-picker-indicator" in text
+
+
+@spec_assertion(
+    requirement="D5",
+    assertion="every font the console names is actually on disk and served",
+)
+def test_console_selfhosted_fonts_resolve(observations):
+    """A missing webfont does not raise -- the browser falls back and the page
+    still looks plausible to whoever chose the font. That is precisely how the
+    fonts.gstatic.com requests went unnoticed on VPS3: they 404'd for months and
+    the console kept rendering.
+
+    So assert the two halves that must agree: every url() in an @font-face
+    points at a file that exists, and the file is a real woff2 rather than an
+    HTML error page saved with the right extension.
+    """
+    text = CONSOLE.read_text()
+    refs = re.findall(r'url\("(/static/fonts/[^"]+)"\)', text)
+    assert refs, "console declares no self-hosted fonts"
+
+    missing, not_woff2 = [], []
+    for ref in refs:
+        path = CONSOLE_FONTS / pathlib.Path(ref).name
+        if not path.exists():
+            missing.append(ref)
+            continue
+        # woff2 files begin with the signature 'wOF2'. A saved error page does not.
+        if path.read_bytes()[:4] != b"wOF2":
+            not_woff2.append(ref)
+
+    observations["declared"] = len(refs)
+    observations["families"] = sorted(set(re.findall(r'font-family:"([^"]+)"', text)))
+    assert not missing, f"console names fonts that are not on disk: {missing}"
+    assert not not_woff2, f"not valid woff2: {not_woff2}"
+
+
+@spec_assertion(
+    requirement="D5", assertion="the console names no font family outside @font-face"
+)
+def test_console_font_families_come_from_font_face():
+    """Same rule as the workbench: a repeated family name is the same drift as a
+    repeated hex. @font-face is the one place a literal family may be written.
+
+    The console is a single self-contained file with no :root font tokens, so the
+    check here is weaker than the workbench's by necessity -- it asserts that every
+    family named anywhere is one the file also @font-face's, i.e. nothing is being
+    requested that is not self-hosted.
+    """
+    text = CONSOLE.read_text()
+    declared = set(
+        re.findall(r'@font-face\{font-family:"([^"]+)"', text.replace("\n", ""))
+    )
+    used = set(re.findall(r'font-family:\s*"([^"]+)"', text)) | set(
+        re.findall(r'font:\s*\d+\s+[\d.]+px(?:/[\d.]+)?\s+"([^"]+)"', text)
+    )
+    assert used <= declared, (
+        f"console uses families it does not self-host: {sorted(used - declared)}"
+    )

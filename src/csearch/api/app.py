@@ -264,6 +264,17 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="console.html not deployed")
         return HTMLResponse(_CONSOLE.read_text(encoding="utf-8"))
 
+    # The console's own assets -- currently the self-hosted webfonts it used to
+    # pull from fonts.googleapis.com. Mounted HERE, not inside the Django block
+    # below: the workbench mount is allowed to fail so that search keeps
+    # serving, and the shopper-facing console must not lose its typography
+    # because an admin surface could not start.
+    _API_STATIC = pathlib.Path(__file__).parent / "static"
+    if _API_STATIC.is_dir():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/static", StaticFiles(directory=_API_STATIC), name="api-static")
+
     _INSPECTOR = pathlib.Path(__file__).parent / "static" / "inspector.html"
 
     @app.get("/inspector", response_class=HTMLResponse)

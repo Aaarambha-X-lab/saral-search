@@ -4,10 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anvi · console</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
+/* Fonts are SELF-HOSTED. This file linked fonts.googleapis.com until 2026-08-18,
+   which meant the customer-facing console made three outbound requests to Google
+   on every load -- in a product whose positioning is that no data leaves the
+   customer's infrastructure, and which is sold into air-gapped installs. On VPS3
+   those requests already failed, so the console was silently rendering in
+   fallback faces. The workbench was fixed first and the console was missed
+   because the design-system test scanned only workbench.css; it now scans this
+   file too. @font-face is the ONE place a family name may be written literally. */
+@font-face{font-family:"DM Mono";font-weight:400;font-style:normal;font-display:swap;
+  src:url("/static/fonts/dm-mono-400.woff2") format("woff2")}
+@font-face{font-family:"DM Mono";font-weight:500;font-style:normal;font-display:swap;
+  src:url("/static/fonts/dm-mono-500.woff2") format("woff2")}
+@font-face{font-family:"Instrument Serif";font-weight:400;font-style:normal;font-display:swap;
+  src:url("/static/fonts/instrument-serif-400.woff2") format("woff2")}
+/* The wordmark sets font-style:italic on a serif. Without a real italic the
+   browser synthesises an oblique by shearing the upright, which on a display
+   serif is obvious. */
+@font-face{font-family:"Instrument Serif";font-weight:400;font-style:italic;font-display:swap;
+  src:url("/static/fonts/instrument-serif-400-italic.woff2") format("woff2")}
 /* ─── An instrument, not a storefront. ───────────────────────────────────
    This console exists to answer "why did I get this result", so diagnostics
    are not a hidden debug drawer: they sit on the right, always visible, at
