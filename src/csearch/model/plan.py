@@ -153,6 +153,28 @@ class Hit(BaseModel):
     score: float
     fields: dict[str, Any] = Field(default_factory=dict)
 
+    # Where this document came from, before fusion collapsed the branches into
+    # one `score`. Carried because an impression logged for LTR training needs
+    # them and they cannot be recovered afterwards: re-running the search hits a
+    # catalogue whose prices and rules have moved, and re-embedding history is
+    # out of reach at the measured 29.4 docs/s.
+    #
+    # 🔴 None, never 0.0. Zero is a real score and rank 0 would be a real rank,
+    # so a default would make "the vector branch scored this 0.0" and "the
+    # vector branch never returned this" indistinguishable -- and an LTR feature
+    # that conflates them teaches the model something false. The same reasoning
+    # as parent_rep_score above.
+    lexical_score: float | None = None
+    lexical_rank: int | None = None
+    vector_score: float | None = None
+    vector_rank: int | None = None
+
+    # The cross-encoder's score, set by RerankStage for the documents it
+    # actually scored. None means "never shown to the model" -- either beyond
+    # the rerank depth, or PINNED and deliberately held out. 0.0 would claim the
+    # model judged it worst, which is a different and false statement.
+    rerank_score: float | None = None
+
 
 class ResultSet(BaseModel):
     hits: list[Hit] = Field(default_factory=list)

@@ -131,6 +131,19 @@ class RetrieveStage:
             if ctx.input.query_vector:
                 results = self._fuse_with_vector_branch(ctx, plan, results)
 
+        # On the LEXICAL-ONLY path fuse() never runs, so nothing has stamped the
+        # branch provenance -- and `score` IS the lexical score there. Recording
+        # it as such matters: without this, every non-semantic deployment logs
+        # impressions whose lexical feature column is empty, and the gap is
+        # invisible until a model trains on it months later.
+        #
+        # Guarded on lexical_rank being unset so a fused result set (where the
+        # real per-branch values are already correct) is never overwritten.
+        for rank, hit in enumerate(results.hits, start=1):
+            if hit.lexical_rank is None and hit.lexical_score is None:
+                hit.lexical_score = hit.score
+                hit.lexical_rank = rank
+
         # A pin that comes back with nothing is otherwise SILENT. The indexed id
         # is `{tenant}!{site}!{variant_id or product_id}`, so as soon as a
         # product has variants the id in the index is the VARIANT's -- and a

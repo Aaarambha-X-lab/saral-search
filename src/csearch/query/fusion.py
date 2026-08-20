@@ -53,6 +53,19 @@ def fuse(lexical: ResultSet, vector: ResultSet, fusion: Fusion) -> ResultSet:
     fields = {h.doc_id: h.fields for h in vector.hits}
     fields.update({h.doc_id: h.fields for h in lexical.hits})
 
+    # Branch provenance, kept so an impression can record WHERE a document came
+    # from and not merely where it ended up. Read off the same hit lists the
+    # scoring above walked, so it cannot disagree with the fusion it describes.
+    #
+    # Absent from a branch means None, not zero -- see Hit for why that
+    # distinction is load-bearing rather than fussy.
+    lex_by_doc = {
+        h.doc_id: (rank, h.score) for rank, h in enumerate(lexical.hits, start=1)
+    }
+    vec_by_doc = {
+        h.doc_id: (rank, h.score) for rank, h in enumerate(vector.hits, start=1)
+    }
+
     # doc_id breaks score ties so the order is deterministic across requests.
     ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
 
@@ -73,7 +86,18 @@ def fuse(lexical: ResultSet, vector: ResultSet, fusion: Fusion) -> ResultSet:
     total = max(lexical.total, vector.total, len(scores))
 
     return ResultSet(
-        hits=[Hit(doc_id=d, score=s, fields=fields.get(d, {})) for d, s in ordered],
+        hits=[
+            Hit(
+                doc_id=d,
+                score=s,
+                fields=fields.get(d, {}),
+                lexical_rank=lex_by_doc.get(d, (None, None))[0],
+                lexical_score=lex_by_doc.get(d, (None, None))[1],
+                vector_rank=vec_by_doc.get(d, (None, None))[0],
+                vector_score=vec_by_doc.get(d, (None, None))[1],
+            )
+            for d, s in ordered
+        ],
         total=total,
         facets=lexical.facets,
     )

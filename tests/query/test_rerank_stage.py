@@ -163,3 +163,64 @@ def test_a_pool_AT_the_depth_does_not_warn():
     ctx = _ctx([str(i) for i in range(30)])
     RerankStage(FakeReranker({}), depth=25).run(ctx)
     assert "shallow_pool" not in ctx.diag.notes["rerank"]
+
+
+# ── the score itself is an LTR feature, so the stage must keep it ─────────────
+
+
+def test_the_stage_attaches_its_SCORE_to_each_document_it_scored():
+    """The cross-encoder score was being thrown away: the stage sorted by the
+    scores and then discarded them.
+
+    It is an LTR feature, and like the fusion branch signals it cannot be
+    recovered afterwards -- recomputing means re-running the cross-encoder over
+    historical impressions, 154ms per query on this box, against a catalogue
+    that has since moved.
+    """
+    ctx = _ctx(["a", "b", "c"])
+    RerankStage(FakeReranker({"a": 0.1, "b": 0.9, "c": 0.5})).run(ctx)
+
+    by_id = {h.doc_id: h for h in ctx.output.results.hits}
+    assert by_id["a"].rerank_score == 0.1
+    assert by_id["b"].rerank_score == 0.9
+    assert by_id["c"].rerank_score == 0.5
+
+
+def test_a_document_BEYOND_the_depth_has_no_rerank_score():
+    """Past `depth` the pool keeps its fusion order and was never shown to the
+    model. None says that honestly; 0.0 would claim the reranker judged it
+    worst, and an LTR feature cannot tell the two apart."""
+    ctx = _ctx(["a", "b", "c", "d", "e"])
+    RerankStage(FakeReranker({}), depth=2).run(ctx)
+
+    scored = [h for h in ctx.output.results.hits if h.rerank_score is not None]
+    assert len(scored) == 2
+
+
+def test_a_PINNED_document_is_never_given_a_rerank_score():
+    """Pins are held out of scoring entirely -- a model reordering a pin would
+    silently overrule a merchandiser. The absent score is the evidence that the
+    hold-out actually happened, and training must not learn from a rank a human
+    chose."""
+    ctx = _ctx(["a", "b", "c"], elevate=["c"])
+    RerankStage(FakeReranker({"a": 0.1, "b": 0.9, "c": 0.99})).run(ctx)
+
+    by_id = {h.doc_id: h for h in ctx.output.results.hits}
+    assert by_id["c"].rerank_score is None, "a pinned doc was scored by the model"
+    assert by_id["b"].rerank_score == 0.9
+
+
+def test_a_rerank_that_ERRORS_leaves_no_scores_behind():
+    """Degrading to the fusion order is correct, but it must not leave a partial
+    feature column -- half-scored impressions would train a model on a mixture
+    of two rankers without saying so."""
+
+    class Broken:
+        def score(self, *_a, **_k):
+            raise RuntimeError("model gone")
+
+    ctx = _ctx(["a", "b"])
+    RerankStage(Broken()).run(ctx)
+
+    assert all(h.rerank_score is None for h in ctx.output.results.hits)
+    assert "rerank_error" in ctx.diag.notes

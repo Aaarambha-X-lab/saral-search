@@ -69,6 +69,13 @@ class RerankStage:
             ctx.diag.notes["rerank_error"] = str(exc)
             return ctx
 
+        # Attach the score before sorting. It is an LTR feature and the stage
+        # used to discard it the moment it had finished ordering by it -- the
+        # cross-encoder is 154ms per query, so recomputing it over historical
+        # impressions is not an option.
+        for hit, score in zip(window, scores, strict=True):
+            hit.rerank_score = score
+
         ranked = [h for _, h in sorted(
             zip(scores, window, strict=True), key=lambda pair: -pair[0]
         )]
