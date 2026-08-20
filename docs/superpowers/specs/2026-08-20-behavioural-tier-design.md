@@ -311,3 +311,52 @@ never real PII in a fixture.
    what a customer buys.
 5. None of this is scheduled. There is no design partner yet, and Phase 0 is the
    only part that can start without one.
+
+---
+
+## §11 · Phase 0 — DONE, 2026-08-20
+
+Shipped in `12931fd`, `8039622`, `7763e99`, `ff0b80d`. **1418 tests pass** (from
+1353). Everything that cannot be retrofitted is in place; capture stays OFF.
+
+| | Proof |
+|---|---|
+| Subject ledger + crypto-shredding | 11 tests, incl. erasure after rotation for a shopper who never returned |
+| PII redaction on write | 14 tests, incl. **0 false positives over 26,416 real queries** |
+| Branch signals kept through fusion + rerank | 9 tests, ranking asserted UNCHANGED |
+| Impression capture, gated on `signals` | 13 tests, both halves of the gate |
+| Monthly partitions + retention | 7 tests, incl. a partition only PARTLY expired is KEPT |
+
+Verified end to end against a running server: gate off → 0 impressions with a
+`query_id` still issued; gate on → 1 row, query stored as `ceiling fan for
+[EMAIL]`, in partition `query_impressions_2026_08`.
+
+### Three things the implementation found that the design did not
+
+1. 🔴 **Bulk pepper re-keying cannot exist.** The first draft of the ledger test
+   asserted a `rekey_from()`. Re-keying means computing
+   `HMAC(new_pepper, tenant ‖ raw_id)`, and the ledger deliberately does not
+   store `raw_id`. The only moment the identifier is in hand is the next time
+   that shopper appears — so rotation is LAZY, the previous pepper stays
+   readable, and erasure tries both. §2.1 above was right about the mechanism
+   and silent about its cost.
+
+2. 🔴 **`fuse()` was discarding every feature LTR needs.** Not in any plan —
+   found by reading the code. The lexical and vector scores were collapsed into
+   one fused number and dropped, as was the cross-encoder's score. Had capture
+   shipped first, the first months of impressions would have had empty feature
+   columns and nobody would have known until a model underperformed.
+
+3. 🔴 **Partitioning broke retry-idempotency, and the test caught it.** A UNIQUE
+   index on a partitioned table must include the partition key, so uniqueness is
+   `(tenant_id, query_id, at)`. With `at` defaulted at write time a retry gets a
+   new timestamp, misses the conflict and inserts a second row — double-counting
+   every position. `at` is now REQUIRED and means the time of the SEARCH.
+
+### Still open after Phase 0
+
+* `events` itself is not partitioned — only `query_impressions`. Its
+  `purge_older_than` is DELETE-based and works; converting it is a follow-up.
+* No consent surface, no DSAR endpoint changes, no aggregate rollup. Those are
+  Phase 1 and need a design partner.
+* The volume thresholds in §4 remain unverified hypotheses.
