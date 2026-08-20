@@ -37,7 +37,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 1351 tests
+uv run pytest                 # 1418 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -189,6 +189,47 @@ capability/ what this deployment can do, produced by EXECUTING the system.
             CDN is an outbound request on every admin page load.
             ⚠️ DEBUG=False enables Django's cached template loader, so a template
             edit needs a server restart to show up.
+events/     behavioural capture. OFF in production (no CSEARCH_EVENT_PEPPER).
+            🔴 `subject_id` on an event is the LEDGER'S RANDOM UUID, not the
+            HMAC. It used to be the HMAC and that could not be repaired later:
+            rotating the pepper orphaned every row, so erasure found nothing and
+            REPORTED SUCCESS. events/ledger.py maps identifier -> random uuid,
+            keyed by HMAC(pepper, tenant‖raw) -- a bare SHA-256 would be
+            brute-forceable for an email or phone number, on the one table that
+            maps to a human. Erasure deletes the ledger row; the history becomes
+            permanently unlinkable (crypto-shredding).
+            ⚠️ Rotation is LAZY and cannot be otherwise: re-keying needs the raw
+            identifier, which is deliberately not stored, so a row is re-stamped
+            the next time that shopper appears. The previous pepper stays
+            readable and `forget()` erases under BOTH -- a shopper who never
+            returned after a rotation is still reachable by a DSAR.
+            🔴 events/impressions.py is what makes a click trainable. Before
+            2026-08-20 there was NO `query_id` in the codebase at all, so a click
+            was an isolated fact in a result set nobody could reconstruct. The
+            impression records the rendered doc_ids IN ORDER, each document's
+            features, the rules that fired, which docs were pinned, the model
+            version and the fallback flag -- none of it recoverable later.
+            Written from api/ (query/ is CORE, events/ is OPTIONAL) and ONLY
+            when `signals` is EFFECTIVE.
+            🔴 Its durability is NEITHER query_log's nor audit_log's: never
+            raises (a search must not fail for it) and never silent (a drop
+            corrupts a training pair, so `dropped` is counted and logged).
+            🔴 RANGE-partitioned by month; retention is DROP TABLE. A partitioned
+            parent with no matching child REJECTS the insert, so
+            ops/bin/partition-impressions.py must run from cron AHEAD of time.
+            NOT done on the write path: creating a partition is DDL and takes an
+            ACCESS EXCLUSIVE lock on the parent.
+            ⚠️ `Impression.at` is REQUIRED and is the SEARCH time, not the write
+            time. A UNIQUE index on a partitioned table must include the
+            partition key, so with a defaulted `at` a RETRY inserts a second row
+            and double-counts every position. Caught by the idempotency test.
+observe/    query telemetry + rate limiting + REDACTION. observe/redact.py runs
+            inside PostgresQueryLog.record() -- the only writer, so the rule
+            cannot be forgotten by the next caller -- and on WRITE, because
+            redacting on read leaves the raw value in the table. Measured: 0
+            false positives over the 26,416 real queries in the judged set.
+            ⚠️ Catches FORMATTED identifiers only. "jane smith montreal" is
+            indistinguishable from a brand and a place; retention carries that.
 workbench/  the merchandiser workbench. Django + Wagtail, MOUNTED INSIDE the FastAPI
             app at /workbench. An admin SHELL, not an ORM: pages and widgets stay
             pydantic in experience/, and the widget forms are GENERATED from
@@ -387,6 +428,13 @@ Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Ap
 ## Deliberately not built
 
 - **LTR** — needs real click traffic. A model trained on synthetic clicks is a model of nothing.
+  🟢 But the SUBSTRATE is built as of 2026-08-20 (Phase 0 of
+  `docs/superpowers/specs/2026-08-20-behavioural-tier-design.md`): query_id,
+  impressions with per-document features, crypto-shredding, redaction,
+  partitioned retention. 🔴 `fuse()` was discarding the lexical and vector
+  scores and RerankStage was discarding the cross-encoder's — the exact features
+  LTR needs — so an impression logged before that fix would have had empty
+  feature columns and nobody would have noticed until a model underperformed.
 - **Voice** — needs ASR; an external service and a privacy decision, not a search feature.
 - **Image search** — `image_vector` and the orchestrator are ready, so this is wiring plus a
   model. ⚠️ e5-small is text-only: a CLIP-class model produces a **different** vector space, so
