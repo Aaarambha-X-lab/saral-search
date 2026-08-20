@@ -101,6 +101,14 @@ class Event(BaseModel):
     # 1-based rank of the document when clicked. The whole point of collecting
     # clicks: position bias cannot be corrected without knowing the position.
     position: int | None = None
+    # Which SEARCH produced this interaction. The join key to query_impressions,
+    # and the reason a click is trainable at all -- without it the rendered set
+    # is unknown and the position above cannot be corrected for.
+    #
+    # Optional because not every interaction comes from a search: a click on a
+    # category page has no impression. Requiring it would either lose those
+    # events or tempt an integrator into inventing an id, which is worse.
+    query_id: str | None = None
 
     @model_validator(mode="after")
     def _must_carry_what_its_type_needs(self) -> "Event":

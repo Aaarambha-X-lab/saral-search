@@ -40,10 +40,15 @@ events = Table(
     Column("query", String, nullable=False, default=""),
     Column("doc_id", String, nullable=False, default=""),
     Column("position", Integer),
+    # Join key to query_impressions. See events/model.py for why it is
+    # nullable.
+    Column("query_id", String),
 )
 
 Index("ix_events_subject", events.c.tenant_id, events.c.subject_id)
 Index("ix_events_doc", events.c.tenant_id, events.c.doc_id, events.c.event_type)
+# The training extractor joins clicks to impressions on this.
+Index("ix_events_query", events.c.tenant_id, events.c.query_id)
 
 
 class PostgresEventStore:
@@ -51,6 +56,15 @@ class PostgresEventStore:
 
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
+
+    @property
+    def engine(self) -> Engine:
+        """Exposed so EventService can build a SubjectLedger over the SAME
+        database. Reaching through `_engine` would work and would also mean the
+        ledger could silently end up on a different connection from the events
+        it is supposed to key -- which no test would catch, because both would
+        be valid engines."""
+        return self._engine
 
     def record(self, event: Event) -> bool:
         """Append one event. Never raises.
@@ -72,6 +86,7 @@ class PostgresEventStore:
                         query=event.query,
                         doc_id=event.doc_id,
                         position=event.position,
+                        query_id=event.query_id,
                     )
                 )
             return True

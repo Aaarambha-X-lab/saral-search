@@ -77,23 +77,30 @@ def test_capture_is_OFF_without_a_pepper(store):
 # --- pseudonymisation --------------------------------------------------------
 
 
-def test_the_raw_identifier_is_NEVER_stored(svc, store):
-    """The single most important assertion in this file."""
+def test_the_raw_identifier_is_NEVER_stored(svc):
+    """The single most important assertion in this file.
+
+    Goes through the SERVICE rather than recomputing an id: since 2026-08-20 the
+    subject_id is the ledger's random uuid, not the HMAC, so a test that derives
+    the id itself is asserting against a scheme the code no longer uses.
+    """
     _capture(svc, raw_subject="alice@example.com")
-    rows = store.export_subject(
-        "acme", pseudonymise("alice@example.com", "acme", PEPPER)
-    )
+    rows = svc.export_subject("acme", "alice@example.com")
     assert len(rows) == 1
     assert "alice@example.com" not in str(rows)
 
 
-def test_the_same_person_maps_to_the_same_subject(svc, store):
+def test_the_same_person_maps_to_the_same_subject(svc):
     """Determinism is a REQUIREMENT: a DSAR names a person, and answering it
-    means recomputing their subject_id. A random per-session id would make
-    erasure impossible."""
+    means resolving them back to their subject. A random per-EVENT id would make
+    erasure impossible.
+
+    The uuid is random per SUBJECT and stable thereafter -- the ledger is what
+    holds that mapping, and it is the only thing that does.
+    """
     _capture(svc)
     _capture(svc, event_type=EventType.CLICK, doc_id="acme!US!S1", position=1)
-    assert len(store.export_subject("acme", pseudonymise("user-42", "acme", PEPPER))) == 2
+    assert len(svc.export_subject("acme", "user-42")) == 2
 
 
 def test_the_same_person_at_TWO_TENANTS_is_two_unrelated_subjects(svc):
@@ -164,7 +171,9 @@ def test_erasure_does_not_cross_TENANTS(svc, store):
     _capture(svc, raw_subject="user-42", tenant_id="acme")
     _capture(svc, raw_subject="user-42", tenant_id="rival")
     svc.erase_subject("acme", "user-42")
-    assert store.export_subject("rival", pseudonymise("user-42", "rival", PEPPER)) != []
+    # The rival tenant's copy of the same person is a DIFFERENT subject with a
+    # different ledger row, and erasing one must not touch the other.
+    assert svc.export_subject("rival", "user-42") != []
 
 
 def test_retention_purge_deletes_old_events(store, svc):
