@@ -75,9 +75,20 @@ def test_zero_result_queries_are_tenant_scoped(log):
 
 
 def test_the_window_excludes_older_queries(log):
+    """🔴 This was a TIME BOMB and it detonated on 2026-08-20.
+
+    It wrote "recent" at the frozen NOW (2026-08-13) but asked for the window
+    relative to the REAL clock. That passes for exactly seven days and then
+    fails forever, with a message about a query window that says nothing about
+    a calendar. Every sibling test in this file already used NOW on both sides;
+    this one mixed the two.
+
+    A test whose result depends on the date it is run on is not testing the
+    code. Both sides are frozen now.
+    """
     log.record(_record(query="ancient", result_count=0), at=NOW - timedelta(days=30))
     log.record(_record(query="recent", result_count=0), at=NOW)
-    rows = log.zero_result_queries("acme", since=datetime.now(UTC) - timedelta(days=7))
+    rows = log.zero_result_queries("acme", since=NOW - timedelta(days=7))
     assert [r["query"] for r in rows] == ["recent"]
 
 
