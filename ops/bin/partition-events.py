@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Provision and expire the monthly partitions of `query_impressions`.
+"""Provision and expire the monthly partitions of the behavioural tables.
+
+Both `query_impressions` and `events` -- they grow together and expire together.
 
 Run from cron, monthly:
 
     0 3 1 * *  /opt/saral-search/.venv/bin/python \
-               /opt/saral-search/ops/bin/partition-impressions.py --retain-days 90
+               /opt/saral-search/ops/bin/partition-events.py --retain-days 90
 
 🔴 A partitioned parent with NO child covering a row's timestamp REJECTS the
 insert. So this must run AHEAD of the months being written. `--months-ahead`
@@ -32,6 +34,7 @@ sys.path.insert(
 from sqlalchemy import create_engine  # noqa: E402
 
 from csearch.events.retention import (  # noqa: E402
+    PARTITIONED,
     drop_partitions_older_than,
     ensure_partitions,
     partition_names,
@@ -62,8 +65,9 @@ def main() -> int:
 
     engine = create_engine(args.dsn, future=True)
 
-    made = ensure_partitions(engine, months_ahead=args.months_ahead)
-    print(f"provisioned {len(made)} partition(s): {', '.join(made)}")
+    for table in PARTITIONED:
+        made = ensure_partitions(engine, months_ahead=args.months_ahead, table=table)
+        print(f"{table}: provisioned {len(made)} -- {', '.join(made)}")
 
     if args.retain_days is None:
         return 0
@@ -75,17 +79,20 @@ def main() -> int:
 
         cutoff = datetime.now(UTC) - timedelta(days=args.retain_days)
         print(f"cutoff: {cutoff.isoformat()}")
-        print("existing partitions:")
-        for name in partition_names(engine):
-            print(f"  {name}")
+        for table in PARTITIONED:
+            print(f"{table}: existing partitions")
+            for name in partition_names(engine, table=table):
+                print(f"  {name}")
         print("(dry run -- nothing dropped)")
         return 0
 
-    dropped = drop_partitions_older_than(engine, days=args.retain_days)
-    if dropped:
-        print(f"dropped {len(dropped)}: {', '.join(dropped)}")
-    else:
-        print("nothing to drop")
+    for table in PARTITIONED:
+        dropped = drop_partitions_older_than(
+            engine, days=args.retain_days, table=table
+        )
+        print(
+            f"{table}: dropped {len(dropped)} -- {', '.join(dropped) or 'nothing'}"
+        )
     return 0
 
 

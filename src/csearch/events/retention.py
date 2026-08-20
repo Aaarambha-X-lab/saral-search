@@ -25,7 +25,16 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Engine, text
 
-TABLE = "query_impressions"
+# The tables that carry behavioural data and expire together. Both are range
+# -partitioned by month for the same reason and on the same schedule.
+#
+# `events` was left un-partitioned through Phase 0 and retained by DELETE, which
+# is the slow instrument: scan, a tombstone per row, bloat, and the disk returns
+# whenever autovacuum gets to it. Two tables that grow together and expire
+# together should not differ in that.
+PARTITIONED = ("query_impressions", "events")
+
+DEFAULT_TABLE = "query_impressions"
 
 # Child names are built from integers we formatted ourselves, never from input.
 # The assertion below is a belt-and-braces guard: these strings are interpolated
@@ -33,8 +42,8 @@ TABLE = "query_impressions"
 _SAFE = re.compile(r"^[a-z0-9_]+$")
 
 
-def _child(year: int, month: int) -> str:
-    return f"{TABLE}_{year:04d}_{month:02d}"
+def _child(table: str, year: int, month: int) -> str:
+    return f"{table}_{year:04d}_{month:02d}"
 
 
 def _month_start(when: datetime) -> datetime:
@@ -50,7 +59,10 @@ def _next_month(when: datetime) -> datetime:
 
 
 def ensure_partitions(
-    engine: Engine, around: datetime | None = None, months_ahead: int = 3
+    engine: Engine,
+    around: datetime | None = None,
+    months_ahead: int = 3,
+    table: str = DEFAULT_TABLE,
 ) -> list[str]:
     """Create the monthly children covering `around` and the next `months_ahead`.
 
@@ -65,12 +77,12 @@ def ensure_partitions(
     with engine.begin() as conn:
         for _ in range(months_ahead + 1):
             end = _next_month(start)
-            name = _child(start.year, start.month)
-            assert _SAFE.match(name), name
+            name = _child(table, start.year, start.month)
+            assert _SAFE.match(name) and _SAFE.match(table), (name, table)
             conn.execute(
                 text(
                     f"CREATE TABLE IF NOT EXISTS {name} "
-                    f"PARTITION OF {TABLE} "
+                    f"PARTITION OF {table} "
                     f"FOR VALUES FROM ('{start.isoformat()}') "
                     f"TO ('{end.isoformat()}')"
                 )
@@ -80,7 +92,7 @@ def ensure_partitions(
     return made
 
 
-def partition_names(engine: Engine) -> list[str]:
+def partition_names(engine: Engine, table: str = DEFAULT_TABLE) -> list[str]:
     """Every child partition currently attached, oldest first."""
     with engine.connect() as conn:
         rows = conn.execute(
@@ -90,13 +102,16 @@ def partition_names(engine: Engine) -> list[str]:
                 "JOIN pg_class p ON p.oid = i.inhparent "
                 "WHERE p.relname = :parent ORDER BY c.relname"
             ),
-            {"parent": TABLE},
+            {"parent": table},
         ).scalars()
         return list(rows)
 
 
 def drop_partitions_older_than(
-    engine: Engine, days: int, now: datetime | None = None
+    engine: Engine,
+    days: int,
+    now: datetime | None = None,
+    table: str = DEFAULT_TABLE,
 ) -> list[str]:
     """Drop every partition whose whole range predates the cutoff.
 
@@ -108,8 +123,8 @@ def drop_partitions_older_than(
     cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     dropped = []
     with engine.begin() as conn:
-        for name in partition_names(engine):
-            match = re.fullmatch(rf"{TABLE}_(\d{{4}})_(\d{{2}})", name)
+        for name in partition_names(engine, table=table):
+            match = re.fullmatch(rf"{table}_(\d{{4}})_(\d{{2}})", name)
             if not match:
                 # A child nobody here created. Leaving it alone is the only safe
                 # thing to do: this function cannot know what its range is.

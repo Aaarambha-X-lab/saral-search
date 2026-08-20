@@ -18,7 +18,7 @@ time and event time are different facts and only one of them is about the
 shopper.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -71,7 +71,10 @@ def test_a_write_with_NO_partition_fails_LOUDLY_rather_than_silently(db, store):
     look exactly like a successful search that happened to log nothing.
     """
     ensure_partitions(db, around=JAN, months_ahead=1)
-    far_future = JAN + timedelta(days=900)
+    # Far enough out that the conftest's wide provisioning window cannot cover
+    # it. Asserting "no partition exists" against a fixture that provisions
+    # several years is otherwise a test of the fixture, not of the store.
+    far_future = datetime(2099, 6, 15, tzinfo=UTC)
 
     before = store.dropped
     assert store.record(_imp(far_future, "orphan")) is False
@@ -113,7 +116,11 @@ def test_a_partition_only_PARTLY_outside_the_window_is_KEPT(db, store):
     ensure_partitions(db, around=JAN, months_ahead=2)
     store.record(_imp(JAN, "jan"))
 
-    assert drop_partitions_older_than(db, days=30, now=FEB) == []
+    # Name the partition rather than assert the whole list is empty: the
+    # conftest provisions a wide window, so other months are legitimately
+    # expired and dropping THOSE is correct.
+    dropped = drop_partitions_older_than(db, days=30, now=FEB)
+    assert "query_impressions_2026_01" not in dropped
     assert store.count("acme") == 1
 
 
@@ -121,7 +128,9 @@ def test_dropping_never_removes_a_partition_that_is_still_IN_WINDOW(db):
     """The expensive mistake. A retention job that is one month too eager
     destroys training data that cannot be regenerated, and reports success."""
     ensure_partitions(db, around=JAN, months_ahead=2)
-    assert drop_partitions_older_than(db, days=365, now=FEB) == []
+    dropped = drop_partitions_older_than(db, days=365, now=FEB)
+    assert "query_impressions_2026_01" not in dropped
+    assert "query_impressions_2026_02" not in dropped
 
 
 def test_a_retried_write_does_not_duplicate_across_the_partition_key(db, store):

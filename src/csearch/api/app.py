@@ -105,7 +105,7 @@ HEALTH_OPTIONAL_TABLES = frozenset(
      # ⚠️ It is RANGE-partitioned, so "the table exists" is not the same as "a
      # partition exists for today". A missing partition makes every capture fail
      # while /health stays green; the impression store counts those drops
-     # instead. See ops/bin/partition-impressions.py.
+     # instead. See ops/bin/partition-events.py.
      "query_impressions",
      # attribute_type_ledger is read by the FEED, not by any query stage, and
      # _resolve_types is fail-soft.

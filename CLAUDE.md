@@ -216,7 +216,7 @@ events/     behavioural capture. OFF in production (no CSEARCH_EVENT_PEPPER).
             corrupts a training pair, so `dropped` is counted and logged).
             🔴 RANGE-partitioned by month; retention is DROP TABLE. A partitioned
             parent with no matching child REJECTS the insert, so
-            ops/bin/partition-impressions.py must run from cron AHEAD of time.
+            ops/bin/partition-events.py must run from cron AHEAD of time.
             NOT done on the write path: creating a partition is DDL and takes an
             ACCESS EXCLUSIVE lock on the parent.
             ⚠️ `Impression.at` is REQUIRED and is the SEARCH time, not the write

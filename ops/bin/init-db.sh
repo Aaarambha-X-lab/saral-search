@@ -45,8 +45,11 @@ metadata.create_all(engine)
 # record no impressions at all. Idempotent; also belongs in a monthly cron.
 from csearch.events.retention import ensure_partitions  # noqa: E402
 
-made = ensure_partitions(engine, months_ahead=3)
-print("impression partitions:", ", ".join(made))
+from csearch.events.retention import PARTITIONED  # noqa: E402
+
+for _table in PARTITIONED:
+    made = ensure_partitions(engine, months_ahead=3, table=_table)
+    print(f"{_table} partitions:", ", ".join(made))
 
 present = set(inspect(engine).get_table_names())
 expected = set(metadata.tables)

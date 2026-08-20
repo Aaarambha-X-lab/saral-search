@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
@@ -15,6 +16,8 @@ from sqlalchemy import (
 
 from csearch.events.model import Event
 from csearch.fragments.schema import metadata
+
+_log = logging.getLogger(__name__)
 
 # Postgres ONLY. Behavioural events are never projected into Solr, and that is a
 # design constraint rather than an omission:
@@ -36,13 +39,34 @@ events = Table(
     # both lookups by it, and a DSAR has a legal clock on it.
     Column("subject_id", String, nullable=False),
     Column("event_type", String, nullable=False),
-    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # 🔴 Part of the PRIMARY KEY, because a partitioned table requires the
+    # partition key to be in every unique constraint. `id` alone is not unique
+    # across partitions.
+    Column(
+        "at",
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        primary_key=True,
+    ),
     Column("query", String, nullable=False, default=""),
     Column("doc_id", String, nullable=False, default=""),
     Column("position", Integer),
     # Join key to query_impressions. See events/model.py for why it is
     # nullable.
     Column("query_id", String),
+    # RANGE-partitioned by month so retention is DROP TABLE rather than DELETE,
+    # matching query_impressions -- the two grow together and expire together.
+    #
+    # 🔴 Free to do only because capture has never run in production.
+    # Partitioning a populated table is a full rewrite under an ACCESS EXCLUSIVE
+    # lock; partitioning an empty one is one DDL statement.
+    #
+    # ⚠️ A partitioned parent with no matching child REJECTS the insert, and
+    # record() swallows the failure by design (telemetry must not fail a
+    # shopper's interaction). So a missing partition here is SILENT -- run
+    # ops/bin/partition-impressions.py ahead of time.
+    postgresql_partition_by="RANGE (at)",
 )
 
 Index("ix_events_subject", events.c.tenant_id, events.c.subject_id)
@@ -56,6 +80,13 @@ class PostgresEventStore:
 
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
+        # 🔴 Counted, not merely swallowed. record() must not fail a shopper's
+        # interaction, but since `events` became partitioned the most likely
+        # failure is a MISSING PARTITION -- and that loses every event for the
+        # month, silently, while search looks perfectly healthy. The impression
+        # store already counted its drops; leaving this one silent would mean
+        # the two halves of the same data set fail differently.
+        self.dropped = 0
 
     @property
     def engine(self) -> Engine:
@@ -91,6 +122,15 @@ class PostgresEventStore:
                 )
             return True
         except Exception:
+            self.dropped += 1
+            _log.error(
+                "event dropped for tenant=%s type=%s; if this is a partition "
+                "miss, every event this month is being lost (dropped=%d)",
+                event.tenant_id,
+                event.event_type,
+                self.dropped,
+                exc_info=True,
+            )
             return False
 
     # --- subject rights ------------------------------------------------------

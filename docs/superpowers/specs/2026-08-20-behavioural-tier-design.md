@@ -163,11 +163,28 @@ ours.** It is recorded as hypotheses to test, not as facts to design around.
 | Co-occurrence recs | 30–50 co-purchases/pair | <10 — indistinguishable from co-browsing noise |
 | LTR | 1,000 debiased clicks per head-query cluster | <100 — naive click reranking is **worse than the cross-encoder** |
 
-Two claims are cheap to verify locally and must be verified before the
-architecture depends on them:
+🟢 **Two of them are no longer hypotheses.** Measured 2026-08-20 on VPS3 itself
+— the real 4-core, no-GPU target, not a laptop — with `tools/measure_ltr_claims.py`
+over 500,000 rows shaped like our impressions (10,000 queries x 50 documents,
+7 features):
 
-- LightGBM on 500k interaction rows in <20s on 4 cores
-- ONNX scoring of 50 documents in ~1.8ms
+| Claim | Claimed | **Measured** | |
+|---|---|---|---|
+| LightGBM training, 100 rounds | < 20 s | **4.4 s** | 4.5x headroom |
+| Peak RSS while training | < 500 MB | **184 MB** | |
+| ONNX scoring, 50 docs, 15 trees | ~1.8 ms | **0.013 ms** p50 | ~138x faster |
+
+So the latency argument holds with room to spare: replacing the 154ms
+cross-encoder with a tabular model on head queries costs microseconds, not
+milliseconds, and nightly training is minutes rather than hours.
+
+⚠️ Synthetic feature distributions, not real traffic — the SHAPE is right
+(unbounded skewed bm25, bounded cosine, tiny CTR/CVR) but the numbers are drawn,
+not observed. What this establishes is that the compute envelope is not a
+constraint; it says nothing about whether the model will be any good.
+
+⚠️ `ru_maxrss` is KILOBYTES on Linux and BYTES on macOS. The first run reported
+"0 MB" and nearly went into this table as a measurement.
 
 ### Position bias, which is why "count the clicks" fails
 
@@ -360,3 +377,31 @@ Verified end to end against a running server: gate off → 0 impressions with a
 * No consent surface, no DSAR endpoint changes, no aggregate rollup. Those are
   Phase 1 and need a design partner.
 * The volume thresholds in §4 remain unverified hypotheses.
+
+---
+
+## §12 · After Phase 0 — `events` partitioned, claims measured (2026-08-20)
+
+**`events` is now range-partitioned too.** It was left out of Phase 0 and
+retained by DELETE, which is the slow instrument. The two behavioural tables
+grow together and expire together, so having one O(1) and the other O(rows) was
+a difference with nothing behind it. `ops/bin/partition-events.py` provisions and
+expires both.
+
+🔴 **Free only because capture has never run.** Partitioning a populated table
+is a full rewrite under an ACCESS EXCLUSIVE lock. Partitioning an empty one is
+one DDL statement. This window closes the day a design partner signs.
+
+🔴 **`PostgresEventStore.record()` now COUNTS its drops.** It always swallowed
+failures — correctly, since telemetry must not fail a shopper's interaction —
+but once the table is partitioned the most likely failure is a MISSING
+PARTITION, which loses every event for a month while search looks perfectly
+healthy. The impression store already counted; leaving this one silent would
+have meant the two halves of one data set failing differently.
+
+⚠️ Trap #12 (the `db` fixture only creates tables whose schema module was
+imported) fired for the THIRD time in this work. `query_impressions` existed
+only because some test module happened to import it. Both new modules are now in
+the fixture's import block.
+
+**1423 tests pass.**

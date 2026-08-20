@@ -46,6 +46,7 @@ def db(engine):
     import csearch.audit.schema  # noqa: F401 -- registers `audit_log`
     import csearch.auth.schema  # noqa: F401 -- registers `api_keys`
     import csearch.capability.schema  # noqa: F401 -- registers `tenant_capability`
+    import csearch.events.impressions  # noqa: F401 -- registers `query_impressions`
     import csearch.events.ledger  # noqa: F401 -- registers `subject_ledger`
     import csearch.events.store  # noqa: F401 -- registers `events`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
@@ -65,11 +66,18 @@ def db(engine):
     # found" -- and any OTHER test that happens to run a search would silently
     # log nothing. Same call ops/bin/init-db.sh makes, for the same reason.
     #
-    # Wide window: tests use fixed dates in 2026 as well as the real clock.
-    from csearch.events.retention import ensure_partitions
+    # WIDE window on purpose: tests use fixed dates in 2026, and retention tests
+    # write rows 400 days in the past against the real clock. A row with no
+    # covering partition is REJECTED, and both stores swallow that into a
+    # counter -- so too narrow a window here shows up as a retention test that
+    # purges 0 rows, which reads like a broken purge.
+    from csearch.events.retention import PARTITIONED, ensure_partitions
 
-    ensure_partitions(engine, around=datetime(2026, 1, 1, tzinfo=UTC), months_ahead=24)
-    ensure_partitions(engine, months_ahead=3)
+    for _table in PARTITIONED:
+        ensure_partitions(
+            engine, around=datetime(2025, 1, 1, tzinfo=UTC), months_ahead=48, table=_table
+        )
+        ensure_partitions(engine, months_ahead=3, table=_table)
 
     yield engine
     metadata.drop_all(engine)

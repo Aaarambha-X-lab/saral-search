@@ -36,7 +36,7 @@ NO_CALLER_EXPECTED = {
     # in the uvicorn invocation, so no Python file imports them.
     "urls",
     "asgi",
-    # Reached from ops/, not from src/: ops/bin/partition-impressions.py runs it
+    # Reached from ops/, not from src/: ops/bin/partition-events.py runs it
     # from cron and ops/bin/init-db.sh calls it after create_all.
     #
     # 🔴 It must NOT be reachable from the request path. Creating a partition is
