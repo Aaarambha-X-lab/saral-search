@@ -1,4 +1,5 @@
 import os
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -45,6 +46,7 @@ def db(engine):
     import csearch.audit.schema  # noqa: F401 -- registers `audit_log`
     import csearch.auth.schema  # noqa: F401 -- registers `api_keys`
     import csearch.capability.schema  # noqa: F401 -- registers `tenant_capability`
+    import csearch.events.ledger  # noqa: F401 -- registers `subject_ledger`
     import csearch.events.store  # noqa: F401 -- registers `events`
     import csearch.experience.schema  # noqa: F401 -- registers `pages`
     import csearch.feed.schema  # noqa: F401 -- registers fast_lane_watermarks + bundle_dependencies
@@ -56,6 +58,19 @@ def db(engine):
 
     metadata.drop_all(engine)
     metadata.create_all(engine)
+
+    # `query_impressions` is RANGE-partitioned, and a partitioned parent with no
+    # matching child REJECTS every insert. create_all makes the parent only, so
+    # without this the impression tests fail with "no partition of relation
+    # found" -- and any OTHER test that happens to run a search would silently
+    # log nothing. Same call ops/bin/init-db.sh makes, for the same reason.
+    #
+    # Wide window: tests use fixed dates in 2026 as well as the real clock.
+    from csearch.events.retention import ensure_partitions
+
+    ensure_partitions(engine, around=datetime(2026, 1, 1, tzinfo=UTC), months_ahead=24)
+    ensure_partitions(engine, months_ahead=3)
+
     yield engine
     metadata.drop_all(engine)
 

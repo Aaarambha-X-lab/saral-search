@@ -36,6 +36,14 @@ NO_CALLER_EXPECTED = {
     # in the uvicorn invocation, so no Python file imports them.
     "urls",
     "asgi",
+    # Reached from ops/, not from src/: ops/bin/partition-impressions.py runs it
+    # from cron and ops/bin/init-db.sh calls it after create_all.
+    #
+    # 🔴 It must NOT be reachable from the request path. Creating a partition is
+    # DDL and takes an ACCESS EXCLUSIVE lock on the parent, blocking every
+    # concurrent insert -- a shopper's search must never be the thing that does
+    # that. So "no importer in src/" is the CORRECT state here, not an oversight.
+    "retention",
 }
 
 

@@ -1,6 +1,8 @@
 import logging
 import pathlib
 import time
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
@@ -36,6 +38,7 @@ from csearch.capability import attest
 from csearch.capability.contract import query_modes_for
 from csearch.capability.declare import CAPABILITIES, SKELETON
 from csearch.capability.resolve import PipelineKey
+from csearch.events.impressions import Impression, ScoredDoc
 from csearch.events.model import Consent, EventType
 from csearch.experience.model import Page
 from csearch.experience.registry import default_registry
@@ -88,6 +91,22 @@ HEALTH_OPTIONAL_TABLES = frozenset(
     {"orphan_fragments", "audit_log", "query_log", "events", "attribute_registry",
      "fast_lane_watermarks", "bundle_dependencies",
      "tenant_capability", "tenant_privacy_ack",
+     # subject_ledger is the identifier -> subject-uuid map behind behavioural
+     # capture, which is OFF without a pepper. Optional for the same reason
+     # `events` is: a deployment that never enabled `signals` has no rows here
+     # and search is entirely unaffected.
+     # ⚠️ If capture IS on, this table is load-bearing for erasure -- losing it
+     # would leave events that no DSAR could ever locate. That is a backup
+     # concern rather than a /health one, and docs/PRIVACY.md carries it.
+     "subject_ledger",
+     # query_impressions is written only when the `signals` capability is
+     # effective, and no query stage reads it -- a training extractor does,
+     # offline. Its absence cannot silence a search.
+     # ⚠️ It is RANGE-partitioned, so "the table exists" is not the same as "a
+     # partition exists for today". A missing partition makes every capture fail
+     # while /health stays green; the impression store counts those drops
+     # instead. See ops/bin/partition-impressions.py.
+     "query_impressions",
      # attribute_type_ledger is read by the FEED, not by any query stage, and
      # _resolve_types is fail-soft.
      # ⚠️ But the fallback is SILENT and it restores the pre-2026-08-18 behaviour:
@@ -246,6 +265,22 @@ def _git_commit() -> str:
         return "unknown"
 
 
+def _model_version(resolution) -> str:
+    """A stable name for the ranker that produced a result set.
+
+    Derived from the EFFECTIVE capabilities rather than hand-written, so it
+    cannot drift from what actually ran: a deployment that turns reranking on
+    starts labelling its impressions differently on the same request, with no
+    second place to remember to update.
+    """
+    parts = ["rrf"]
+    if "semantic" in resolution.effective:
+        parts.append("semantic")
+    if "rerank" in resolution.effective:
+        parts.append("rerank")
+    return "+".join(parts)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Anvi", version="0.1.0")
 
@@ -378,6 +413,10 @@ def create_app() -> FastAPI:
         if req.semantic and svc.embedder is not None:
             ctx.input.query_vector = svc.embedder.embed_query(req.q)
 
+        # Minted before anything else so the identifier the client is handed and
+        # the identifier written to the impression are the same value by
+        # construction, not by two call sites agreeing.
+        query_id = uuid.uuid4().hex
         _key = PipelineKey(who.tenant_id)
         _res = svc.capabilities(_key)
         started = time.monotonic()
@@ -404,7 +443,54 @@ def create_app() -> FastAPI:
             )
         )
 
+        # ── behavioural capture ───────────────────────────────────────────
+        # Written HERE, at the composition root, for the same reason query_log
+        # is: `query/` is CORE and `events/` is an OPTIONAL capability, so the
+        # pipeline is not allowed to know this table exists. api/ is the one
+        # module permitted to know about both.
+        #
+        # 🔴 Gated on `signals` being EFFECTIVE, which means it survived the
+        # deployment, tenant, runtime AND privacy gates -- so a tenant who never
+        # bought behavioural capture, or whose DPIA was never acknowledged,
+        # leaves no trace at all.
+        if "signals" in _res.effective:
+            pinned = set(out.plan.elevate_ids) if out.plan else set()
+            svc.impressions.record(
+                Impression(
+                    query_id=query_id,
+                    # The search's own time. Part of the uniqueness key, so it
+                    # must not be re-derived at write time.
+                    at=datetime.now(UTC),
+                    tenant_id=who.tenant_id,
+                    site_id=req.site_id,
+                    query=req.q,
+                    match_mode=str(notes.get("match_mode", req.match_mode or "")),
+                    fell_back=bool(notes.get("match_fallback")),
+                    page=req.start // req.rows if req.rows else 0,
+                    rows=req.rows,
+                    # Which ranker produced this. Two rankers' impressions in one
+                    # training set is a silent mixture fit to neither.
+                    model_version=_model_version(_res),
+                    rules_applied=tuple(out.diag.rules_fired),
+                    docs=tuple(
+                        ScoredDoc(
+                            doc_id=h.doc_id,
+                            position=i,
+                            score=h.score,
+                            lexical_score=h.lexical_score,
+                            lexical_rank=h.lexical_rank,
+                            vector_score=h.vector_score,
+                            vector_rank=h.vector_rank,
+                            rerank_score=h.rerank_score,
+                            pinned=h.doc_id in pinned,
+                        )
+                        for i, h in enumerate(results.hits if results else [], start=1)
+                    ),
+                )
+            )
+
         return SearchResponse(
+            query_id=query_id,
             total=results.total if results else 0,
             layout=out.output.layout,
             refinements=[r.model_dump() for r in out.output.refinements],

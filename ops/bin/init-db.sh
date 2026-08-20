@@ -33,9 +33,20 @@ import csearch.rules.schema  # noqa: F401  -- registers rules + synonyms on `met
 import csearch.experience.schema  # noqa: F401  -- registers pages on the same `metadata`
 import csearch.capability.schema  # noqa: F401  -- registers tenant_capability + tenant_privacy_ack
 import csearch.registry.type_schema  # noqa: F401 -- registers `attribute_type_ledger`
+import csearch.events.ledger  # noqa: F401  -- registers subject_ledger
+import csearch.events.impressions  # noqa: F401  -- registers query_impressions
 
 engine = create_engine(sys.argv[1], future=True)
 metadata.create_all(engine)
+
+# query_impressions is RANGE-partitioned by month. create_all builds the PARENT
+# only, and a partitioned parent with no matching child rejects every insert --
+# so a deployment that skipped this would serve searches normally and silently
+# record no impressions at all. Idempotent; also belongs in a monthly cron.
+from csearch.events.retention import ensure_partitions  # noqa: E402
+
+made = ensure_partitions(engine, months_ahead=3)
+print("impression partitions:", ", ".join(made))
 
 present = set(inspect(engine).get_table_names())
 expected = set(metadata.tables)

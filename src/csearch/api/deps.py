@@ -17,6 +17,7 @@ from csearch.capability.resolve import resolve as resolve_capabilities
 # registers tenant_capability on the shared MetaData. A lazy import leaves the
 # table unregistered at start-up -- trap #12, which this repo has paid for once.
 from csearch.capability.store import TenantCapabilityStore
+from csearch.events.impressions import PostgresImpressionStore
 from csearch.events.service import EventService
 from csearch.events.store import PostgresEventStore
 from csearch.experience.registry import default_registry
@@ -114,6 +115,10 @@ class Services:
         self.events = EventService(
             PostgresEventStore(self.engine), pepper=self.settings.event_pepper
         )
+        # NEITHER telemetry nor audit -- see events/impressions.py. Constructed
+        # unconditionally; whether anything is WRITTEN is decided per request by
+        # the `signals` capability, not by whether the store exists.
+        self.impressions = PostgresImpressionStore(self.engine)
         self.rate_limiter = RateLimiter(
             default_per_minute=self.settings.rate_limit_per_minute
         )

@@ -52,6 +52,12 @@ class SearchRequest(BaseModel):
 
 
 class SearchResponse(BaseModel):
+    # The join key a storefront attaches to click events, so a click can be tied
+    # back to the result set that produced it. Issued for EVERY search, even when
+    # behavioural capture is off: if it appeared only once a capability were
+    # enabled, an integrator would wire it during a pilot and find it missing in
+    # production. What is gated is the IMPRESSION ROW, not the identifier.
+    query_id: str
     total: int
     layout: list[dict[str, Any]]
     refinements: list[dict[str, Any]] = Field(default_factory=list)
