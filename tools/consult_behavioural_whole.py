@@ -6,8 +6,12 @@ SEQUENCING and the shared substrate get decided first, then one consult per
 feature for detailed tasks. Doing the per-feature ones first would produce four
 plans that each assume they go first.
 """
-import sys, pathlib
+import pathlib
+import sys
+
+# The consult modules sit beside this file, not on the package path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
 from consult_context import CONTEXT
 from consult_gemini import consult
 

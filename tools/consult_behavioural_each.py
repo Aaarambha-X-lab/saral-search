@@ -8,8 +8,12 @@ that each re-choose the sequencing produce four plans that cannot be merged.
 Run:  uv run python tools/consult_behavioural_each.py [analytics|recs|ltr|personalization]
       (no argument = all four, in order)
 """
-import sys, pathlib
+import pathlib
+import sys
+
+# The consult modules sit beside this file, not on the package path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
 from consult_context import CONTEXT
 from consult_gemini import consult
 
