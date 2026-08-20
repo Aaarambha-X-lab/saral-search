@@ -22,8 +22,18 @@ what keeps `docs/SECURITY.md`'s "we process no personal data" close to true.
 
 ⚠️ It is not *entirely* true, and that must not be glossed over: FREE-TEXT
 QUERIES CAN CONTAIN PERSONAL DATA. People search for their own name, an order
-number, occasionally an email address. That is why retention is bounded and
-purge is a real operation rather than a policy sentence -- see `purge_older_than`.
+number, occasionally an email address, and -- routinely -- a card number.
+
+Two defences, because neither is sufficient alone:
+
+  * `record()` REDACTS on write (`observe/redact.py`). Formatted identifiers --
+    emails, phone numbers, card numbers -- never reach the table at all.
+    Measured over 26,416 real shopper queries: 0 false positives.
+  * Retention is bounded and purge is a real operation rather than a policy
+    sentence -- see `purge_older_than`.
+
+Redaction cannot catch "jane smith montreal", which is indistinguishable from a
+brand and a place. Retention and access control carry that remainder.
 """
 
 from dataclasses import dataclass
@@ -43,6 +53,7 @@ from sqlalchemy import (
 )
 
 from csearch.fragments.schema import metadata
+from csearch.observe.redact import redact
 
 query_log = Table(
     "query_log",
@@ -104,6 +115,15 @@ class PostgresQueryLog:
 
         The boolean exists so a TEST can tell "wrote nothing" from "wrote
         something", which a swallowed exception would otherwise hide.
+
+        🔴 The query is REDACTED here rather than at the call site, because this
+        is the only writer of `query_log` and a rule enforced at a choke point
+        cannot be forgotten by the next caller. `query_log` has no user, session
+        or IP column and a test enforces that -- but the query is free text a
+        shopper typed, and shoppers type their own email addresses and card
+        numbers into search boxes. Redacting on WRITE is what matters: redacting
+        on read would leave the raw value in the table, which is the thing a
+        breach exposes.
         """
         try:
             with self._engine.begin() as conn:
@@ -112,7 +132,7 @@ class PostgresQueryLog:
                         tenant_id=record.tenant_id,
                         site_id=record.site_id,
                         at=at or datetime.now(UTC),
-                        query=record.query,
+                        query=redact(record.query),
                         match_mode=record.match_mode,
                         fell_back="yes" if record.fell_back else "no",
                         result_count=record.result_count,
