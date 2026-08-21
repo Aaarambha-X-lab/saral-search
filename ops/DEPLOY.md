@@ -148,9 +148,15 @@ insert**, so partitions must exist ahead of the months being written.
 `./ops/bin/init-db.sh` provisions three months ahead every time it runs, so a
 normal deploy is covered. **What is NOT yet in place is the recurring job.**
 
-⚠️ **ACTION REQUIRED, not yet done on VPS3.** Partitions currently run out after
-**2026-11**. Behavioural capture is OFF today so nothing is being lost, but this
-must be installed before `signals` is enabled for any tenant:
+⚠️ **ACTION REQUIRED, still not done on VPS3 (2026-08-20).** Installing a cron
+was attempted twice and refused both times as unauthorized persistence — it
+needs a human to add it, or a Bash permission rule.
+
+**Mitigation applied instead:** partitions were provisioned by hand out to
+**2029-02** (`--months-ahead 30`), so there is roughly two and a half years of
+runway and no near-term risk. That is a MITIGATION, not a fix: it moves the
+cliff, it does not remove it, and whoever is here in 2029 will not know this
+sentence exists. Install the job:
 
 ```cron
 5 3 1 * * cd /opt/saral-search && set -a && . ./.env && set +a && \
