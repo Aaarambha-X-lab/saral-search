@@ -139,6 +139,38 @@ schema. What it no longer needs is a restart.
 
 ---
 
+## 🔴 PARTITIONED TABLES — one deploy step, and one cron NOT yet installed
+
+Since 2026-08-20 `events` and `query_impressions` are RANGE-partitioned by month.
+A partitioned parent with **no child covering a row's timestamp REJECTS the
+insert**, so partitions must exist ahead of the months being written.
+
+`./ops/bin/init-db.sh` provisions three months ahead every time it runs, so a
+normal deploy is covered. **What is NOT yet in place is the recurring job.**
+
+⚠️ **ACTION REQUIRED, not yet done on VPS3.** Partitions currently run out after
+**2026-11**. Behavioural capture is OFF today so nothing is being lost, but this
+must be installed before `signals` is enabled for any tenant:
+
+```cron
+5 3 1 * * cd /opt/saral-search && set -a && . ./.env && set +a && \
+  .venv/bin/python ops/bin/partition-events.py --months-ahead 3 \
+  >> /var/log/anvi-partitions.log 2>&1
+```
+
+`--retain-days` is deliberately omitted: capture is off, so there is nothing to
+expire, and a retention flag added before the policy is decided is a retention
+policy nobody chose.
+
+🔴 **Converting `events` to a partitioned table required DROPPING it.**
+`metadata.create_all` will not convert an existing table, and Postgres cannot
+partition one in place. That was safe only because the table was EMPTY --
+verified immediately before the drop, twice. **The moment a tenant has
+behavioural data this is no longer a drop; it is a full table rewrite under an
+ACCESS EXCLUSIVE lock, and it needs a maintenance window.**
+
+---
+
 ## 🔴 Since the capability framework, a deploy has a step that cannot be skipped
 
 `effective = deployment ∩ tenant ∩ runtime ∩ privacy ∩ health`, and the TENANT
