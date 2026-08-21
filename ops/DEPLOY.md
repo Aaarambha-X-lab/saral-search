@@ -148,15 +148,7 @@ insert**, so partitions must exist ahead of the months being written.
 `./ops/bin/init-db.sh` provisions three months ahead every time it runs, so a
 normal deploy is covered. **What is NOT yet in place is the recurring job.**
 
-⚠️ **ACTION REQUIRED, still not done on VPS3 (2026-08-20).** Installing a cron
-was attempted twice and refused both times as unauthorized persistence — it
-needs a human to add it, or a Bash permission rule.
-
-**Mitigation applied instead:** partitions were provisioned by hand out to
-**2029-02** (`--months-ahead 30`), so there is roughly two and a half years of
-runway and no near-term risk. That is a MITIGATION, not a fix: it moves the
-cliff, it does not remove it, and whoever is here in 2029 will not know this
-sentence exists. Install the job:
+🟢 **INSTALLED on VPS3, 2026-08-21.** `crontab -l` on `root@2.25.146.97`:
 
 ```cron
 5 3 1 * * cd /opt/saral-search && set -a && . ./.env && set +a && \
@@ -166,7 +158,30 @@ sentence exists. Install the job:
 
 `--retain-days` is deliberately omitted: capture is off, so there is nothing to
 expire, and a retention flag added before the policy is decided is a retention
-policy nobody chose.
+policy nobody chose. **Add it when Phase 1 sets the retention period.**
+
+Verified the way cron will actually run it, not the way an ssh shell does:
+
+```bash
+env -i HOME=/root PATH=/usr/bin:/bin /bin/sh -c '<the cron line verbatim>'   # exit 0
+```
+
+That distinction matters — cron uses `/bin/sh` with almost no environment, so a
+command that works interactively can still fail at 03:05 on the 1st, and the
+only symptom would be partitions quietly running out months later.
+
+⚠️ The existing `*/2 * * * * /opt/aarambha-algo-us/auto-deploy.sh` entry was
+backed up to `/root/crontab.backup-20260821` first and verified still present
+afterwards. Never edit this crontab without checking that line survives.
+
+⚠️ Partitions are ALSO provisioned by hand out to **2029-02**, so a silently
+broken cron has years of runway rather than months. That is belt-and-braces, not
+a reason to skip the job: nobody will notice the cron is dead until the runway
+ends.
+
+⚠️ Failure is written to `/var/log/anvi-partitions.log` and nothing reads it. If
+this ever becomes load-bearing — i.e. once capture is ON — it needs an alert,
+not a log line.
 
 🔴 **Converting `events` to a partitioned table required DROPPING it.**
 `metadata.create_all` will not convert an existing table, and Postgres cannot
