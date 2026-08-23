@@ -37,7 +37,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 1418 tests
+uv run pytest                 # 1436 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -439,6 +439,63 @@ Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Ap
 - **Image search** — `image_vector` and the orchestrator are ready, so this is wiring plus a
   model. ⚠️ e5-small is text-only: a CLIP-class model produces a **different** vector space, so
   `image_vector` cannot be compared against `text_vector` without a shared encoder.
+
+## 🔴 IDENTIFIER SEARCH — four indexed fields nobody was searching
+
+Until 2026-08-23 a shopper pasting a part number got **nothing**. `sku`,
+`product_id`, `mpn` and `gtin` are all indexed (`type="string"`) and populated,
+and the lexical strategy queried only `title_en^3 brand_text^1.5 desc_en^0.5`.
+Proven on the live ESCI collection:
+
+```
+q=sku:1441316698                                  -> 1 hit
+the same string through the production field list -> 0 hits
+```
+
+**This was the SECOND time.** The comment above that field list records the
+first: `desc_en` was "indexed, populated and NOT SEARCHED for a day". Indexing a
+field and searching a field are different acts and nothing connects them.
+
+🔴 **The obvious fix is WRONG and was measured to be wrong.** Adding the four
+fields to `qf` changes edismax's `mm` computation for EVERY query:
+
+| | |
+|---|---|
+| `"- it's not you (sara eckel)"` | **153 hits → 0** |
+| nDCG@10 over 400 judged queries | 0.1421 → **0.1386** |
+
+Same query, same `mm`, only the field COUNT changed. Every regression was a
+query containing numbers.
+
+🟢 **Shipped instead: a separate branch** (`RetrieveStage._identifier_branch`)
+that runs ONLY when the strict pass found nothing, and BEFORE loosening. A query
+that already works is never touched, so nDCG is **0.1421 → 0.1421** by
+construction. Expressed as a `Filter` on a plan with no lexical strategy, so
+edismax — and therefore `mm` — stays out of it entirely.
+
+⚠️ One Solr call per field, stopping at the first hit, because `Filter` is
+per-field and an OR across fields cannot be expressed today. Only on
+zero-result queries. A single `identifiers` copyField would collapse it to one
+call — a schema change, deliberately not bundled with a ranking fix.
+⚠️ No "does this look like a SKU" heuristic anywhere: that regex is wrong for
+somebody's catalogue, because part numbers are words and words are part numbers.
+
+## 🟢 Embedding the DESCRIPTION: measured, and it does not matter
+
+`document_text()` excludes the description, saying long copy "dilutes the
+vector". **Measured 2026-08-23** (`tools/eval_embed_description.py`, vector
+branch alone, 2,557 judged queries that land in the corpus):
+
+| | nDCG@10 |
+|---|---|
+| title only (today) | 0.1324 |
+| title + description (400 chars) | 0.1313 |
+
+**delta -0.0011 — indistinguishable.** The claim is neither confirmed nor
+refuted; on this corpus the recipe simply does not matter to the vector branch.
+⚠️ It DOES cost: embedding took 99s → **333s**, 3.4x, for no measured gain. So
+the exclusion stays — now for a recorded reason rather than an assumption.
+⚠️ `desc_en` is still searched LEXICALLY at 0.5, where it was worth +0.042.
 
 ## 🔴 Embedding throughput — the number this repo quoted for weeks was WRONG
 

@@ -122,6 +122,35 @@ class RetrieveStage:
         if ctx.input.query_vector:
             results = self._fuse_with_vector_branch(ctx, plan, results)
 
+        # 🔴 IDENTIFIERS. `sku`, `product_id`, `mpn` and `gtin` are all indexed
+        # and populated, and until 2026-08-23 none of them was ever SEARCHED --
+        # so a shopper or a call-centre agent pasting a part number got nothing.
+        # Proven on the ESCI collection: `q=sku:1441316698` returned 1 hit, the
+        # same string through the production field list returned 0.
+        #
+        # ⚠️ A SEPARATE branch, deliberately NOT extra entries in `qf` above.
+        # That was tried first and it is wrong: edismax computes `mm` across the
+        # dismax clauses, so adding four fields changes matching for queries
+        # that have nothing to do with identifiers. MEASURED -- the query
+        # "- it's not you (sara eckel)" went from 153 hits to ZERO on the same
+        # mm, with only the field COUNT changed, and nDCG@10 over 400 judged
+        # queries fell 0.1421 -> 0.1386. Every regression was a query containing
+        # numbers.
+        #
+        # Runs ONLY when the strict pass found nothing, and BEFORE loosening:
+        #   * a query that already works is never touched, so this cannot
+        #     regress ranking at all -- which is the property the `qf` version
+        #     could not have;
+        #   * it costs one extra Solr call on zero-result queries only;
+        #   * loosening a pasted SKU to `any` would return arbitrary products,
+        #     which is worse than the empty page it replaces.
+        if results.total == 0:
+            identified = self._identifier_branch(ctx, plan)
+            if identified is not None and identified.total:
+                ctx.diag.notes["matched_identifier"] = True
+                results = identified
+                ctx.output.results = results
+
         # Only now, if there is still nothing to show, loosen the lexical match
         # -- the zero-result page this protects against is still worth avoiding.
         if requested == "all_partial" and results.total == 0:
@@ -168,6 +197,61 @@ class RetrieveStage:
         ctx.plan = plan
         ctx.output.results = results
         return ctx
+
+    # Exact, whole-value match. These are `string` fields, so "revent 80 cfm"
+    # will not match an mpn of "FV-11VQ5" and must not -- partial identifier
+    # matching is a different feature with a different false-positive risk.
+    #
+    # No "does this look like a SKU" heuristic anywhere: such a regex is wrong
+    # for somebody's catalogue, because part numbers are words and words are
+    # part numbers. The branch simply runs and finds nothing for ordinary text.
+    IDENTIFIER_FIELDS = ("sku", "product_id", "mpn", "gtin")
+
+    def _identifier_branch(self, ctx, plan):
+        """Treat the raw query as an identifier. None if it cannot be one.
+
+        Expressed as a FILTER on a plan with no lexical strategy, so the adapter
+        issues `q=*:*` with `fq=<field>:<value>`. That keeps the match exact and
+        keeps edismax -- and therefore `mm` -- out of it entirely, which is the
+        whole reason this is not four more entries in `qf`.
+
+        ⚠️ One call PER FIELD, stopping at the first hit. Ugly, and it is the
+        honest cost of `Filter` being per-field: an OR across fields cannot be
+        expressed today. It runs only on queries that already returned nothing,
+        and each is an exact term-dictionary lookup, so the cost is small. A
+        single `identifiers` copyField would collapse it to one call -- a schema
+        change, deliberately not bundled with a ranking fix.
+        """
+        raw = (ctx.input.raw or "").strip()
+        # Whitespace means prose. A `string` field cannot match a multi-word
+        # value anyway, so this skips pointless round trips rather than
+        # changing what can be found.
+        if not raw or " " in raw:
+            return None
+
+        for field in self.IDENTIFIER_FIELDS:
+            # The SAME filters as the main plan, plus this one. An identifier
+            # lookup that dropped them would surface a product the tenant
+            # filter, the entitlement tokens or a merchandiser exclusion had
+            # removed -- and search itself was found not honouring an exclusion
+            # on 2026-08-16.
+            id_plan = plan.model_copy(
+                update={
+                    "strategies": [],
+                    "filters": [*plan.filters, Filter(field=field, eq=raw)],
+                }
+            )
+            try:
+                found = self._adapter.query(id_plan, self._collection)
+            except Exception as exc:  # noqa: BLE001
+                # A malformed identifier must not fail the search; the shopper
+                # still gets the loosened pass.
+                ctx.diag.notes["identifier_branch_error"] = str(exc)
+                return None
+            if found.total:
+                ctx.diag.notes["identifier_field"] = field
+                return found
+        return None
 
     def _fuse_with_vector_branch(
         self, ctx: QueryContext, lexical_plan: RetrievalPlan, lexical: "ResultSet"
