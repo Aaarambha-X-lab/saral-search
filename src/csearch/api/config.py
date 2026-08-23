@@ -66,6 +66,15 @@ class Settings:
     # Cost is LINEAR in this. 25 is the default because 25 is what was
     # MEASURED (+0.035 nDCG@10); deeper was not, and a number nobody measured is
     # not a default.
+    # 0 = let onnxruntime decide, which means "every physical core". Worth
+    # capping on a small box that runs background reindexing next to live
+    # search, or one shared with other services -- VPS3 is both. Left at 0 by
+    # default because the SAME embedder serves embed_query on the request path,
+    # so a global cap trades query latency for indexing politeness and nothing
+    # has measured that trade.
+    onnx_intra_op_threads: int = field(
+        default_factory=lambda: int(os.environ.get("CSEARCH_ONNX_THREADS", "0"))
+    )
     rerank_depth: int = field(
         default_factory=lambda: int(os.environ.get("CSEARCH_RERANK_DEPTH", "25"))
     )

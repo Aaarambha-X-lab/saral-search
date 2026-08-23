@@ -150,7 +150,10 @@ class Services:
             if (model_dir / "model.onnx").exists():
                 from csearch.enrich.embedder import TextEmbedder
 
-                self.embedder = TextEmbedder(model_dir)
+                self.embedder = TextEmbedder(
+                    model_dir,
+                    intra_op_threads=self.settings.onnx_intra_op_threads,
+                )
 
         # Loaded only if the model is on disk, the same arrangement as the
         # embedder: a deployment that does not want to pay ~9x latency simply
@@ -159,7 +162,10 @@ class Services:
         if (rerank_dir / "model.onnx").exists():
             from csearch.enrich.reranker import CrossEncoderReranker
 
-            self.reranker = CrossEncoderReranker(rerank_dir)
+            self.reranker = CrossEncoderReranker(
+                rerank_dir,
+                intra_op_threads=self.settings.onnx_intra_op_threads,
+            )
 
     def _runtime_probes(self) -> dict[str, bool]:
         """Static runtime facts, probed ONCE per process.

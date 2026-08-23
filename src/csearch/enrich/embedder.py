@@ -1,9 +1,9 @@
 import pathlib
 
 import numpy as np
-import onnxruntime as ort
 from tokenizers import Tokenizer
 
+from csearch.enrich.onnx import build_session
 from csearch.model.document import CPD
 
 DIM = 384
@@ -27,9 +27,14 @@ class TextEmbedder:
     reads = ("content.title", "content.brand", "taxonomy.category_paths")
     writes = ("derived.text_vector",)
 
-    def __init__(self, model_dir: pathlib.Path, batch_size: int = 128) -> None:
-        self._session = ort.InferenceSession(
-            str(model_dir / "model.onnx"), providers=["CPUExecutionProvider"]
+    def __init__(
+        self,
+        model_dir: pathlib.Path,
+        batch_size: int = 128,
+        intra_op_threads: int | None = None,
+    ) -> None:
+        self._session, self.session_options = build_session(
+            model_dir / "model.onnx", intra_op_threads
         )
         self._tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
         self._tok.enable_padding()

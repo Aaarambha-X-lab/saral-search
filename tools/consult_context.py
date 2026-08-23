@@ -79,7 +79,7 @@ build on a forbidden import):
   experience/ dynamic landing pages triggered by (page_type, nav_state,
               profile) with effective date ranges and draft/active status.
 
-**1353 tests, TDD against live Postgres 17 and Solr 10, NO MOCKS.** That policy
+**1423 tests, TDD against live Postgres 17 and Solr 10, NO MOCKS.** That policy
 found roughly 14 real defects that mocks would have hidden.
 
 Deployed: VPS3, Ubuntu 24.04, **4 cores, 15 GB RAM, NO GPU.** Solr heap 2g. One
@@ -201,6 +201,31 @@ Also measured: **a nonsense query returns 207 results with `fell_back=yes`.** Th
 strict pass finds nothing and the pipeline loosens. So ZERO-RESULT QUERIES ARE
 RARE BECAUSE THE FALLBACK HIDES THEM. Query Health leads with FALLBACK RATE, not
 zero-result count.
+
+================================================================================
+PART E2 — WHAT SHIPPED SINCE (2026-08-20/21), so you do not re-propose it
+================================================================================
+
+**Behavioural Phase 0 is BUILT and DEPLOYED. Capture is still OFF.**
+
+  * `subject_ledger` -- identifier maps to a RANDOM uuid; events carry only the
+    uuid. Lookup key is HMAC(pepper, tenant‖raw), NOT a bare hash. Erasure
+    deletes the ledger row and the history becomes permanently unlinkable.
+    Rotation is LAZY because bulk re-keying is impossible -- the ledger
+    deliberately does not store raw identifiers.
+  * `query_impressions` -- written AT QUERY TIME: rendered doc_ids IN ORDER,
+    per-document features (lexical score+rank, vector score+rank, rerank score),
+    which rules fired, which docs were pinned, model version, match mode,
+    fallback flag. Gated on the `signals` capability being EFFECTIVE.
+  * `query_id` on every search response, so a click can name its impression.
+    There was NO query_id anywhere before this.
+  * PII REDACTION on the query_log write path. Measured: 0 false positives over
+    26,416 real shopper queries.
+  * `events` AND `query_impressions` are RANGE-partitioned by month; retention
+    is DROP TABLE. A cron provisions 3 months ahead.
+  * MEASURED on VPS3 (the real 4-core box): LightGBM 100 rounds over 500k rows
+    = 4.4s, 184MB peak. ONNX scoring 50 docs, 15 trees = 0.013ms p50. So the
+    compute envelope for LTR is NOT a constraint.
 
 ================================================================================
 PART F — THE FOUR FEATURES THAT ARE BLOCKED, AND WHY
