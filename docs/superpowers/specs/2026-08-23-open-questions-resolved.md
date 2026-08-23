@@ -132,7 +132,47 @@ in a parallel dot product can move the last bits, and a vector that differed
 between the indexing job and the query path would silently degrade every
 semantic match.
 
-### 🔴 And the measurement found something we had wrong
+### 🔴 CHASED, and the answer is worse than the question
+
+The gap was chased the same day. **There is no gap. The 29.4 figure is simply
+wrong**, and nothing in this repository ever measured it.
+
+Measured on VPS3 with `tools/measure_embed_throughput.py`, using the real
+`TextEmbedder` path including tokenisation, forward pass, pooling, L2 normalise
+and the per-document `vec.tolist()`:
+
+| | docs/s | 400k |
+|---|---|---|
+| `TextEmbedder` on real `document_text()` output | **158** | **0.7 h** |
+| same model, longer synthetic prose | 97.7 | 1.1 h |
+| ~~quoted everywhere~~ | ~~29.4~~ | ~~3.8 h~~ |
+
+**~5x wrong.** The reason is that `document_text()` emits a SHORT templated
+string — `passage: title: X | brand: Y | category: Z` — not prose. Tokenised
+length is what costs, so measuring on long random text measures a document this
+product never produces.
+
+🔴 **How a guess became a fact.** 29.4 appears in specs, in source comments and
+in FOUR Gemini consults. In the consults it is cited back at us as *"Claim
+Status: KNOWN. Measured on target hardware VPS3"* — because it reached them
+through our own context. Nobody lied; the number was simply never measured, and
+asking four experts about it made it look established. **A number without a
+recorded method is not a measurement, no matter how many documents repeat it.**
+
+Three suspects were profiled before the real answer turned up, and all three are
+real but small — recorded so nobody re-chases them:
+
+| suspect | measured | at 400k |
+|---|---|---|
+| `vec.tolist()` per document | 27% of enrichment | real, small |
+| `fragments_for_record` N+1 | **24x** slower than one batched read | ~1 min |
+| Solr commit per batch | ~114 ms each | ~3 min |
+
+The N+1 is the one worth fixing eventually: `_project` calls `assemble_one` per
+key, and each opens a pooled connection for a single-row query. It is 24x slower
+than it needs to be and costs a minute at 400k — cheap now, less cheap at 10M.
+
+### The original note, kept because the reasoning was right even though the number was not
 
 **Raw embedding runs at 97.7 docs/s. Our recorded figure is 29.4 docs/s.**
 

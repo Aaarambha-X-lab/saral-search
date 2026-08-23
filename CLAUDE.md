@@ -440,18 +440,33 @@ Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Ap
   model. ⚠️ e5-small is text-only: a CLIP-class model produces a **different** vector space, so
   `image_vector` cannot be compared against `text_vector` without a shared encoder.
 
-## Measured throughput — two numbers that are NOT the same thing
+## 🔴 Embedding throughput — the number this repo quoted for weeks was WRONG
 
-| | |
-|---|---|
-| **e5-small embedding alone** (raw ORT, VPS3, mixed-length) | **97.7 docs/s** |
-| **end-to-end enrichment path** | **29.4 docs/s** |
+**Measured 2026-08-23 on VPS3 with `tools/measure_embed_throughput.py`:**
 
-🔴 The 3.3x gap is NOT the model. Several documents reasoned from 29.4 as though
-embedding were the bottleneck; it is not, and the real bottleneck has not been
-found. A 400k load may be much faster than the 3.8h that figure implies.
-⚠️ A uniform-length fixture once measured 612 docs/s — 20x wrong. Always measure
-embedding on realistic mixed-length text.
+| | docs/s | 400k |
+|---|---|---|
+| **`TextEmbedder`, real `document_text()` output** | **158** | **0.7 h** |
+| same model, longer synthetic prose (raw ORT) | 97.7 | 1.1 h |
+| ~~"the embedder does 29.4 docs/s"~~ | ~~29.4~~ | ~~3.8 h~~ |
+
+🔴 **29.4 was quoted in specs, source comments and four Gemini consults, and has
+NO recorded measurement behind it anywhere.** It reached the consults through our
+own context and came back cited as "KNOWN, measured on VPS3" — an unverified
+number laundered into a fact by being asked about.
+
+The real path is ~5x faster because `document_text()` emits a SHORT templated
+string (`passage: title: X | brand: Y | category: Z`), not prose. Tokenised
+length is what costs, so a fixture of long random text measures a document this
+product never produces.
+
+⚠️ **Always state how a throughput number was measured.** A uniform-length
+fixture once measured 612 docs/s here — 20x wrong in the other direction.
+
+**Profiled and ruled OUT as bottlenecks** (`tools/profile_ingest_nplus1.py`):
+`vec.tolist()` is 27% of enrichment; `fragments_for_record` is an N+1 (24x
+slower than a batched read, but only ~1 min at 400k); a per-batch Solr commit is
+~114 ms (~3 min at 400k). All real, none large.
 
 **ONNX threads** are capped by `CSEARCH_ONNX_THREADS` (default 0 = ORT uses every
 core). Both sessions are built by `enrich/onnx.py` so they cannot diverge.

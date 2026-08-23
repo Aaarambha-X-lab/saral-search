@@ -157,10 +157,10 @@ class Hit(BaseModel):
     # one `score`. Carried because an impression logged for LTR training needs
     # them and they cannot be recovered afterwards: re-running the search hits a
     # catalogue whose prices and rules have moved, and re-embedding history is
-    # out of reach: the end-to-end enrichment path measures 29.4 docs/s.
-    # ⚠️ The EMBEDDER alone runs at 97.7 docs/s on the same box, so the cost
-    # is the rest of the pipeline rather than the model -- the conclusion
-    # holds, the usual explanation for it does not.
+    # out of reach: the embedder measures 158 docs/s on VPS3, so re-deriving
+    # features for millions of historical (query, document) pairs is hours of
+    # compute against a catalogue that has since moved.
+    # ⚠️ The 29.4 docs/s once cited here was never actually measured.
     #
     # 🔴 None, never 0.0. Zero is a real score and rank 0 would be a real rank,
     # so a default would make "the vector branch scored this 0.0" and "the

@@ -4,9 +4,9 @@ A click is worthless without it. "Rank 3 was clicked" carries no information
 unless you know what occupied ranks 1, 2, 4 and 5 -- and that is unrecoverable
 after the fact. The catalogue moves, prices move, merchandiser rules move, and
 re-deriving the scores would mean re-embedding all of history, and the
-end-to-end enrichment path measures 29.4 docs/s. ⚠️ The EMBEDDER alone runs at
-97.7 docs/s on the same box, so that cost is the rest of the pipeline rather
-than the model -- the conclusion holds, the usual explanation for it does not.
+embedder measures 158 docs/s on VPS3 -- so re-embedding 400k documents is ~0.7h,
+and a history of MILLIONS of (query, document) pairs is still out of reach by
+orders of magnitude. ⚠️ The 29.4 docs/s this once cited was never measured.
 
 So the impression is written when the search runs, or the training pair never
 existed.
