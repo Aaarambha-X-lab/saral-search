@@ -3,8 +3,10 @@
 A click is worthless without it. "Rank 3 was clicked" carries no information
 unless you know what occupied ranks 1, 2, 4 and 5 -- and that is unrecoverable
 after the fact. The catalogue moves, prices move, merchandiser rules move, and
-re-deriving the scores would mean re-embedding history at the measured 29.4
-docs/s. So the impression is written when the search runs, or the training pair
+re-deriving the scores would mean re-embedding all of history, and the
+end-to-end enrichment path measures 29.4 docs/s. ⚠️ The EMBEDDER alone runs at
+97.7 docs/s on the same box, so that cost is the rest of the pipeline rather
+than the model -- the conclusion holds, the usual explanation for it does not. So the impression is written when the search runs, or the training pair
 never existed.
 
 ## Durability, which is deliberately unlike anything else here

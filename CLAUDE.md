@@ -440,6 +440,26 @@ Measured on **4,998 real Amazon products with 5,482 HUMAN judgements** (ESCI, Ap
   model. ⚠️ e5-small is text-only: a CLIP-class model produces a **different** vector space, so
   `image_vector` cannot be compared against `text_vector` without a shared encoder.
 
+## Measured throughput — two numbers that are NOT the same thing
+
+| | |
+|---|---|
+| **e5-small embedding alone** (raw ORT, VPS3, mixed-length) | **97.7 docs/s** |
+| **end-to-end enrichment path** | **29.4 docs/s** |
+
+🔴 The 3.3x gap is NOT the model. Several documents reasoned from 29.4 as though
+embedding were the bottleneck; it is not, and the real bottleneck has not been
+found. A 400k load may be much faster than the 3.8h that figure implies.
+⚠️ A uniform-length fixture once measured 612 docs/s — 20x wrong. Always measure
+embedding on realistic mixed-length text.
+
+**ONNX threads** are capped by `CSEARCH_ONNX_THREADS` (default 0 = ORT uses every
+core). Both sessions are built by `enrich/onnx.py` so they cannot diverge.
+Measured cost of capping on VPS3: 3 threads 72.5% of default, 2 threads 53.1%,
+1 thread 27.2%. ⚠️ Default deliberately unchanged — the same embedder serves
+`embed_query` on the REQUEST path, so a global cap trades query latency for
+indexing politeness and that trade is unmeasured.
+
 ## Conventions
 
 - **TDD, against live Postgres and Solr. No mocks** — that is how the core found ~14 defects.
