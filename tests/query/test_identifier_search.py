@@ -34,7 +34,7 @@ from csearch.model.context import QueryContext
 from csearch.model.plan import Hit, LexicalStrategy, ResultSet, RetrievalPlan
 from csearch.query.stages.retrieve import RetrieveStage
 
-IDENTIFIER_FIELDS = ("sku", "product_id", "mpn", "gtin")
+IDENTIFIER_FIELD = "identifiers"   # a copyField fed by sku/product_id/mpn/gtin/upc
 
 
 class _Adapter:
@@ -42,17 +42,16 @@ class _Adapter:
     field named by `identifier_on`. Records every plan so a test can assert what
     was ASKED, not merely what came back."""
 
-    def __init__(self, hits=(), identifier_on=None):
+    def __init__(self, hits=(), identifier_hit=False):
         self.plans: list[RetrievalPlan] = []
         self._hits = list(hits)
-        self._identifier_on = identifier_on
+        self._identifier_hit = identifier_hit
 
     def query(self, plan, collection):
         self.plans.append(plan)
-        fields = {f.field for f in plan.filters}
-        if self._identifier_on and self._identifier_on in fields:
-            return ResultSet(hits=[Hit(doc_id="IDMATCH", score=1.0)], total=1)
-        if any(f in fields for f in IDENTIFIER_FIELDS):
+        if any(f.field == IDENTIFIER_FIELD for f in plan.filters):
+            if self._identifier_hit:
+                return ResultSet(hits=[Hit(doc_id="IDMATCH", score=1.0)], total=1)
             return ResultSet(hits=[], total=0)
         return ResultSet(hits=self._hits, total=len(self._hits))
 
@@ -66,7 +65,7 @@ def _run(adapter, query: str) -> QueryContext:
 def _identifier_plans(adapter) -> list[RetrievalPlan]:
     return [
         p for p in adapter.plans
-        if any(f.field in IDENTIFIER_FIELDS for f in p.filters)
+        if any(f.field == IDENTIFIER_FIELD for f in p.filters)
     ]
 
 
@@ -74,23 +73,23 @@ def _identifier_plans(adapter) -> list[RetrievalPlan]:
 
 
 def test_a_pasted_identifier_finds_the_product():
-    adapter = _Adapter(hits=[], identifier_on="sku")
+    adapter = _Adapter(hits=[], identifier_hit=True)
     ctx = _run(adapter, "1441316698")
 
     assert [h.doc_id for h in ctx.output.results.hits] == ["IDMATCH"]
     assert ctx.diag.notes.get("matched_identifier") is True
-    assert ctx.diag.notes.get("identifier_field") == "sku"
+    assert ctx.diag.notes.get("identifier_field") == IDENTIFIER_FIELD
 
 
-def test_every_identifier_field_is_tried():
-    """gtin is last in the order, so reaching it proves none was skipped."""
-    adapter = _Adapter(hits=[], identifier_on="gtin")
-    ctx = _run(adapter, "0885909950805")
+def test_the_lookup_costs_exactly_ONE_solr_call():
+    """🔴 The first version queried sku, product_id, mpn and gtin in turn --
+    four round trips on EVERY zero-result query, measured 20% slower on a
+    search-heavy test file. `identifiers` is a copyField fed by all of them, so
+    one exact lookup covers the lot."""
+    adapter = _Adapter(hits=[], identifier_hit=True)
+    _run(adapter, "0885909950805")
 
-    assert ctx.diag.notes.get("identifier_field") == "gtin"
-    tried = [f.field for p in _identifier_plans(adapter) for f in p.filters
-             if f.field in IDENTIFIER_FIELDS]
-    assert tried == list(IDENTIFIER_FIELDS)
+    assert len(_identifier_plans(adapter)) == 1
 
 
 # ── and it cannot damage anything that already worked ─────────────────────────
@@ -99,7 +98,7 @@ def test_every_identifier_field_is_tried():
 def test_the_branch_does_NOT_run_when_the_strict_pass_found_results():
     """The property that makes this safe. The `qf` version could not have it:
     it changed matching for every query in the catalogue."""
-    adapter = _Adapter(hits=[Hit(doc_id="A", score=2.0)], identifier_on="sku")
+    adapter = _Adapter(hits=[Hit(doc_id="A", score=2.0)], identifier_hit=True)
     _run(adapter, "1441316698")
 
     assert _identifier_plans(adapter) == [], (
@@ -110,7 +109,7 @@ def test_the_branch_does_NOT_run_when_the_strict_pass_found_results():
 def test_a_MULTI_WORD_query_never_reaches_the_branch():
     """A `string` field cannot match a multi-word value, so running the lookup
     would be four pointless round trips on every zero-result prose query."""
-    adapter = _Adapter(hits=[], identifier_on="sku")
+    adapter = _Adapter(hits=[], identifier_hit=True)
     _run(adapter, "ceiling fan that does not exist")
 
     assert _identifier_plans(adapter) == []
@@ -134,7 +133,7 @@ def test_the_identifier_lookup_KEEPS_the_main_plans_filters():
     tenant filter, the entitlement tokens or a merchandiser exclusion had
     removed. Search itself was found not honouring an exclusion on 2026-08-16;
     a second retrieval path is a second place for that to happen."""
-    adapter = _Adapter(hits=[], identifier_on="sku")
+    adapter = _Adapter(hits=[], identifier_hit=True)
     _run(adapter, "1441316698")
 
     main_filters = {f.field for f in adapter.plans[0].filters}
@@ -150,9 +149,17 @@ def test_an_identifier_lookup_that_ERRORS_does_not_fail_the_search():
 
     class _Broken(_Adapter):
         def query(self, plan, collection):
-            if any(f.field in IDENTIFIER_FIELDS for f in plan.filters):
+            if any(f.field == IDENTIFIER_FIELD for f in plan.filters):
                 raise RuntimeError("solr said no")
             return super().query(plan, collection)
 
     ctx = _run(_Broken(hits=[]), "1441316698")
     assert "identifier_branch_error" in ctx.diag.notes
+
+
+# ⚠️ Everything above drives a FAKE adapter, so none of it can see whether
+# `identifiers` is actually populated in a real index -- it is a copyField and
+# populates at INDEX time, so a collection written before it existed has the
+# field and no values. That case is covered by
+# tests/api/test_identifier_search_live.py, which needs the api conftest's
+# `services` and `seeded` fixtures.

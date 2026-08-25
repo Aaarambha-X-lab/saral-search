@@ -407,6 +407,25 @@ def create_app() -> FastAPI:
             else:
                 ctx.diag.notes["facet_source"] = "fallback_default"
 
+        # WHICH FIELDS to search, from the same registry the facets come from.
+        #
+        # 🔴 Wired 2026-08-23. `AttributePolicy.search_fields` already returned
+        # exactly this and NOTHING called it, while its sibling `facet_fields`
+        # ten lines above was wired -- so a merchandiser could mark an attribute
+        # `searchable` and nothing whatsoever happened. That same hardcoding is
+        # what left `desc_en` unsearched for a day and `sku`/`mpn`/`gtin`/
+        # `product_id` unsearched entirely.
+        #
+        # Fail-soft for the same reason faceting is: a registry outage must
+        # degrade to the measured core weights, not fail the shopper's search.
+        try:
+            declared = svc.registry.policy_for(who.tenant_id).search_fields
+        except Exception as exc:  # noqa: BLE001 -- must not fail a search
+            declared = None
+            ctx.diag.notes["search_registry_error"] = str(exc)
+        if declared:
+            ctx.input.search_fields = declared
+
         # Only embed when semantic search was asked for. The embedding costs
         # ~2.4 ms, which is small but not free, and a lexical-only deployment
         # should not pay it on every query.

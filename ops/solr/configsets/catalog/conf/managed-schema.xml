@@ -60,6 +60,24 @@
   <field name="upc"  type="string" indexed="true" stored="true"/>
   <field name="mpn"  type="string" indexed="true" stored="true"/>
 
+  <!-- Every identifier a shopper might paste, in ONE field, so an identifier
+       lookup costs ONE query.
+       Until 2026-08-23 none of sku/product_id/mpn/gtin was searched at all, so
+       a pasted part number returned nothing. The first fix queried each field
+       in turn: 4 Solr round trips on EVERY zero-result query, which measured
+       20% slower on a search-heavy test file and worse on a collection where
+       most queries return nothing.
+       string, not text, so matching is EXACT and whole-value. Partial
+       identifier matching is a different feature with a different
+       false-positive risk.
+       stored=false because it is a search target, never displayed. -->
+  <field name="identifiers" type="string" indexed="true" stored="false" multiValued="true"/>
+  <copyField source="sku"        dest="identifiers"/>
+  <copyField source="product_id" dest="identifiers"/>
+  <copyField source="mpn"        dest="identifiers"/>
+  <copyField source="gtin"       dest="identifiers"/>
+  <copyField source="upc"        dest="identifiers"/>
+
   <field name="entitlement_tokens" type="string" indexed="true" stored="true" multiValued="true"/>
   <field name="effective_from" type="pdate" indexed="true" stored="true"/>
   <field name="effective_to"   type="pdate" indexed="true" stored="true"/>

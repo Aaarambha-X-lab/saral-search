@@ -59,7 +59,7 @@ class RetrieveStage:
                     # The measurement was taken with a hand-built plan, the
                     # field shipped, and nothing added it here -- so the whole
                     # measured win sat inert. Found by the unused-field audit.
-                    fields={title_field: 3.0, "brand_text": 1.5, "desc_en": 0.5},
+                    fields=self._search_fields(ctx, title_field),
                     query=ctx.derived.expanded or ctx.derived.corrected or ctx.input.raw,
                 )
             ],
@@ -198,59 +198,102 @@ class RetrieveStage:
         ctx.output.results = results
         return ctx
 
-    # Exact, whole-value match. These are `string` fields, so "revent 80 cfm"
-    # will not match an mpn of "FV-11VQ5" and must not -- partial identifier
-    # matching is a different feature with a different false-positive risk.
-    #
-    # No "does this look like a SKU" heuristic anywhere: such a regex is wrong
-    # for somebody's catalogue, because part numbers are words and words are
-    # part numbers. The branch simply runs and finds nothing for ordinary text.
-    IDENTIFIER_FIELDS = ("sku", "product_id", "mpn", "gtin")
+    # The MEASURED core. desc_en at 0.5 was worth +0.042 nDCG@10 on 5,482 human
+    # judgements; title 3.0 and brand 1.5 come from the same study. A tenant who
+    # has configured nothing must keep exactly this.
+    CORE_WEIGHTS = {"brand_text": 1.5, "desc_en": 0.5}
+
+    def _search_fields(self, ctx, title_field: str) -> dict[str, float]:
+        """Core defaults, with the tenant's registry merged OVER them.
+
+        🔴 This exists because hardcoding the field list is what caused both
+        search bugs found on 2026-08-23. `desc_en` was indexed, populated and
+        not searched for a day; `sku`, `mpn`, `gtin` and `product_id` were never
+        searched at all. And the case no audit would catch: a merchandiser marks
+        a custom attribute `searchable` in the registry and nothing happens.
+        `AttributePolicy.search_fields` already returned exactly what is needed
+        and nothing called it -- while its sibling `facet_fields` was wired.
+
+        MERGED, never replacing. Replacing would drop the title from the query
+        the first time a tenant declared one searchable attribute: catastrophic
+        and completely silent.
+
+        The registry WINS on a conflict, so a tenant whose brand matters more
+        than ours does can say so. Merging that only ever added fields would be
+        half a feature.
+
+        ⚠️ None means "declared nothing". An empty dict means the same here and
+        deliberately so -- reading it as "search no fields" would make every
+        query return nothing for a tenant who created a registry and populated
+        it later.
+        """
+        core = {title_field: 3.0, **self.CORE_WEIGHTS}
+        declared = ctx.input.search_fields
+        if not declared:
+            ctx.diag.notes["search_fields_source"] = "core"
+            return core
+        # 🔴 Adding fields changes edismax `mm` for every query -- measured the
+        # same day, when four identifier fields in `qf` took one query from 153
+        # hits to zero. That is why identifiers are a separate branch. Here the
+        # effect is confined to a tenant who DECLARED these attributes, and the
+        # diag note makes it attributable rather than mysterious.
+        ctx.diag.notes["search_fields_source"] = "registry"
+        return {**core, **declared}
+
+    # ONE field, because it is a copyField fed by sku, product_id, mpn, gtin
+    # and upc. The first version of this queried each source field in turn,
+    # which is FOUR Solr round trips on every zero-result query -- measured 20%
+    # slower on a search-heavy test file, and far worse on a collection where
+    # most queries return nothing. `identifiers` collapses it to one.
+    IDENTIFIER_FIELD = "identifiers"
 
     def _identifier_branch(self, ctx, plan):
         """Treat the raw query as an identifier. None if it cannot be one.
 
         Expressed as a FILTER on a plan with no lexical strategy, so the adapter
-        issues `q=*:*` with `fq=<field>:<value>`. That keeps the match exact and
-        keeps edismax -- and therefore `mm` -- out of it entirely, which is the
-        whole reason this is not four more entries in `qf`.
+        issues `q=*:*` with `fq=identifiers:"<value>"`. That keeps the match
+        exact and keeps edismax -- and therefore `mm` -- out of it entirely,
+        which is the whole reason this is not extra entries in `qf`. MEASURED
+        2026-08-23: four identifier fields in `qf` took the query
+        "- it's not you (sara eckel)" from 153 hits to ZERO, and nDCG@10 over
+        400 judged queries from 0.1421 to 0.1386.
 
-        ⚠️ One call PER FIELD, stopping at the first hit. Ugly, and it is the
-        honest cost of `Filter` being per-field: an OR across fields cannot be
-        expressed today. It runs only on queries that already returned nothing,
-        and each is an exact term-dictionary lookup, so the cost is small. A
-        single `identifiers` copyField would collapse it to one call -- a schema
-        change, deliberately not bundled with a ranking fix.
+        ⚠️ `identifiers` is a copyField, so it is populated AT INDEX TIME. A
+        collection indexed before 2026-08-23 has the field in its schema and no
+        values in it, and this branch will find nothing -- silently, because an
+        empty result is indistinguishable from "no such identifier". A reindex
+        is required, and `tests/query/test_identifier_search.py` cannot catch
+        its absence because it drives a fake adapter.
         """
         raw = (ctx.input.raw or "").strip()
         # Whitespace means prose. A `string` field cannot match a multi-word
-        # value anyway, so this skips pointless round trips rather than
-        # changing what can be found.
+        # value anyway, so this skips a pointless round trip rather than
+        # changing what can be found. It is NOT a "looks like a SKU" heuristic:
+        # such a regex is wrong for somebody's catalogue, because part numbers
+        # are words and words are part numbers.
         if not raw or " " in raw:
             return None
 
-        for field in self.IDENTIFIER_FIELDS:
-            # The SAME filters as the main plan, plus this one. An identifier
-            # lookup that dropped them would surface a product the tenant
-            # filter, the entitlement tokens or a merchandiser exclusion had
-            # removed -- and search itself was found not honouring an exclusion
-            # on 2026-08-16.
-            id_plan = plan.model_copy(
-                update={
-                    "strategies": [],
-                    "filters": [*plan.filters, Filter(field=field, eq=raw)],
-                }
-            )
-            try:
-                found = self._adapter.query(id_plan, self._collection)
-            except Exception as exc:  # noqa: BLE001
-                # A malformed identifier must not fail the search; the shopper
-                # still gets the loosened pass.
-                ctx.diag.notes["identifier_branch_error"] = str(exc)
-                return None
-            if found.total:
-                ctx.diag.notes["identifier_field"] = field
-                return found
+        # The SAME filters as the main plan, plus this one. An identifier lookup
+        # that dropped them would surface a product the tenant filter, the
+        # entitlement tokens or a merchandiser exclusion had removed -- and
+        # search itself was found not honouring an exclusion on 2026-08-16.
+        id_plan = plan.model_copy(
+            update={
+                "strategies": [],
+                "filters": [*plan.filters, Filter(field=self.IDENTIFIER_FIELD, eq=raw)],
+            }
+        )
+        try:
+            found = self._adapter.query(id_plan, self._collection)
+        except Exception as exc:  # noqa: BLE001
+            # A malformed identifier must not fail the search; the shopper still
+            # gets the loosened pass.
+            ctx.diag.notes["identifier_branch_error"] = str(exc)
+            return None
+        if found.total:
+            ctx.diag.notes["identifier_field"] = self.IDENTIFIER_FIELD
+            return found
         return None
 
     def _fuse_with_vector_branch(

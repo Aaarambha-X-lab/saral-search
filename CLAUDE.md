@@ -37,7 +37,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 1436 tests
+uv run pytest                 # 1442 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -473,12 +473,45 @@ that already works is never touched, so nDCG is **0.1421 → 0.1421** by
 construction. Expressed as a `Filter` on a plan with no lexical strategy, so
 edismax — and therefore `mm` — stays out of it entirely.
 
-⚠️ One Solr call per field, stopping at the first hit, because `Filter` is
-per-field and an OR across fields cannot be expressed today. Only on
-zero-result queries. A single `identifiers` copyField would collapse it to one
-call — a schema change, deliberately not bundled with a ranking fix.
+🔴 **`identifiers` is a copyField, populated at INDEX TIME**, fed by sku,
+product_id, mpn, gtin and upc. The first version queried each source field in
+turn — four Solr round trips on every zero-result query. A collection indexed
+before the field existed has it in the schema and NOTHING in it, so the branch
+finds nothing **silently**: an empty result is indistinguishable from "no such
+identifier", and every unit test still passes because they drive a fake adapter.
+`tests/api/test_identifier_search_live.py` is the one that catches it, and it
+was verified to go red when the field is wrong. **A schema change here needs a
+reindex.**
+
 ⚠️ No "does this look like a SKU" heuristic anywhere: that regex is wrong for
 somebody's catalogue, because part numbers are words and words are part numbers.
+Only whitespace is used to skip the lookup, because a `string` field cannot
+match a multi-word value at all.
+
+## 🔴 WHICH fields are searched now comes from the REGISTRY
+
+The hardcoded field list is what caused BOTH bugs above — a field becomes
+searchable only when a human remembers to edit a literal, and twice nobody did.
+The third case was worse and no audit would have found it: a **merchandiser**
+marks a custom attribute `searchable` and nothing happens.
+
+`AttributeDef.searchable`, `AttributeDef.search_weight` and
+`AttributePolicy.search_fields` **already existed, complete and correct** — and
+nothing called `search_fields`, while its sibling `facet_fields` three lines
+above it was wired into the query path.
+
+`RetrieveStage._search_fields()` now merges the registry OVER the measured core:
+
+| | |
+|---|---|
+| no registry | `title 3.0 / brand 1.5 / desc 0.5` — exactly today |
+| registry declares an attribute | merged in at its `search_weight` |
+| registry re-weights a core field | the registry wins |
+| registry is EMPTY | falls back to core, not to "search nothing" |
+
+`diag.notes["search_fields_source"]` names which answered. ⚠️ Adding fields
+changes `mm` for that tenant — the same effect measured above — but confined to
+a tenant who declared them, and attributable through the diag note.
 
 ## 🟢 Embedding the DESCRIPTION: measured, and it does not matter
 

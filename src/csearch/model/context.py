@@ -48,6 +48,16 @@ class QueryInput(BaseModel):
     facet_fields: list[str] = Field(
         default_factory=lambda: ["brand_exact", "primary_category", "attr_s_color"]
     )
+    # Which fields the lexical pass should search, and at what weight.
+    # Resolved by the composition root from the tenant's attribute registry --
+    # the SAME arrangement as facet_fields above, and for the same reason: a
+    # merchandiser's declaration must reach the query without query/ importing
+    # the registry.
+    #
+    # 🔴 None means "the tenant has declared nothing", which is NOT the same as
+    # an empty dict. Empty would mean "search no fields", and every query would
+    # return nothing.
+    search_fields: dict[str, float] | None = None
     # Client-supplied refinements: the OTHER half of guided navigation. Facets
     # were returned from the first day and there was no way to send one back, so
     # a shopper could see "Brand: Nike (42)" and not click it, and the capability
