@@ -37,8 +37,13 @@ KNOWN_UNINDEXED = {
     "images[].url", "images[].role", "images[].alt_text",
     "meta.media_hash", "derived.completeness_score",
     "derived.auto_tags", "availability.lead_time_days",
-    # -- alternate identifiers nobody searches by yet -------------------------
-    "identity.upc", "identity.mpn", "identity.legacy_id",
+    # -- identity.upc / mpn / legacy_id GRADUATED off this list on 2026-08-26.
+    #    They sat here as "alternate identifiers nobody searches by yet", which
+    #    was true and also self-fulfilling: nothing searched by identifier AT
+    #    ALL, so a pasted part number returned nothing. Identifier search now
+    #    exists (RetrieveStage._identifier_branch, fed by the `identifiers`
+    #    copyField), and two of these were among its sources -- so leaving them
+    #    unindexed would have left the new feature with dead inputs.
     # -- superseded by the rules engine ---------------------------------------
     "merchandising.pinned_for_queries", "merchandising.buried_for_queries",
     # -- signals kept for future ranking work ---------------------------------

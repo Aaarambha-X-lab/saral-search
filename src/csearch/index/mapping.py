@@ -204,8 +204,23 @@ def cpd_to_solr_doc(
         out["variant_id"] = doc.identity.variant_id
     if doc.identity.rollup_key:
         out["rollup_key"] = doc.identity.rollup_key
-    if doc.identity.gtin:
-        out["gtin"] = doc.identity.gtin
+    # 🔴 Every identifier a customer can FEED must reach the index. Until
+    # 2026-08-26 the mapper wrote product_id, sku and gtin and dropped mpn, upc
+    # and legacy_id -- the feed accepted them, Postgres stored them, and they
+    # were unsearchable with nothing anywhere reporting it. Two of them are also
+    # copyField sources for `identifiers`, so identifier search had dead inputs.
+    #
+    # legacy_id matters most of the three: this product is an ENDECA MIGRATION
+    # instrument, and a retailer moving across has years of old identifiers in
+    # emails, invoices and call-centre scripts. "Search the old id" is exactly
+    # the continuity that makes the migration survivable.
+    #
+    # tests/index/test_fed_but_not_indexed.py fails the build if a future
+    # Identity field is added and not projected.
+    for field in ("gtin", "upc", "mpn", "legacy_id"):
+        value = getattr(doc.identity, field)
+        if value:
+            out[field] = value
 
     for locale, title in doc.content.title.items():
         suffix = _LOCALE_SUFFIX.get(locale)

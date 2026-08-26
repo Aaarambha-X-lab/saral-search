@@ -56,6 +56,19 @@ CLIENT_ONLY = {
 # is told image search does not work. That is a real reference in data the
 # system SERVES, not a comment -- and telling a caller what is absent counts as
 # reading the field.
+# Read TRANSITIVELY: Solr copies them into `identifiers`, which
+# RetrieveStage._identifier_branch queries. A source scan cannot see a copyField,
+# so without this they read as unused -- and the honest fix is to name the
+# mechanism, not to widen the scan until it stops complaining.
+#
+# ⚠️ tests/index/test_fed_but_not_indexed.py is the other half: it fails if a
+# copyField source stops being populated, which is the failure this entry would
+# otherwise hide.
+COPYFIELD_SOURCES = {
+    "mpn": "copied into `identifiers`, which identifier search queries",
+    "upc": "copied into `identifiers`, which identifier search queries",
+}
+
 DELIBERATELY_INERT = {
     "attributes_projected_by": "a diagnostic stamp saying which projection path "
                                "ran. Read by operators and tests, never by a "
@@ -84,7 +97,7 @@ def indexed_fields(solr_url):
 def test_every_indexed_field_is_read_or_deliberately_not(indexed_fields):
     """A new indexed field must be wired, or classified with a reason. Both
     known defects of this shape passed every test in the suite."""
-    classified = set(CLIENT_ONLY) | set(DELIBERATELY_INERT)
+    classified = set(CLIENT_ONLY) | set(DELIBERATELY_INERT) | set(COPYFIELD_SOURCES)
     unclassified = sorted(set(_unread(indexed_fields)) - classified)
     assert not unclassified, (
         f"these indexed fields are read by nothing and classified as nothing: "
@@ -98,7 +111,7 @@ def test_every_indexed_field_is_read_or_deliberately_not(indexed_fields):
 def test_the_classification_does_not_rot(indexed_fields):
     """A field listed as unread that now HAS a reader means the list is stale,
     and a stale allow-list quietly stops protecting anything."""
-    classified = set(CLIENT_ONLY) | set(DELIBERATELY_INERT)
+    classified = set(CLIENT_ONLY) | set(DELIBERATELY_INERT) | set(COPYFIELD_SOURCES)
     present = {n for n in indexed_fields}
     stale = sorted((classified & present) - set(_unread(indexed_fields)))
     assert not stale, (

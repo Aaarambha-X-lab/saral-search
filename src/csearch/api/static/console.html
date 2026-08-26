@@ -104,6 +104,16 @@ h2.later{margin-top:26px}
 .ms{color:var(--ink-4);font-size:11px}
 .dym{color:var(--amber);font-size:12px;margin-bottom:14px}
 .dym b{cursor:pointer;border-bottom:1px dashed}.dym b:hover{color:var(--ink)}
+/* A thumbnail column appears ONLY when there is a thumbnail. A fixed column
+   would leave a 56px gutter of nothing on a catalogue without imagery, which is
+   most of them, and an empty gutter reads as a broken image rather than as an
+   absent one. */
+.hit.has-thumb{grid-template-columns:52px 56px 1fr auto}
+.thumb{width:56px;height:56px;border-radius:3px;object-fit:cover;
+  background:var(--sunk);border:1px solid var(--line)}
+.price{color:var(--ink-3)}
+.price .was{color:var(--ink-4);text-decoration:line-through}
+.price .now{color:var(--hit)}
 .hit{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:start;padding:13px 0;
      border-bottom:1px solid var(--line);opacity:0;animation:rise .38s ease forwards}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
@@ -357,12 +367,36 @@ async function run(){
   fill($("#hits"), rows.length ? rows.map((r,i) => {
     const title = el("div",{cls:"title", text:r.title || r.doc_id});
     if(r.doc_id === firstPinned) title.appendChild(el("span",{cls:"pin", text:"pinned"}));
-    return el("div",{cls:"hit" + (r.doc_id===firstPinned?" pinned":""),
-                     style:"animation-delay:" + Math.min(i*22,420) + "ms"},[
-      el("div",{cls:"rank", text:i+1}),
-      el("div",{},[title, el("div",{cls:"sub", text:r.doc_id + (r.price ? ` · $${r.price}` : "")})]),
-      el("div",{cls:"score", text:(r.score || 0).toFixed(3)})
-    ]);
+    // The thumbnail is optional and stays optional. A catalogue with no imagery
+    // must not render a column of grey holes -- the layout collapses to the
+    // text row it has always been, which is also what the ESCI corpus gets.
+    const kids = [el("div",{cls:"rank", text:i+1})];
+    if (r.image) {
+      const img = el("img",{cls:"thumb"});
+      img.src = r.image;
+      img.alt = "";
+      img.loading = "lazy";
+      kids.push(img);
+    }
+    const sub = el("div",{cls:"sub", text:r.doc_id});
+    if (r.price) {
+      // was/now when there is a sale, because a lone number cannot show that
+      // the merchandiser's price rule did anything.
+      const money = el("span",{cls:"price"});
+      if (r.list_price && r.list_price > r.price) {
+        money.appendChild(el("s",{cls:"was", text:`$${r.list_price.toFixed(2)}`}));
+        money.appendChild(el("span",{cls:"now", text:` $${r.price.toFixed(2)}`}));
+      } else {
+        money.appendChild(el("span",{text:`$${r.price.toFixed(2)}`}));
+      }
+      sub.appendChild(el("span",{text:" · "}));
+      sub.appendChild(money);
+    }
+    kids.push(el("div",{},[title, sub]));
+    kids.push(el("div",{cls:"score", text:(r.score || 0).toFixed(3)}));
+    return el("div",{cls:"hit" + (r.doc_id===firstPinned?" pinned":"") +
+                     (r.image?" has-thumb":""),
+                     style:"animation-delay:" + Math.min(i*22,420) + "ms"}, kids);
   }) : [el("div",{cls:"empty", text:"no results"})]);
 
   facetPanel(d.refinements);

@@ -59,6 +59,12 @@
   <field name="gtin" type="string" indexed="true" stored="true"/>
   <field name="upc"  type="string" indexed="true" stored="true"/>
   <field name="mpn"  type="string" indexed="true" stored="true"/>
+  <!-- The identifier a retailer used BEFORE this system. Anvi is an Endeca
+       migration instrument, and years of old ids live on in emails, invoices
+       and call-centre scripts, so searching one is continuity rather than a
+       nicety. Carried on the CPD since the beginning and never indexed until
+       2026-08-26. -->
+  <field name="legacy_id" type="string" indexed="true" stored="true"/>
 
   <!-- Every identifier a shopper might paste, in ONE field, so an identifier
        lookup costs ONE query.
