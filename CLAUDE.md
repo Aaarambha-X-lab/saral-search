@@ -37,7 +37,7 @@ things that turned out to be false.
 ./ops/bin/start-dev.sh        # brew postgresql@17 + ~/opt/solr-10.0.0 on :8983, creates csearch_test
 ./ops/bin/init-db.sh          # create the application schema -- REQUIRED, see below
 ./ops/bin/init-workbench.sh   # Django migrate + Wagtail root page/site -- ALSO required, see below
-uv run pytest                 # 1442 tests
+uv run pytest                 # 1457 tests
 uv run ruff check .
 uv run uvicorn csearch.api.app:app --port 8080     # API *and* workbench, one process
 ```
@@ -487,6 +487,53 @@ reindex.**
 somebody's catalogue, because part numbers are words and words are part numbers.
 Only whitespace is used to skip the lookup, because a `string` field cannot
 match a multi-word value at all.
+
+## 🔴 FED but not INDEXED — and the repo already had the list
+
+`Identity` carries eight identifiers; the mapper wrote three. `mpn`, `upc` and
+`legacy_id` were accepted by the feed, stored in Postgres and never indexed, so
+a customer sends them, gets a 202, and finds them unsearchable. Two are also
+copyField sources for `identifiers`, so identifier search shipped with dead
+inputs. Fixed 2026-08-26; `legacy_id` also gained a schema field, and it matters
+most of the three because this is an ENDECA MIGRATION instrument.
+
+⚠️ **The repo already knew.** `tests/test_capability_manifest.py::KNOWN_UNINDEXED`
+listed all three under *"alternate identifiers nobody searches by yet"* — true,
+and self-fulfilling, since nothing searched by identifier at all. The audit
+rediscovered an inventory that was already being kept; what changed is the
+answer, not the knowledge. **Read that list before concluding a field is
+missing by accident.**
+
+Still on it as REAL gaps, unfixed: `merchandising.pinned_for_queries` /
+`buried_for_queries`, `content.manufacturer`, `eligibility.country_of_origin` /
+`state_restrictions` / `embargo_until`, `availability.lead_time_days` /
+`inventory_by_location`, and the whole `relationships.*` set — which the
+`recommend` capability will need.
+
+`tests/index/test_fed_but_not_indexed.py` guards it. 🔴 It RUNS the mapper
+rather than scanning its source: the first version matched
+`"field": doc.identity.` with a regex and went blind the moment the projection
+became a loop over `getattr`.
+
+## 🟢 DEMO media — generated, and labelled as such
+
+The ESCI parquet has **no price and no image column**. `ops/bin/seed-demo-media.py`
+invents both and feeds them through the real ingestion path.
+
+| | |
+|---|---|
+| prices | plausible-by-category, `.99`, ~1 in 5 on sale. A $900 pocket notebook discredits every number on the screen |
+| tiles | flat data-URI SVG, brand initials, the word PLACEHOLDER. Not a URL — an image fetched from somewhere is an outbound request on a customer's page |
+| source | 🔴 `pim`, not `demo-media`. The feed REFUSES an unconfigured source, correctly: it would rank below every known one and silently never win |
+| removal | `DELETE FROM fragments WHERE source_id='pim' AND domain IN ('price','media')` |
+
+⚠️ `Image.role` must be `hero`. `mapping.py` picks the display image with
+`next(i.url for i in doc.images if i.role == "hero")` — any other role is
+indexed and then silently never shown.
+
+The console renders a thumbnail and a was/now price when they exist, and the
+thumbnail COLUMN appears only when there is one: a fixed column leaves an empty
+gutter on catalogues with no imagery, which reads as broken rather than absent.
 
 ## 🔴 WHICH fields are searched now comes from the REGISTRY
 
