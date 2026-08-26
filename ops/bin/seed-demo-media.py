@@ -12,8 +12,12 @@ showing a rectangle this script drew.
 That is fine for a demo and NOT fine if anyone mistakes it for data. Three
 things keep it honest:
 
-  * the fragment `source_id` is `demo-media`, so every generated value is
-    traceable and removable with one DELETE;
+  * the fragment `source_id` is a REAL configured source (`pim` by default),
+    because the feed refuses an unconfigured one -- and it is right to: an
+    unknown source ranks below every known one and would silently never win, so
+    accepting it would mean accepting data that can never be seen. The demo
+    values are still removable in one statement, by (source_id, domain), because
+    nothing else on this box feeds price or media;
   * prices are plausible-by-category rather than random, because a $900 pocket
     notebook is worse than no price at all -- it makes the whole screen suspect;
   * images are flat colour blocks with the brand written on them, obviously
@@ -132,6 +136,10 @@ def main() -> int:
     ap.add_argument("--dsn", default=os.environ.get("CSEARCH_DSN"))
     ap.add_argument("--limit", type=int, default=0, help="0 = every product")
     ap.add_argument("--batch", type=int, default=500)
+    # Must be one the deployment's PrecedenceConfig knows -- pim, erp, wms,
+    # amazon, academy. `pim` is where a real retailer's images and prices come
+    # from, so the demo takes the same path a customer's would.
+    ap.add_argument("--source", default="pim")
     args = ap.parse_args()
     if not args.key:
         ap.error("no admin key: pass --key or set CSEARCH_ADMIN_KEY")
@@ -201,7 +209,7 @@ def main() -> int:
         for i in range(0, len(claims), args.batch):
             chunk = claims[i : i + args.batch]
             body = json.dumps({
-                "source_id": "demo-media",
+                "source_id": args.source,
                 "batch_id": f"demo-{domain}-{version}-{i // args.batch}",
                 "records": chunk,
             }).encode()
@@ -219,8 +227,10 @@ def main() -> int:
             print(f"    {domain}: {sent}/{len(claims)}", end="\r", flush=True)
         print(f"    {domain}: {sent} claims accepted        ")
 
-    print("\n  Done. Everything above is INVENTED and tagged source_id=demo-media.")
-    print("  Remove with: DELETE FROM fragments WHERE source_id = 'demo-media';")
+    print(f"\n  Done. Everything above is INVENTED, fed as source_id={args.source!r}.")
+    print("  Remove with:")
+    print(f"    DELETE FROM fragments WHERE source_id = '{args.source}' "
+          "AND domain IN ('price','media');")
     return 0
 
 
