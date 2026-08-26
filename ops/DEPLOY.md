@@ -73,14 +73,21 @@ uv sync
 #
 #     NEVER `zk upconfig` by hand: an invalid configset fails SILENTLY, Solr
 #     keeps the last good schema, and RELOAD still answers status 0.
-CONFIGSET="catalog_$(date +%Y%m%d)"
+# 🔴 CSEARCH_SOLR_HOME must be set on VPS3: the script defaults to
+# ~/opt/solr-10.0.0 and Solr lives at /opt/solr-10.0.0 there.
+export CSEARCH_SOLR_HOME=/opt/solr-10.0.0
+CONFIGSET="catalog_$(date +%Y%m%d_%H%M)"
 CSEARCH_CONFIGSET="$CONFIGSET" ./ops/bin/push-solr-config.sh desc_en
 
 # 4 · Build a NEW collection WITH THAT CONFIGSET, verify, swap the alias.
 #     The live collection keeps its old schema and its writes throughout.
+# NO tenant_id in the body -- it comes from the KEY, and ReindexRequest
+# forbids extras, so sending it is a 422. This runbook said otherwise until
+# 2026-08-26.
 curl -sf -X POST http://localhost:8097/admin/reindex \
   -H "Authorization: Bearer $CSEARCH_ADMIN_KEY" \
-  -d "{\"tenant_id\":\"<tenant>\",\"alias\":\"catalog_live\",\"configset\":\"$CONFIGSET\"}"
+  -H "Content-Type: application/json" \
+  -d "{\"alias\":\"catalog_live\",\"configset\":\"$CONFIGSET\"}"
 
 # 5 · Verify BEFORE restarting anything user-facing
 curl -sf http://localhost:8097/health | python3 -m json.tool
@@ -130,12 +137,45 @@ git pull origin master
 ./ops/bin/init-db.sh                       # only if tables were added
 curl -sf -X POST http://localhost:8097/admin/reindex \
   -H "Authorization: Bearer $CSEARCH_ADMIN_KEY" \
-  -d '{"tenant_id":"acme","alias":"catalog_live"}'
+  -H "Content-Type: application/json" \
+  -d '{"alias":"catalog_live"}'
 ```
 
 A field-flag change still needs the dated configset from step 3, passed to
 reindex as `"configset"`, because the new collection must be built with the new
 schema. What it no longer needs is a restart.
+
+---
+
+## 🔴 A copyField change needs a REINDEX, and its absence is SILENT
+
+Done 2026-08-26 for `identifiers` (sku, product_id, mpn, gtin, upc -> one field
+so identifier lookup is one query). A copyField populates at INDEX TIME, so
+pushing the configset is only half the job: every document written before it
+existed has the field in the schema and NOTHING in it, and the branch that reads
+it then finds nothing **silently** -- an empty result is indistinguishable from
+"no such identifier". `/health` stays green throughout.
+
+The full sequence that was actually run, and worked:
+
+```bash
+export CSEARCH_SOLR_HOME=/opt/solr-10.0.0
+CONFIGSET="catalog_$(date +%Y%m%d_%H%M)"
+CSEARCH_CONFIGSET="$CONFIGSET" ./ops/bin/push-solr-config.sh identifiers
+
+curl -sf -X POST http://127.0.0.1:8097/admin/reindex \
+  -H "Authorization: Bearer $ADMIN_KEY" -H "Content-Type: application/json" \
+  -d "{\"alias\":\"catalog_live\",\"configset\":\"$CONFIGSET\"}"
+# -> 4,998 records, 4,998 projected, verified, swapped. 2m33s.
+
+.venv/bin/python -c 'import django;django.setup();
+  from django.core.management import call_command;
+  call_command("collectstatic", interactive=False)'
+sudo systemctl restart saral-search-api
+```
+
+**Verify with a real identifier, not with /health.** Before: `B000MOO21W` -> 0
+hits. After: 1 hit with `diag.notes.matched_identifier = true`.
 
 ---
 
