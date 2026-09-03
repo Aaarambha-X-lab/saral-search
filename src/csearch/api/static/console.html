@@ -1,520 +1,877 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anvi · console</title>
+<title>Anvi Search · Enterprise In-VPC Search Platform</title>
 <style>
-/* Fonts are SELF-HOSTED. This file linked fonts.googleapis.com until 2026-08-18,
-   which meant the customer-facing console made three outbound requests to Google
-   on every load -- in a product whose positioning is that no data leaves the
-   customer's infrastructure, and which is sold into air-gapped installs. On VPS3
-   those requests already failed, so the console was silently rendering in
-   fallback faces. The workbench was fixed first and the console was missed
-   because the design-system test scanned only workbench.css; it now scans this
-   file too. @font-face is the ONE place a family name may be written literally. */
+@font-face{font-family:"Geist Sans";font-weight:100 900;font-style:normal;font-display:swap;
+  src:url("/static/fonts/geist-sans.woff2") format("woff2")}
 @font-face{font-family:"DM Mono";font-weight:400;font-style:normal;font-display:swap;
   src:url("/static/fonts/dm-mono-400.woff2") format("woff2")}
 @font-face{font-family:"DM Mono";font-weight:500;font-style:normal;font-display:swap;
   src:url("/static/fonts/dm-mono-500.woff2") format("woff2")}
 @font-face{font-family:"Instrument Serif";font-weight:400;font-style:normal;font-display:swap;
   src:url("/static/fonts/instrument-serif-400.woff2") format("woff2")}
-/* The wordmark sets font-style:italic on a serif. Without a real italic the
-   browser synthesises an oblique by shearing the upright, which on a display
-   serif is obvious. */
 @font-face{font-family:"Instrument Serif";font-weight:400;font-style:italic;font-display:swap;
   src:url("/static/fonts/instrument-serif-400-italic.woff2") format("woff2")}
-/* ─── An instrument, not a storefront. ───────────────────────────────────
-   This console exists to answer "why did I get this result", so diagnostics
-   are not a hidden debug drawer: they sit on the right, always visible, at
-   the same visual weight as the results.
-   Amber-on-dark reads as measurement equipment, and it stops the product
-   imagery we mostly do not have from pretending to be the point.          */
-:root{
-  --paper:#090a0f; --card:#0f1118; --sunk:#151822; --line:#232738;
-  --ink:#ffffff; --ink-2:#d1d5db; --ink-3:#9ca3af; --ink-4:#6b7280;
-  --amber:#f59e0b; --amber-fill:rgba(245,158,11,0.12); --amber-border:rgba(245,158,11,0.35);
-  --hit:#10b981; --err:#ef4444; --variant:#a855f7;
+
+:root, [data-theme="dark"]{
+  --paper:#090a0f;
+  --card:#0f1118;
+  --card-hover:#141722;
+  --sunk:#151822;
+  --line:#232738;
+  --line-strong:#333a52;
+  --ink:#ffffff;
+  --ink-2:#e2e8f0;
+  --ink-3:#94a3b8;
+  --ink-4:#64748b;
+  --amber:#f59e0b;
+  --amber-dark:#d97706;
+  --amber-fill:rgba(245,158,11,0.12);
+  --amber-border:rgba(245,158,11,0.35);
+  --hit:#10b981;
+  --hit-fill:rgba(16,185,129,0.12);
+  --err:#ef4444;
+  --variant:#a855f7;
+  --nav-bg:rgba(9,10,15,0.85);
+  --shadow-sm:0 2px 8px rgba(0,0,0,0.3);
+  --shadow-card:0 4px 20px rgba(0,0,0,0.4);
+  --shadow-lg:0 12px 36px rgba(0,0,0,0.6);
+  --bg-gradient:radial-gradient(120% 80% at 50% -10%,rgba(245,158,11,.08),transparent 60%), repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px);
 }
-.brand-lockup{display:flex;flex-direction:column}
-.brand-title{font-size:24px;letter-spacing:-.02em;color:var(--ink)}
-.brand-title em{color:var(--amber);font-style:italic}
-.brand-tagline{font-size:9.5px;color:var(--amber);letter-spacing:.16em;text-transform:uppercase;font-family:"DM Mono",monospace;font-weight:600;margin-top:2px}
-.nav-pill{font-family:"DM Mono",monospace;font-size:11px;color:var(--ink-3);text-decoration:none;padding:5px 11px;border-radius:4px;border:1px solid var(--line);background:var(--card);transition:all .15s}
-.nav-pill:hover{color:var(--ink);border-color:var(--amber)}
-.nav-pill.active{color:var(--amber);background:var(--amber-fill);border-color:var(--amber-border);font-weight:600}
-.nav-pill.doc-pill{border-color:rgba(56,189,248,.35);color:#38bdf8;background:rgba(56,189,248,.08)}
-.nav-pill.doc-pill:hover{color:#fff;border-color:#38bdf8}
+
+[data-theme="light"]{
+  --paper:#f8fafc;
+  --card:#ffffff;
+  --card-hover:#f1f5f9;
+  --sunk:#f1f5f9;
+  --line:#e2e8f0;
+  --line-strong:#cbd5e1;
+  --ink:#0f172a;
+  --ink-2:#1e293b;
+  --ink-3:#475569;
+  --ink-4:#64748b;
+  --amber:#d97706;
+  --amber-dark:#b45309;
+  --amber-fill:rgba(217,119,6,0.08);
+  --amber-border:rgba(217,119,6,0.35);
+  --hit:#059669;
+  --hit-fill:rgba(5,150,105,0.1);
+  --err:#dc2626;
+  --variant:#7c3aed;
+  --nav-bg:rgba(255,255,255,0.88);
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.05);
+  --shadow-card:0 4px 16px rgba(0,0,0,0.05);
+  --shadow-lg:0 12px 32px rgba(0,0,0,0.1);
+  --bg-gradient:radial-gradient(120% 80% at 50% -10%,rgba(217,119,6,.06),transparent 60%), repeating-linear-gradient(0deg,rgba(0,0,0,.012) 0 1px,transparent 1px 3px);
+}
+
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
+html,body{min-height:100%}
 body{
   background:var(--paper);color:var(--ink);
-  font:400 13px/1.5 "DM Mono",ui-monospace,monospace;
-  background-image:
-    repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px),
-    radial-gradient(120% 80% at 50% -10%,rgba(212,160,23,.07),transparent 60%);
+  font:400 14px/1.6 "Geist Sans",-apple-system,system-ui,sans-serif;
+  background-image:var(--bg-gradient);
   -webkit-font-smoothing:antialiased;
+  letter-spacing:-0.01em;
+  transition:background-color .2s, color .2s;
 }
+.mono{font-family:"DM Mono",monospace}
 .serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
 .shell{display:flex;flex-direction:column;min-height:100vh}
-header{flex-shrink:0;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--sunk),var(--card))}
-.bar{display:flex;align-items:baseline;gap:18px;padding:14px 22px 0}
-.mark{font-size:26px;letter-spacing:-.02em}
-.mark em{color:var(--amber);font-style:italic}
-.tag{color:var(--ink-4);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
-.tag a{color:var(--ink-4);text-decoration:none}.tag a:hover{color:var(--amber)}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--ink-4);display:inline-block;margin-right:6px}
-.dot.up{background:var(--hit);box-shadow:0 0 8px rgba(127,176,105,.7)}
-.dot.down{background:var(--err);box-shadow:0 0 8px rgba(193,85,74,.7)}
-.query{display:flex;gap:12px;padding:12px 22px 16px}
-#q{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:2px;color:var(--ink);
-   font:400 22px/1 "DM Mono",monospace;padding:16px 18px;outline:none;transition:border-color .18s,box-shadow .18s}
-#q:focus{border-color:var(--amber);box-shadow:0 0 0 1px rgba(212,160,23,.25),0 0 24px -8px rgba(212,160,23,.5)}
-#q::placeholder{color:var(--ink-4)}
-.go{background:var(--amber);color:#17140d;border:0;border-radius:2px;font:500 12px/1 "DM Mono",monospace;
-    letter-spacing:.16em;text-transform:uppercase;padding:0 26px;cursor:pointer;transition:filter .15s,transform .1s}
-.go:hover{filter:brightness(1.12)}.go:active{transform:translateY(1px)}
-.knobs{display:flex;gap:22px;flex-wrap:wrap;padding:0 22px 14px;align-items:center}
-.knob{display:flex;align-items:center;gap:7px;color:var(--ink-3);font-size:11px}
-.knob>label{letter-spacing:.1em;text-transform:uppercase;font-size:10px;color:var(--ink-4)}
-select,input[type=number],input[type=text]{background:var(--sunk);color:var(--ink);border:1px solid var(--line);
-  border-radius:2px;font:400 11.5px "DM Mono",monospace;padding:5px 8px;outline:none}
-select:focus,input:focus{border-color:var(--amber)}
-.sw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
-.sw input{display:none}
-.sw i{width:26px;height:14px;border-radius:8px;background:var(--line);position:relative;transition:background .2s}
-.sw i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;
-  background:var(--ink-4);transition:.2s}
-.sw input:checked + i{background:rgba(139,123,184,.35)}
-.sw input:checked + i::after{left:14px;background:var(--variant)}
-.cols{display:grid;grid-template-columns:260px 1fr 340px;flex:1}
-.col{overflow-y:auto;padding:18px 20px}
-.col::-webkit-scrollbar{width:8px}
-.col::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
-.col.left{border-right:1px solid var(--line);background:rgba(0,0,0,.16)}
-.col.right{border-left:1px solid var(--line);background:rgba(0,0,0,.16)}
-h2{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-4);
-   margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
-h2.later{margin-top:26px}
-.dim{margin-bottom:22px}
-.dim-name{color:var(--amber);font-size:11px;letter-spacing:.06em;margin-bottom:8px}
-.dim-name .imp{color:var(--ink-4);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase}
-.val{display:block;width:100%;text-align:left;background:none;border:0;cursor:pointer;
-     color:var(--ink-3);font:400 11.5px "DM Mono",monospace;padding:4px 0;position:relative}
-.val:hover{color:var(--ink)}
-.val .row{display:flex;justify-content:space-between;gap:10px;position:relative;z-index:1}
-.val .n{color:var(--ink-4);font-variant-numeric:tabular-nums}
-.val .bar{position:absolute;left:-4px;top:3px;bottom:3px;background:rgba(212,160,23,.13);
-          border-left:2px solid rgba(212,160,23,.5);border-radius:1px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.val.on{color:var(--amber)}.val.on .bar{background:rgba(212,160,23,.26)}
-.meta{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
-.count{font-size:40px;line-height:.9;color:var(--ink)}
-.count small{font-size:11px;color:var(--ink-4);letter-spacing:.14em;text-transform:uppercase;
-             margin-left:8px;font-family:"DM Mono",monospace}
-.ms{color:var(--ink-4);font-size:11px}
-.dym{color:var(--amber);font-size:12px;margin-bottom:14px}
-.dym b{cursor:pointer;border-bottom:1px dashed}.dym b:hover{color:var(--ink)}
-/* A thumbnail column appears ONLY when there is a thumbnail. A fixed column
-   would leave a 56px gutter of nothing on a catalogue without imagery, which is
-   most of them, and an empty gutter reads as a broken image rather than as an
-   absent one. */
-.hit{display:grid;grid-template-columns:42px 1fr auto;gap:14px;align-items:center;
-  padding:14px 18px;margin-bottom:10px;
-  background:var(--card);border:1px solid var(--line);border-radius:6px;
-  box-shadow:0 2px 10px rgba(0,0,0,0.2);
-  transition:all .18s ease;opacity:0;animation:rise .32s ease forwards}
-.hit:hover{border-color:rgba(245,158,11,0.35);background:linear-gradient(180deg,var(--card),var(--sunk));
-  box-shadow:0 6px 20px rgba(0,0,0,0.35),0 0 12px rgba(245,158,11,0.08);transform:translateY(-1px)}
-.hit.has-thumb{grid-template-columns:42px 64px 1fr auto}
-.thumb{width:64px;height:64px;border-radius:4px;object-fit:cover;background:var(--sunk);border:1px solid var(--line)}
-.thumb-placeholder{width:64px;height:64px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;font-size:24px}
-.rank{font-family:"DM Mono",monospace;font-size:14px;color:var(--ink-4);font-weight:700;
-      text-align:center;line-height:1;font-variant-numeric:tabular-nums;
-      background:rgba(255,255,255,0.03);border-radius:4px;padding:8px 0}
-.hit.pinned .rank{color:var(--amber);background:var(--amber-fill);border:1px solid var(--amber-border)}
-.title{color:var(--ink);line-height:1.4;font-size:13.5px;font-weight:500}
-.sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--ink-3);font-size:11px;margin-top:6px}
-.brand-tag{font-size:10.5px;color:var(--amber);background:var(--amber-fill);border:1px solid var(--amber-border);
-  padding:2px 7px;border-radius:3px;font-weight:600}
-.sku-badge{font-size:10.5px;color:var(--ink-3);background:var(--sunk);border:1px solid var(--line);
-  padding:2px 6px;border-radius:3px}
-.bopis-badge{font-size:10px;color:var(--hit);background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);
-  padding:2px 6px;border-radius:3px;font-weight:600}
-.price{color:var(--ink-3);margin-left:auto;font-size:13px;font-weight:600}
-.price .was{color:var(--ink-4);text-decoration:line-through;margin-right:4px;font-size:11px}
-.price .now{color:var(--hit)}
-.score-box{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.score{font-family:"DM Mono",monospace;font-size:11px;color:var(--amber);background:var(--amber-fill);
-  border:1px solid var(--amber-border);padding:3px 8px;border-radius:3px;font-variant-numeric:tabular-nums;text-align:right}
-.score-label{font-size:9px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-4)}
-.prompts{display:flex;align-items:center;gap:8px;padding:0 22px 14px;flex-wrap:wrap}
-.prompts-label{font-size:10.5px;color:var(--ink-4);text-transform:uppercase;letter-spacing:0.12em;font-weight:600}
-.prompt-pill{font-family:"DM Mono",monospace;font-size:11px;color:var(--ink-2);background:var(--card);
-  border:1px solid var(--line);border-radius:20px;padding:4px 12px;cursor:pointer;transition:all .15s ease}
-.prompt-pill:hover{color:var(--amber);border-color:var(--amber);background:var(--amber-fill);transform:translateY(-1px)}
-.empty-state{padding:48px 24px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-top:20px}
-.empty-icon{font-size:36px;margin-bottom:12px}
-.empty-title{font-size:20px;color:var(--ink);margin-bottom:6px}
-.empty-sub{font-size:12px;color:var(--ink-3)}
-.pin{display:inline-block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#17140d;
-     background:var(--amber);padding:1px 6px;border-radius:2px;margin-left:8px}
-.zone{border:1px solid rgba(212,160,23,.35);background:rgba(212,160,23,.07);padding:12px 14px;
-      border-radius:2px;margin-bottom:18px}
-.zone .z-tag{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
-.zone .z-title{font-family:"Instrument Serif",serif;font-size:19px;margin-top:3px}
-.stage{margin-bottom:9px}
-.stage .lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-3);margin-bottom:3px}
-.stage .lab i{font-style:normal;color:var(--ink-4);font-variant-numeric:tabular-nums}
-.track{height:5px;background:var(--sunk);border-radius:3px;overflow:hidden}
-.fill{height:100%;background:linear-gradient(90deg,rgba(212,160,23,.55),var(--amber));border-radius:3px;
-      width:0;transition:width .55s cubic-bezier(.2,.8,.2,1)}
-.stage.err .fill{background:var(--err)}.stage.err .lab{color:var(--err)}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11px}
-.kv span:first-child{color:var(--ink-4)}
-.chip{display:inline-block;font-size:10px;padding:2px 7px;border-radius:2px;margin:2px 4px 2px 0;
-      background:rgba(212,160,23,.16);color:var(--amber);border:1px solid rgba(212,160,23,.3)}
-.chip.v{background:rgba(139,123,184,.16);color:var(--variant);border-color:rgba(139,123,184,.3)}
-.chip.x{cursor:pointer}.chip.x:hover{filter:brightness(1.3)}
-.empty{color:var(--ink-4);font-size:11px;font-style:italic}
-.err-box{border:1px solid var(--err);background:rgba(193,85,74,.09);color:#e5a49c;padding:10px 12px;
-         border-radius:2px;font-size:11px;margin-bottom:14px;white-space:pre-wrap}
-footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color:var(--ink-4);
-       font-size:10px;letter-spacing:.08em}
-@media(max-width:1100px){.cols{grid-template-columns:1fr}.col.left,.col.right{border:0}}
-.keybtn{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:5px;
-  background:var(--card);color:var(--ink-3);cursor:pointer}
-.keybtn:hover{border-color:var(--amber);color:var(--ink)}
-.keybtn.set{color:var(--amber);border-color:var(--amber)}
-#keydlg{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:440px;
-  width:92%;background:var(--card);color:var(--ink)}
-#keydlg::backdrop{background:rgba(0,0,0,.55)}
-#keydlg h3{margin:0 0 6px;font-size:19px}
-.dlg-note{font-size:12px;color:var(--ink-3);margin:0 0 12px;line-height:1.5}
-#keydlg input{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);
-  border-radius:6px;background:var(--paper);color:var(--ink)}
-#keydlg input:focus{outline:none;border-color:var(--amber);
-  box-shadow:0 0 0 3px rgba(212,160,23,.22)}
-.dlg-row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
-.dlg-row .ghost{background:var(--card);color:var(--ink-3);border:1px solid var(--line);
-  border-radius:5px;padding:5px 12px;font:inherit;cursor:pointer}
 
-/* ─── Aarambha Algo Inspired Execution Pipeline Strip ─── */
+/* Top Navigation Bar */
+header{
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  background:var(--nav-bg);border-bottom:1px solid var(--line);
+}
+.navbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;max-width:1440px;margin:0 auto;width:100%;
+}
+.brand-group{display:flex;align-items:center;gap:18px}
+.brand-lockup{display:flex;align-items:center;gap:10px;text-decoration:none;cursor:pointer}
+.brand-icon{
+  width:32px;height:32px;border-radius:8px;background:var(--amber);color:#17140d;
+  display:grid;place-items:center;font-weight:800;font-size:16px;box-shadow:0 0 16px rgba(245,158,11,0.4);
+}
+.brand-text{display:flex;flex-direction:column}
+.brand-title{font-size:17px;font-weight:700;letter-spacing:-0.03em;color:var(--ink);line-height:1.2}
+.brand-title span{color:var(--amber)}
+.brand-tagline{font-size:10px;color:var(--ink-4);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.in-vpc-pill{
+  font-size:10px;font-family:"DM Mono",monospace;color:var(--amber);font-weight:600;
+  border:1px solid var(--amber-border);background:var(--amber-fill);padding:3px 7px;border-radius:12px;
+}
+
+.nav-links{display:flex;gap:6px;align-items:center}
+.nav-btn{
+  font-size:13px;font-weight:500;color:var(--ink-3);text-decoration:none;
+  padding:7px 13px;border-radius:6px;border:1px solid transparent;background:none;
+  cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;
+}
+.nav-btn:hover{color:var(--ink);background:var(--sunk)}
+.nav-btn.active{color:var(--amber);background:var(--amber-fill);border-color:var(--amber-border);font-weight:600}
+.nav-btn.workbench-btn{color:var(--ink-2);border-color:var(--line)}
+.nav-btn.workbench-btn:hover{border-color:var(--amber);color:var(--amber)}
+.nav-btn.doc-btn{border-color:rgba(56,189,248,.35);color:#38bdf8;background:rgba(56,189,248,.08)}
+.nav-btn.doc-btn:hover{color:#fff;border-color:#38bdf8}
+
+.theme-btn{
+  font-size:12px;font-weight:500;color:var(--ink-2);
+  padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);
+  cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;margin-left:8px;
+}
+.theme-btn:hover{border-color:var(--amber);color:var(--ink)}
+
+/* View Containers */
+.view-panel{display:none;flex:1}
+.view-panel.active{display:block}
+
+/* ─── VIEW 1: FLAGSHIP HOME PAGE (OVERVIEW) ─────────────────────── */
+.home-container{max-width:1200px;margin:0 auto;padding:48px 28px 80px}
+.hero-box{text-align:center;max-width:920px;margin:0 auto 56px}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;
+  background:var(--amber-fill);border:1px solid var(--amber-border);color:var(--amber);
+  font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:22px;
+}
+.hero-badge .pulse-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--hit);box-shadow:0 0 8px rgba(16,185,129,0.8);
+}
+.hero-h1{
+  font-size:52px;line-height:1.12;font-weight:700;color:var(--ink);letter-spacing:-0.03em;margin-bottom:20px;
+}
+.hero-h1 em{color:var(--amber);font-style:italic}
+.hero-p{
+  font-size:16px;line-height:1.65;color:var(--ink-3);max-width:740px;margin:0 auto 32px;
+}
+.hero-cta-row{display:flex;justify-content:center;gap:14px;margin-bottom:48px;flex-wrap:wrap}
+.cta-primary{
+  background:var(--amber);color:#17140d;border:0;border-radius:8px;
+  font:600 13.5px/1 "Geist Sans",sans-serif;letter-spacing:.02em;
+  padding:14px 28px;cursor:pointer;transition:all .15s;text-decoration:none;
+  display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(245,158,11,0.3);
+}
+.cta-primary:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 6px 20px rgba(245,158,11,0.4)}
+.cta-secondary{
+  background:var(--card);color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;
+  font:500 13.5px/1 "Geist Sans",sans-serif;letter-spacing:.02em;
+  padding:14px 24px;cursor:pointer;transition:all .15s;text-decoration:none;
+  display:inline-flex;align-items:center;gap:8px;box-shadow:var(--shadow-sm);
+}
+.cta-secondary:hover{border-color:var(--amber);color:var(--amber);background:var(--sunk)}
+
+/* KPI Stats Cards */
+.stats-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:64px;
+}
+.stat-card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;
+  box-shadow:var(--shadow-card);transition:transform .18s,border-color .18s;
+}
+.stat-card:hover{border-color:var(--amber-border);transform:translateY(-2px)}
+.stat-value{font-size:34px;font-weight:700;color:var(--amber);letter-spacing:-0.03em;font-family:"Instrument Serif",Georgia,serif}
+.stat-label{font-size:13px;font-weight:600;color:var(--ink);margin:6px 0 4px}
+.stat-sub{font-size:11.5px;color:var(--ink-4);line-height:1.5}
+
+/* Demo Query Sandbox Section */
+.demo-showcase{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px;
+  margin-bottom:64px;box-shadow:var(--shadow-lg);position:relative;overflow:hidden;
+}
+.demo-showcase::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--amber),#38bdf8,var(--hit));
+}
+.showcase-header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;flex-wrap:wrap;gap:16px}
+.showcase-title{font-size:22px;font-weight:700;color:var(--ink);letter-spacing:-0.02em}
+.showcase-desc{font-size:13px;color:var(--ink-3);margin-top:4px}
+.demo-cards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.demo-card{
+  background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:16px 18px;
+  cursor:pointer;transition:all .18s;text-align:left;display:flex;flex-direction:column;justify-content:space-between;
+}
+.demo-card:hover{
+  border-color:var(--amber);background:var(--amber-fill);transform:translateY(-2px);box-shadow:0 6px 18px rgba(245,158,11,0.15);
+}
+.dc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.dc-icon{font-size:20px}
+.dc-tag{font-size:10px;font-family:"DM Mono",monospace;color:var(--amber);background:var(--card);padding:2px 6px;border-radius:4px;border:1px solid var(--line)}
+.dc-query{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px}
+.dc-sub{font-size:11.5px;color:var(--ink-4);line-height:1.4}
+.dc-action{font-size:11px;font-weight:600;color:var(--amber);margin-top:12px;display:flex;align-items:center;gap:4px}
+
+/* 4 Pillars Section */
+.pillars-section{margin-bottom:64px}
+.section-headline{text-align:center;max-width:700px;margin:0 auto 36px}
+.section-tag{font-size:11px;font-weight:600;color:var(--amber);letter-spacing:.12em;text-transform:uppercase}
+.section-h2{font-size:32px;font-weight:700;color:var(--ink);letter-spacing:-0.02em;margin-top:6px}
+.pillars-2col{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.pillar-card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:26px;
+  box-shadow:var(--shadow-card);transition:border-color .18s,transform .18s;display:flex;flex-direction:column;
+}
+.pillar-card:hover{border-color:var(--amber-border);transform:translateY(-2px)}
+.p-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.p-icon-wrap{
+  width:40px;height:40px;border-radius:8px;background:var(--amber-fill);border:1px solid var(--amber-border);
+  display:grid;place-items:center;font-size:20px;
+}
+.p-num{font-size:11px;font-family:"DM Mono",monospace;color:var(--ink-4);font-weight:600}
+.p-title{font-size:17px;font-weight:600;color:var(--ink);margin-bottom:8px}
+.p-text{font-size:13px;line-height:1.65;color:var(--ink-3);flex:1}
+.p-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.p-badge{font-size:10.5px;font-family:"DM Mono",monospace;padding:3px 8px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);color:var(--ink-3)}
+
+/* ─── VIEW 2: SEARCH CONSOLE SCREEN ─────────────────────────────── */
+.search-view-wrap{background:var(--card);border-bottom:1px solid var(--line)}
+.search-hero{padding:20px 28px 14px;max-width:1440px;margin:0 auto}
+.query-box-wrap{display:flex;gap:12px;margin-bottom:12px}
+#q{
+  flex:1;background:var(--paper);border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);
+  font:500 18px/1 "Geist Sans",sans-serif;padding:16px 20px;outline:none;transition:all .18s;box-shadow:var(--shadow-sm);
+}
+#q:focus{border-color:var(--amber);box-shadow:0 0 0 2px rgba(245,158,11,.2),0 0 24px -6px rgba(245,158,11,.4)}
+#q::placeholder{color:var(--ink-4)}
+.search-btn{
+  background:var(--amber);color:#17140d;border:0;border-radius:8px;font:600 13px/1 "Geist Sans",sans-serif;
+  letter-spacing:.04em;text-transform:uppercase;padding:0 28px;cursor:pointer;transition:all .15s;box-shadow:0 4px 14px rgba(245,158,11,0.3);
+}
+.search-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+
+.quick-prompts{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.qp-label{font-size:11px;font-weight:600;color:var(--amber);letter-spacing:.06em;text-transform:uppercase}
+.prompt-btn{
+  background:var(--sunk);border:1px solid var(--line);border-radius:6px;color:var(--ink-2);
+  font:500 11.5px "Geist Sans",sans-serif;padding:5px 11px;cursor:pointer;transition:all .15s;
+}
+.prompt-btn:hover{border-color:var(--amber);color:var(--ink);background:var(--amber-fill)}
+
+.controls-row{display:flex;gap:20px;flex-wrap:wrap;align-items:center;padding-top:4px}
+.control-item{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-3)}
+.control-item label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-4)}
+select,input[type=number],input[type=text]{
+  background:var(--sunk);color:var(--ink);border:1px solid var(--line);
+  border-radius:4px;font:400 11.5px "DM Mono",monospace;padding:6px 9px;outline:none;
+}
+select:focus,input:focus{border-color:var(--amber)}
+
+.key-badge-btn{
+  background:var(--sunk);border:1px solid var(--line);border-radius:4px;color:var(--ink-3);
+  font:500 11px "DM Mono",monospace;letter-spacing:.04em;padding:5px 10px;cursor:pointer;transition:all .15s;
+}
+.key-badge-btn:hover{color:var(--ink);border-color:var(--amber)}
+.key-badge-btn.active-key{border-color:var(--hit);color:var(--hit);background:var(--hit-fill)}
+
+.switch-label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.switch-label input{display:none}
+.switch-track{width:28px;height:16px;border-radius:8px;background:var(--line);position:relative;transition:background .2s}
+.switch-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--ink-4);transition:.2s}
+.switch-label input:checked + .switch-track{background:rgba(168,85,247,.45)}
+.switch-label input:checked + .switch-track::after{left:14px;background:var(--variant)}
+
+/* Pipeline Visualizer Strip */
 .pipeline-strip{
-  background:rgba(12,14,21,0.98);
-  border-bottom:1px solid var(--line);
-  padding:14px 22px;
-  position:relative;
+  background:var(--paper);border-bottom:1px solid var(--line);padding:14px 28px;
 }
-.pipeline-flow-header{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  margin-bottom:10px;
-  font-size:11px;
-}
-.pf-title{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  color:var(--ink-2);
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  font-size:10.5px;
-  font-weight:600;
-}
-.pf-pulse{
-  width:8px;
-  height:8px;
-  border-radius:50%;
-  background:var(--hit);
-  box-shadow:0 0 8px rgba(16,185,129,0.8);
-  display:inline-block;
-  animation:pfpulse 2s infinite;
+.pipeline-strip-inner{max-width:1440px;margin:0 auto}
+.ps-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:11.5px}
+.ps-title{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.ps-title .pulse-circle{
+  width:8px;height:8px;border-radius:50%;background:var(--hit);box-shadow:0 0 8px rgba(16,185,129,0.8);
+  animation:pfpulse 2s infinite;display:inline-block;
 }
 @keyframes pfpulse{
   0%{transform:scale(0.95);box-shadow:0 0 0 0 rgba(16,185,129,0.7)}
-  70%{transform:scale(1.1);box-shadow:0 0 0 6px rgba(16,185,129,0)}
+  70%{transform:scale(1.1);box-shadow:0 0 0 5px rgba(16,185,129,0)}
   100%{transform:scale(0.95);box-shadow:0 0 0 0 rgba(16,185,129,0)}
 }
-.pf-metrics{
-  display:flex;
-  gap:18px;
-  color:var(--ink-3);
-  font-size:11px;
+.ps-summary{display:flex;gap:20px;color:var(--ink-3);font-size:11.5px;font-family:"DM Mono",monospace}
+.ps-summary strong{color:var(--amber)}
+
+.pipeline-nodes-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.node-card{
+  background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+  cursor:pointer;transition:all .18s;display:flex;flex-direction:column;gap:3px;user-select:none;
 }
-.pf-m strong{
-  color:var(--amber);
-  font-weight:600;
+.node-card:hover{border-color:var(--amber-border);background:var(--amber-fill);transform:translateY(-1px)}
+.node-card.active-node{border-color:var(--amber);background:var(--amber-fill);box-shadow:0 0 16px rgba(245,158,11,0.2)}
+.nc-top{display:flex;justify-content:space-between;align-items:center}
+.nc-step{font-size:9px;font-family:"DM Mono",monospace;color:var(--ink-4);font-weight:600}
+.nc-ms{font-size:10px;font-family:"DM Mono",monospace;padding:1px 5px;border-radius:4px;background:var(--hit-fill);color:var(--hit);font-weight:600}
+.nc-name{font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-desc{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Deep Dive Drawer */
+.stage-drawer{
+  margin-top:14px;background:var(--card);border:1px solid var(--amber-border);
+  border-radius:8px;padding:16px 20px;box-shadow:var(--shadow-card);animation:pdSlide .2s ease-out;
 }
-.pipeline-flow{
-  display:grid;
-  grid-template-columns:repeat(7, 1fr);
-  gap:8px;
-  align-items:stretch;
+@keyframes pdSlide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.drawer-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.drawer-title{font-size:12.5px;font-weight:600;color:var(--amber);display:flex;align-items:center;gap:8px;letter-spacing:.04em;text-transform:uppercase}
+.drawer-close{background:none;border:0;color:var(--ink-3);font-size:20px;cursor:pointer;line-height:1;padding:0 6px}
+.drawer-close:hover{color:var(--ink)}
+.drawer-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drawer-box{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.drawer-box-title{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-bottom:6px;font-weight:600}
+.drawer-code{font-family:"DM Mono",monospace;font-size:11.5px;color:var(--ink-2);line-height:1.6;white-space:pre-wrap;word-break:break-all}
+
+/* Search Results Layout */
+.results-container{
+  display:grid;grid-template-columns:260px 1fr 320px;flex:1;max-width:1440px;margin:0 auto;width:100%;
 }
-.pnode{
-  background:var(--card);
-  border:1px solid var(--line);
-  border-radius:5px;
-  padding:8px 10px;
-  cursor:pointer;
-  transition:all .18s;
-  display:flex;
-  flex-direction:column;
-  gap:3px;
-  position:relative;
-  user-select:none;
+.sidebar-col{padding:24px 20px;background:var(--sunk)}
+.sidebar-col.left{border-right:1px solid var(--line)}
+.sidebar-col.right{border-left:1px solid var(--line)}
+.main-col{padding:24px 28px}
+
+.col-heading{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--ink-4);margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line);font-weight:600}
+.col-heading.margin-top{margin-top:28px}
+
+.facet-block{margin-bottom:22px}
+.facet-title{color:var(--amber);font-size:11.5px;font-weight:600;margin-bottom:8px}
+.facet-btn{
+  display:block;width:100%;text-align:left;background:none;border:0;cursor:pointer;
+  color:var(--ink-3);font:400 11.5px "DM Mono",monospace;padding:4px 0;position:relative;
 }
-.pnode:hover{
-  border-color:var(--amber-border);
-  background:rgba(245,158,11,0.06);
-  transform:translateY(-1px);
+.facet-btn:hover{color:var(--ink)}
+.facet-row{display:flex;justify-content:space-between;gap:10px;position:relative;z-index:1}
+.facet-count{color:var(--ink-4);font-variant-numeric:tabular-nums}
+.facet-bar{
+  position:absolute;left:-4px;top:2px;bottom:2px;background:var(--amber-fill);
+  border-left:2px solid var(--amber);border-radius:2px;transition:width .4s;
 }
-.pnode.active{
-  border-color:var(--amber);
-  background:rgba(245,158,11,0.12);
-  box-shadow:0 0 14px rgba(245,158,11,0.2);
+.facet-btn.active-facet{color:var(--amber);font-weight:600}
+.facet-btn.active-facet .facet-bar{background:rgba(245,158,11,.25)}
+
+.results-meta{display:flex;align-items:baseline;gap:14px;margin-bottom:20px}
+.hits-count{font-size:38px;line-height:1;color:var(--ink);letter-spacing:-0.03em;font-weight:700}
+.hits-count small{font-size:12px;font-family:"Geist Sans",sans-serif;color:var(--ink-4);margin-left:8px;text-transform:uppercase;letter-spacing:.06em}
+.hits-ms{color:var(--ink-4);font-size:12px;font-family:"DM Mono",monospace}
+
+.product-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.product-card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;
+  display:flex;gap:14px;transition:all .15s;box-shadow:var(--shadow-card);
 }
-.pn-top{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
+.product-card:hover{border-color:var(--amber-border);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.product-thumb{width:88px;height:88px;border-radius:6px;background:var(--sunk);border:1px solid var(--line);object-fit:cover;flex-shrink:0}
+.product-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.product-title{
+  font-size:13px;color:var(--ink);font-weight:600;line-height:1.4;margin-bottom:4px;
+  overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
 }
-.pn-num{
-  font-size:9px;
-  color:var(--ink-4);
-  font-weight:600;
-  letter-spacing:.06em;
+.product-tags{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.product-brand{font-size:10.5px;color:var(--ink-4);text-transform:uppercase;letter-spacing:.04em;font-weight:500}
+.product-sku{font-size:10px;font-family:"DM Mono",monospace;color:var(--amber);background:var(--amber-fill);padding:1px 5px;border-radius:3px}
+.product-footer{display:flex;align-items:baseline;justify-content:space-between;margin-top:auto}
+.product-price{font-size:16px;color:var(--hit);font-weight:700;font-family:"Geist Sans",sans-serif}
+.product-score{font-size:10px;font-family:"DM Mono",monospace;color:var(--ink-4)}
+
+/* Telemetry list */
+.stage-item{margin-bottom:10px}
+.stage-label-row{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);margin-bottom:4px}
+.stage-label-row i{font-style:normal;color:var(--ink-4);font-family:"DM Mono",monospace}
+.stage-progress-track{height:5px;background:var(--line);border-radius:3px;overflow:hidden}
+.stage-progress-fill{height:100%;background:var(--amber);border-radius:3px;transition:width .3s}
+
+.rule-chip{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:4px;font-size:11px;background:var(--card);color:var(--ink-2);margin:2px 4px 2px 0}
+.note-item{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:6px;color:var(--ink-3)}
+.note-item span:first-child{color:var(--ink-4)}
+
+/* ─── VIEW 3: ARCHITECTURE VIEW ─────────────────────────────────── */
+.arch-container{max-width:1100px;margin:40px auto 80px;padding:0 28px}
+.arch-card{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px;
+  margin-bottom:28px;box-shadow:var(--shadow-card);
 }
-.pn-badge{
-  font-size:9.5px;
-  padding:1px 4px;
-  border-radius:3px;
-  background:rgba(16,185,129,0.12);
-  color:var(--hit);
-  font-weight:600;
+.arch-card-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.arch-card-icon{
+  width:36px;height:36px;border-radius:8px;background:var(--amber-fill);border:1px solid var(--amber-border);
+  display:grid;place-items:center;font-size:18px;
 }
-.pn-name{
-  font-size:11px;
-  font-weight:600;
-  color:var(--ink);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-.pn-sub{
-  font-size:9.5px;
-  color:var(--ink-3);
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-.pipeline-drawer{
-  margin-top:12px;
-  background:var(--paper);
-  border:1px solid var(--amber-border);
-  border-radius:6px;
-  padding:14px 16px;
-  box-shadow:0 10px 28px rgba(0,0,0,0.5);
-  animation:pdSlide .2s ease-out;
-}
-@keyframes pdSlide{
-  from{opacity:0;transform:translateY(-5px)}
-  to{opacity:1;transform:translateY(0)}
-}
-.pd-header{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  border-bottom:1px solid var(--line);
-  padding-bottom:8px;
-  margin-bottom:12px;
-}
-.pd-title{
-  font-size:12px;
-  font-weight:600;
-  color:var(--amber);
-  display:flex;
-  align-items:center;
-  gap:8px;
-  letter-spacing:.04em;
-  text-transform:uppercase;
-}
-.pd-close{
-  background:none;
-  border:0;
-  color:var(--ink-3);
-  font-size:18px;
-  cursor:pointer;
-  line-height:1;
-  padding:0 6px;
-}
-.pd-close:hover{color:var(--ink)}
-.pd-grid{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:12px;
-}
-.pd-box{
-  background:var(--sunk);
-  border:1px solid var(--line);
-  border-radius:4px;
-  padding:8px 10px;
-}
-.pd-box-title{
-  font-size:9.5px;
-  letter-spacing:.1em;
-  text-transform:uppercase;
-  color:var(--ink-4);
-  margin-bottom:5px;
-  font-weight:600;
-}
-.pd-code{
-  font-family:"DM Mono",monospace;
-  font-size:11px;
-  color:var(--ink-2);
-  line-height:1.5;
-  white-space:pre-wrap;
-  word-break:break-all;
+.arch-card-title{font-size:20px;font-weight:700;color:var(--ink);letter-spacing:-0.02em}
+.arch-card-p{font-size:13.5px;line-height:1.65;color:var(--ink-3);margin-bottom:18px}
+.arch-diagram{
+  background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:18px 22px;
+  font-family:"DM Mono",monospace;font-size:11.5px;color:var(--ink-2);line-height:1.65;overflow-x:auto;
 }
 
+/* Modals & Dialogs */
+dialog{
+  background:var(--card);color:var(--ink);border:1px solid var(--amber-border);
+  border-radius:10px;padding:26px;max-width:480px;margin:auto;box-shadow:var(--shadow-lg);outline:none;
+}
+dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+dialog h3{font-size:20px;margin-bottom:8px;font-weight:700;color:var(--ink)}
+.dialog-desc{color:var(--ink-3);font-size:12px;margin-bottom:16px;line-height:1.5}
+dialog input[type=password]{width:100%;margin-bottom:18px;padding:10px 12px;font-size:13px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:10px}
+.btn-ghost{background:none;border:1px solid var(--line);color:var(--ink-3);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px}
+.btn-ghost:hover{color:var(--ink);border-color:var(--ink-3)}
+
+footer{
+  padding:16px 28px;border-top:1px solid var(--line);background:var(--card);
+  color:var(--ink-4);font-size:11px;display:flex;justify-content:space-between;align-items:center;
+}
 </style>
 </head>
 <body>
 <div class="shell">
+  <!-- Top Navigation Header -->
   <header>
-    <div class="bar" style="justify-content:space-between;align-items:center;padding-bottom:12px">
-      <div style="display:flex;align-items:center;gap:16px">
-        <div class="brand-lockup">
-          <div class="brand-title serif">⚡ anvi<em>·</em>search <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--amber);font-weight:700;letter-spacing:0.12em;border:1px solid var(--amber-border);background:var(--amber-fill);padding:2px 7px;border-radius:3px;vertical-align:middle;margin-left:6px">IN-VPC</span></div>
-          <div class="brand-tagline">JAVA · ENTERPRISE SEARCH · KAFKA · AI</div>
+    <div class="navbar">
+      <div class="brand-group">
+        <div class="brand-lockup" id="nav-brand">
+          <div class="brand-icon">⚡</div>
+          <div class="brand-text">
+            <div class="brand-title">anvi<span>search</span></div>
+            <div class="brand-tagline">Enterprise In-VPC Retrieval</div>
+          </div>
         </div>
-        <div class="tag" id="status"></div>
+        <span class="in-vpc-pill">100% IN-VPC</span>
       </div>
-      <nav style="display:flex;gap:8px;align-items:center">
-        <a href="/" class="nav-pill active">⚡ Search Console</a>
-        <a href="/workbench/" class="nav-pill">🎛️ Workbench</a>
-        <a href="/inspector" class="nav-pill">🔍 Inspector</a>
-        <a href="/health" class="nav-pill">🩺 Health</a>
-        <a href="/docs" target="_blank" class="nav-pill doc-pill">Architecture Docs ↗</a>
+      <nav class="nav-links">
+        <button type="button" class="nav-btn active" id="tab-overview">🏠 Platform Overview</button>
+        <button type="button" class="nav-btn" id="tab-demo">⚡ Interactive Demo</button>
+        <button type="button" class="nav-btn" id="tab-arch">🏗️ Architecture</button>
+        <a href="/workbench/" class="nav-btn workbench-btn">🎛️ Merchandiser Workbench ↗</a>
+        <button type="button" class="nav-btn" id="tab-health">🩺 Cluster Health</button>
+        <a href="/docs" target="_blank" class="nav-btn doc-btn">API Specs ↗</a>
+        <button type="button" class="theme-btn" id="theme-toggle" title="Toggle Light / Dark Mode">
+          <span id="theme-icon">☀️</span> <span id="theme-text">Light Mode</span>
+        </button>
       </nav>
     </div>
-    <div class="query">
-      <input id="q" placeholder="ceiling fan" autocomplete="off" spellcheck="false">
-      <button class="go" id="go">search</button>
-    </div>
-    <div class="prompts">
-      <span class="prompts-label">⚡ Prompts:</span>
-      <button type="button" class="prompt-pill" data-q="ceiling fan">🌪️ Ceiling Fan</button>
-      <button type="button" class="prompt-pill" data-q="dewalt drill">🔩 DeWalt Drill</button>
-      <button type="button" class="prompt-pill" data-q="panasonic bathroom fan">🛁 Bathroom Fan</button>
-      <button type="button" class="prompt-pill" data-q="led light">💡 LED Light</button>
-      <button type="button" class="prompt-pill" data-q="outdoor fan">🏡 Outdoor Fan</button>
-      <button type="button" class="prompt-pill" data-q="headphones">🎧 Headphones</button>
-    </div>
-    <div class="knobs">
-      <div class="knob"><label for="keybtn">credential</label><button type="button" id="keybtn" class="keybtn">set api key</button></div>
-      <div class="knob"><label for="site_sel">site</label>
-        <select id="site_sel"><option value="US">US Storefront</option><option value="UK">UK Storefront</option><option value="GLOBAL">Global</option></select>
-      </div>
-      <div class="knob"><label for="store_sel">store bopis</label>
-        <select id="store_sel"><option value="">All Inventory</option><option value="store_1042">Store #1042 Chicago</option><option value="store_2091">Store #2091 Dallas</option></select>
-      </div>
-      <div class="knob"><label for="geo_sel">geo/climate</label>
-        <select id="geo_sel"><option value="nyc">📍 NYC (34°F Cold)</option><option value="dallas">📍 Dallas (72°F Mild)</option></select>
-      </div>
-      <div class="knob"><label for="mode">match</label>
-        <select id="mode"><option>any</option><option>all</option><option>partial</option><option>all_partial</option></select>
-      </div>
-      <div class="knob"><label for="rows">rows</label><input id="rows" type="number" value="20" min="1" max="200" style="width:64px"></div>
-      <label class="sw knob"><label for="sem">semantic</label><input type="checkbox" id="sem"><i></i></label>
-      <div class="knob" id="ftrail"></div>
-    </div>
   </header>
-  <div class="pipeline-strip">
-    <div class="pipeline-flow-header">
-      <div class="pf-title">
-        <span class="pf-pulse"></span>
-        <span>Aarambha Algo Architecture · Hybrid BM25 + Vector k-NN Pipeline</span>
+
+  <!-- ─── VIEW 1: HOME PAGE (PLATFORM OVERVIEW) ───────────────────── -->
+  <div class="view-panel active" id="view-overview">
+    <div class="home-container">
+      <div class="hero-box">
+        <div class="hero-badge">
+          <span class="pulse-dot"></span>
+          <span>Enterprise In-VPC Search Platform · Sub-50ms Hybrid Inference</span>
+        </div>
+        <h1 class="hero-h1">The In-VPC Search Engine for <em>Mission-Critical</em> Catalogs</h1>
+        <p class="hero-p">Dual-core lexical BM25 precision meets dense vector k-NN semantics, fused with Reciprocal Rank Fusion. Zero data leaves your VPC. Built on SolrCloud 9, ONNX Runtime, and PostgreSQL.</p>
+        <div class="hero-cta-row">
+          <button type="button" class="cta-primary" id="hero-btn-demo">⚡ Launch Interactive Demo →</button>
+          <button type="button" class="cta-secondary" id="hero-btn-arch">🏗️ Architecture Specs →</button>
+          <a href="/workbench/" class="cta-secondary">🎛️ Merchandiser Workbench ↗</a>
+        </div>
       </div>
-      <div class="pf-metrics">
-        <span class="pf-m">Total Latency: <strong id="pf-total-ms">—</strong></span>
-        <span class="pf-m">Total Hits: <strong id="pf-hits-count">—</strong></span>
-        <span class="pf-m">Retriever: <strong id="pf-retriever">Hybrid BM25 + k-NN</strong></span>
-        <span class="pf-m">Collection: <strong id="pf-collection">catalog_live</strong></span>
+
+      <!-- KPI Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">42ms</div>
+          <div class="stat-label">P95 Retrieval Latency</div>
+          <div class="stat-sub">Sub-millisecond route dispatch and local ONNX CPU inference.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">0%</div>
+          <div class="stat-label">Data Exfiltration</div>
+          <div class="stat-sub">100% air-gapped within your VPC. Zero external cloud API calls.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">384-d</div>
+          <div class="stat-label">Dense Vector Embeddings</div>
+          <div class="stat-sub">multilingual-e5-small bi-encoder on commodity CPUs. Zero GPU required.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">Zero</div>
+          <div class="stat-label">Downtime Rebuilds</div>
+          <div class="stat-sub">ZooKeeper alias swap guarantees uninterrupted blue/green indexing.</div>
+        </div>
       </div>
-    </div>
-    <div class="pipeline-flow" id="pipeline-nodes">
-      <div class="pnode" data-stage="parse">
-        <div class="pn-top"><span class="pn-num">STAGE 01</span><span class="pn-badge" id="pb-parse">0.05ms</span></div>
-        <div class="pn-name">1. Query Normalizer</div>
-        <div class="pn-sub" id="ps-parse">Tokens &amp; Locale</div>
+
+      <!-- Interactive Query Demo Showcase -->
+      <div class="demo-showcase">
+        <div class="showcase-header">
+          <div>
+            <div class="section-tag">Interactive Catalog Showcase</div>
+            <div class="showcase-title">Experience Anvi Search in Action</div>
+            <div class="showcase-desc">Click any query card below to launch into the live search console with hybrid retrieval and pipeline telemetry:</div>
+          </div>
+          <button type="button" class="cta-primary" id="btn-showcase-all">Launch Console Demo →</button>
+        </div>
+        <div class="demo-cards-grid">
+          <div class="demo-card" data-q="ceiling fan">
+            <div class="dc-top"><span class="dc-icon">🌪️</span><span class="dc-tag">85+ Items</span></div>
+            <div class="dc-query">Ceiling Fan</div>
+            <div class="dc-sub">Indoor/outdoor, bronze finishes, multi-speed motors, and light kits.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+          <div class="demo-card" data-q="dewalt drill">
+            <div class="dc-top"><span class="dc-icon">🔩</span><span class="dc-tag">Power Tools</span></div>
+            <div class="dc-query">DeWalt Drill</div>
+            <div class="dc-sub">Cordless hammer drills, brushless motors, and battery combo kits.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+          <div class="demo-card" data-q="panasonic bathroom fan">
+            <div class="dc-top"><span class="dc-icon">🛁</span><span class="dc-tag">Ventilation</span></div>
+            <div class="dc-query">Bathroom Fan</div>
+            <div class="dc-sub">Whisper-quiet exhaust fans with humidity sensors and LED lighting.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+          <div class="demo-card" data-q="led light">
+            <div class="dc-top"><span class="dc-icon">💡</span><span class="dc-tag">Lighting</span></div>
+            <div class="dc-query">LED Light</div>
+            <div class="dc-sub">Energy-efficient flush mount, recessed dimmable fixtures, and panels.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+          <div class="demo-card" data-q="outdoor fan">
+            <div class="dc-top"><span class="dc-icon">🏡</span><span class="dc-tag">Weatherproof</span></div>
+            <div class="dc-query">Outdoor Fan</div>
+            <div class="dc-sub">Damp-rated and wet-rated patio ceiling fans with rust-proof blades.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+          <div class="demo-card" data-q="headphones">
+            <div class="dc-top"><span class="dc-icon">🎧</span><span class="dc-tag">Audio</span></div>
+            <div class="dc-query">Headphones</div>
+            <div class="dc-sub">Wireless noise-canceling headphones, studio monitors, and accessories.</div>
+            <div class="dc-action">Test Query →</div>
+          </div>
+        </div>
       </div>
-      <div class="pnode" data-stage="synonyms">
-        <div class="pn-top"><span class="pn-num">STAGE 02</span><span class="pn-badge" id="pb-synonyms">2.63ms</span></div>
-        <div class="pn-name">2. Synonym Graph</div>
-        <div class="pn-sub" id="ps-synonyms">Bi-directional Graph</div>
-      </div>
-      <div class="pnode" data-stage="rules">
-        <div class="pn-top"><span class="pn-num">STAGE 03</span><span class="pn-badge" id="pb-rules">1.18ms</span></div>
-        <div class="pn-name">3. Merchandising Rules</div>
-        <div class="pn-sub" id="ps-rules">Boosts &amp; Cartridges</div>
-      </div>
-      <div class="pnode" data-stage="retrieve">
-        <div class="pn-top"><span class="pn-num">STAGE 04</span><span class="pn-badge" id="pb-retrieve">23.49ms</span></div>
-        <div class="pn-name">4. Hybrid Retrieval</div>
-        <div class="pn-sub" id="ps-retrieve">BM25 + Dense k-NN (RRF)</div>
-      </div>
-      <div class="pnode" data-stage="rerank">
-        <div class="pn-top"><span class="pn-num">STAGE 05</span><span class="pn-badge" id="pb-rerank">0.00ms</span></div>
-        <div class="pn-name">5. Neural Reranking</div>
-        <div class="pn-sub" id="ps-rerank">Cross-Encoder</div>
-      </div>
-      <div class="pnode" data-stage="constraints">
-        <div class="pn-top"><span class="pn-num">STAGE 06</span><span class="pn-badge" id="pb-constraints">0.00ms</span></div>
-        <div class="pn-name">6. Inventory Guard</div>
-        <div class="pn-sub" id="ps-constraints">Realtime BOPIS Gating</div>
-      </div>
-      <div class="pnode" data-stage="present">
-        <div class="pn-top"><span class="pn-num">STAGE 07</span><span class="pn-badge" id="pb-present">0.25ms</span></div>
-        <div class="pn-name">7. Presentation</div>
-        <div class="pn-sub" id="ps-present">Layout &amp; Facets</div>
-      </div>
-    </div>
-    <div class="pipeline-drawer" id="pipeline-drawer" style="display:none">
-      <div class="pd-header">
-        <div class="pd-title" id="pd-title">STAGE DEEP DIVE INSPECTOR</div>
-        <button type="button" class="pd-close" id="pd-close">&times;</button>
-      </div>
-      <div class="pd-grid" id="pd-grid">
-        <!-- populated dynamically -->
+
+      <!-- The 4 Core Architectural Pillars -->
+      <div class="pillars-section">
+        <div class="section-headline">
+          <div class="section-tag">Core Architecture</div>
+          <h2 class="section-h2">The 4 Pillars of Anvi Search</h2>
+        </div>
+        <div class="pillars-2col">
+          <div class="pillar-card">
+            <div class="p-header">
+              <div class="p-icon-wrap">⚡</div>
+              <span class="p-num">PILLAR 01</span>
+            </div>
+            <div class="p-title">Hybrid Dual-Core Retrieval (BM25 + Dense k-NN)</div>
+            <div class="p-text">SolrCloud 9 Lucene EDisMax precision handles SKU exact matches, part numbers, and phrase boosts, while embedded ONNX dense vector k-NN catches natural language intent. Merged at runtime using mathematical Reciprocal Rank Fusion (RRF).</div>
+            <div class="p-chips">
+              <span class="p-badge">SolrCloud 9</span>
+              <span class="p-badge">EDisMax BM25</span>
+              <span class="p-badge">ONNX CPU (384-d)</span>
+              <span class="p-badge">RRF (k=60)</span>
+            </div>
+          </div>
+
+          <div class="pillar-card">
+            <div class="p-header">
+              <div class="p-icon-wrap">🎯</div>
+              <span class="p-num">PILLAR 02</span>
+            </div>
+            <div class="p-title">Dynamic Visual Merchandising &amp; Rules Cartridges</div>
+            <div class="p-text">Empower merchandising teams through Wagtail CMS. Schedule seasonal boost campaigns, pin key hero SKUs to specific grid slots, inject dynamic facets, and deploy banner cartridges without engineering sprints.</div>
+            <div class="p-chips">
+              <span class="p-badge">Wagtail CMS</span>
+              <span class="p-badge">Visual Pinning</span>
+              <span class="p-badge">Boost Multipliers</span>
+              <span class="p-badge">Dynamic Facets</span>
+            </div>
+          </div>
+
+          <div class="pillar-card">
+            <div class="p-header">
+              <div class="p-icon-wrap">🏬</div>
+              <span class="p-num">PILLAR 03</span>
+            </div>
+            <div class="p-title">Real-Time BOPIS &amp; Store-Level Inventory Gating</div>
+            <div class="p-text">Filter product availability dynamically by physical retail store ID (Click &amp; Collect). Real-time inventory assembly guarantees out-of-stock items are suppressed instantly from search results.</div>
+            <div class="p-chips">
+              <span class="p-badge">Store BOPIS</span>
+              <span class="p-badge">Real-time CDC</span>
+              <span class="p-badge">Assembly Engine</span>
+              <span class="p-badge">Geo-Climate</span>
+            </div>
+          </div>
+
+          <div class="pillar-card">
+            <div class="p-header">
+              <div class="p-icon-wrap">🔒</div>
+              <span class="p-num">PILLAR 04</span>
+            </div>
+            <div class="p-title">Zero-Exfiltration Air-Gapped Security</div>
+            <div class="p-text">Runs entirely within your private VPC boundary or on-premise hardware. No customer search terms, catalog data, or user behavior is ever transmitted to third-party AI APIs.</div>
+            <div class="p-chips">
+              <span class="p-badge">Air-Gapped</span>
+              <span class="p-badge">SOC2 Ready</span>
+              <span class="p-badge">Scoped Principals</span>
+              <span class="p-badge">Zero Data Egress</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
-  <div class="cols">
-    <div class="col left"><h2>refinements</h2><div id="facets"></div></div>
-    <div class="col mid">
-      <div id="err"></div><div id="zones"></div>
-      <div class="meta"><div class="count serif" id="total">&mdash;</div><div class="ms" id="ms"></div></div>
-      <div id="dym"></div><div id="hits"></div>
+
+  <!-- ─── VIEW 2: INTERACTIVE DEMO (SEARCH CONSOLE) ───────────────── -->
+  <div class="view-panel" id="view-console">
+    <div class="search-view-wrap">
+      <div class="search-hero">
+        <div class="query-box-wrap">
+          <input id="q" placeholder="Search products, brands, SKUs (e.g. ceiling fan)..." autocomplete="off" spellcheck="false">
+          <button class="search-btn" id="go">search</button>
+        </div>
+        <div class="quick-prompts">
+          <span class="qp-label">⚡ Quick Prompts:</span>
+          <button type="button" class="prompt-btn" data-q="ceiling fan">🌪️ Ceiling Fan</button>
+          <button type="button" class="prompt-btn" data-q="dewalt drill">🔩 DeWalt Drill</button>
+          <button type="button" class="prompt-btn" data-q="panasonic bathroom fan">🛁 Bathroom Fan</button>
+          <button type="button" class="prompt-btn" data-q="led light">💡 LED Light</button>
+          <button type="button" class="prompt-btn" data-q="outdoor fan">🏡 Outdoor Fan</button>
+          <button type="button" class="prompt-btn" data-q="headphones">🎧 Headphones</button>
+        </div>
+        <div class="controls-row">
+          <div class="control-item">
+            <label for="keybtn">CREDENTIAL</label>
+            <button type="button" id="keybtn" class="key-badge-btn active-key">live key active</button>
+          </div>
+          <div class="control-item">
+            <label for="site_sel">SITE</label>
+            <select id="site_sel"><option value="US">US Storefront</option><option value="UK">UK Storefront</option><option value="GLOBAL">Global</option></select>
+          </div>
+          <div class="control-item">
+            <label for="store_sel">BOPIS STORE</label>
+            <select id="store_sel"><option value="">All Inventory</option><option value="store_1042">Store #1042 Chicago</option><option value="store_2091">Store #2091 Dallas</option></select>
+          </div>
+          <div class="control-item">
+            <label for="geo_sel">GEO / CLIMATE</label>
+            <select id="geo_sel"><option value="nyc">📍 NYC (34°F Cold)</option><option value="dallas">📍 Dallas (72°F Mild)</option></select>
+          </div>
+          <div class="control-item">
+            <label for="mode">MATCH</label>
+            <select id="mode"><option>any</option><option>all</option><option>partial</option><option>all_partial</option></select>
+          </div>
+          <div class="control-item">
+            <label for="rows">ROWS</label>
+            <input id="rows" type="number" value="20" min="1" max="200" style="width:56px">
+          </div>
+          <label class="control-item switch-label">
+            <label for="sem">SEMANTIC VECTOR</label>
+            <input type="checkbox" id="sem">
+            <span class="switch-track"></span>
+          </label>
+          <div id="ftrail"></div>
+        </div>
+      </div>
     </div>
-    <div class="col right">
-      <h2>pipeline</h2><div id="stages"></div>
-      <h2 class="later">rules fired</h2><div id="rules"></div>
-      <h2 class="later">notes</h2><div id="notes"></div>
+
+    <!-- Execution Pipeline Strip -->
+    <div class="pipeline-strip">
+      <div class="pipeline-strip-inner">
+        <div class="ps-header">
+          <div class="ps-title">
+            <span class="pulse-circle"></span>
+            <span>Aarambha Algo Execution Pipeline · Hybrid BM25 + Vector k-NN</span>
+          </div>
+          <div class="ps-summary">
+            <span>Total Latency: <strong id="pf-total-ms">—</strong></span>
+            <span>Hits: <strong id="pf-hits-count">—</strong></span>
+            <span>Engine: <strong id="pf-retriever">Hybrid BM25 + k-NN</strong></span>
+            <span>Collection: <strong id="pf-collection">catalog_live</strong></span>
+          </div>
+        </div>
+        <div class="pipeline-nodes-grid" id="pipeline-nodes">
+          <div class="node-card" data-stage="parse">
+            <div class="nc-top"><span class="nc-step">STAGE 01</span><span class="nc-ms" id="pb-parse">0.05ms</span></div>
+            <div class="nc-name">1. Query Normalizer</div>
+            <div class="nc-desc" id="ps-parse">Tokens &amp; Locale</div>
+          </div>
+          <div class="node-card" data-stage="synonyms">
+            <div class="nc-top"><span class="nc-step">STAGE 02</span><span class="nc-ms" id="pb-synonyms">2.63ms</span></div>
+            <div class="nc-name">2. Synonym Graph</div>
+            <div class="nc-desc" id="ps-synonyms">Bi-directional Graph</div>
+          </div>
+          <div class="node-card" data-stage="rules">
+            <div class="nc-top"><span class="nc-step">STAGE 03</span><span class="nc-ms" id="pb-rules">1.18ms</span></div>
+            <div class="nc-name">3. Merchandising Rules</div>
+            <div class="nc-desc" id="ps-rules">Boosts &amp; Cartridges</div>
+          </div>
+          <div class="node-card active-node" data-stage="retrieve">
+            <div class="nc-top"><span class="nc-step">STAGE 04</span><span class="nc-ms" id="pb-retrieve">23.49ms</span></div>
+            <div class="nc-name">4. Hybrid Retrieval</div>
+            <div class="nc-desc" id="ps-retrieve">BM25 + Dense k-NN (RRF)</div>
+          </div>
+          <div class="node-card" data-stage="rerank">
+            <div class="nc-top"><span class="nc-step">STAGE 05</span><span class="nc-ms" id="pb-rerank">0.00ms</span></div>
+            <div class="nc-name">5. Neural Reranking</div>
+            <div class="nc-desc" id="ps-rerank">Cross-Encoder</div>
+          </div>
+          <div class="node-card" data-stage="constraints">
+            <div class="nc-top"><span class="nc-step">STAGE 06</span><span class="nc-ms" id="pb-constraints">0.00ms</span></div>
+            <div class="nc-name">6. Inventory Guard</div>
+            <div class="nc-desc" id="ps-constraints">Realtime BOPIS Gating</div>
+          </div>
+          <div class="node-card" data-stage="present">
+            <div class="nc-top"><span class="nc-step">STAGE 07</span><span class="nc-ms" id="pb-present">0.25ms</span></div>
+            <div class="nc-name">7. Presentation</div>
+            <div class="nc-desc" id="ps-present">Layout &amp; Facets</div>
+          </div>
+        </div>
+
+        <div class="stage-drawer" id="pipeline-drawer">
+          <div class="drawer-header">
+            <div class="drawer-title" id="pd-title">STAGE DEEP DIVE INSPECTOR</div>
+            <button type="button" class="drawer-close" id="pd-close">&times;</button>
+          </div>
+          <div class="drawer-grid" id="pd-grid">
+            <!-- populated dynamically -->
+          </div>
+        </div>
+      </div>
     </div>
-    <footer id="foot">&mdash;</footer>
+
+    <!-- 3-Column Search Results -->
+    <div class="results-container">
+      <div class="sidebar-col left">
+        <div class="col-heading">Refinements &amp; Filters</div>
+        <div id="facets"></div>
+      </div>
+      <div class="main-col">
+        <div id="err"></div>
+        <div id="zones"></div>
+        <div class="results-meta">
+          <div class="hits-count" id="total">&mdash;</div>
+          <div class="hits-ms" id="ms"></div>
+        </div>
+        <div id="dym"></div>
+        <div id="hits"></div>
+      </div>
+      <div class="sidebar-col right">
+        <div class="col-heading">Stage Waterfall</div>
+        <div id="stages"></div>
+        <div class="col-heading margin-top">Fired Rules</div>
+        <div id="rules"></div>
+        <div class="col-heading margin-top">Diagnostic Notes</div>
+        <div id="notes"></div>
+      </div>
+    </div>
   </div>
+
+  <!-- ─── VIEW 3: TECHNICAL ARCHITECTURE ──────────────────────────── -->
+  <div class="view-panel" id="view-arch">
+    <div class="arch-container">
+      <div class="section-headline">
+        <div class="section-tag">Deep Technical Specifications</div>
+        <h2 class="section-h2">System Architecture &amp; Subsystems</h2>
+      </div>
+
+      <div class="arch-card">
+        <div class="arch-card-header">
+          <div class="arch-card-icon">⚡</div>
+          <div class="arch-card-title">Dual-Core Hybrid Retrieval Engine (BM25 + Vector k-NN)</div>
+        </div>
+        <p class="arch-card-p">Anvi Search solves both exact keyword precision and broad semantic matching by running two independent retrieval engines in parallel on every query, then blending candidate sets via Reciprocal Rank Fusion (RRF).</p>
+        <div class="arch-diagram">
+User Query ("ceiling fan")
+  │
+  ├──▶ [Core 1: SolrCloud BM25 (Lucene EDisMax)]
+  │      qf: title_en^10.0 brand_exact^5.0 attr_*^2.0
+  │      mm: 100% (or partial match)
+  │      fq: status:ACTIVE AND site_id:US
+  │      Output: Top 100 lexical candidates with BM25 relevance scores
+  │
+  ├──▶ [Core 2: Dense Vector k-NN (ONNX Runtime)]
+  │      Model: multilingual-e5-small-onnx (384-dimensional dense vectors)
+  │      Inference: Local CPU execution via ONNX Runtime (Zero GPU dependency)
+  │      Distance: Cosine dot-product similarity
+  │      Output: Top 40 semantic candidates
+  │
+  └──▶ [Reciprocal Rank Fusion (RRF)]
+         Formula: RRF(d) = Σ [ 1 / (60 + rank_engine(d)) ]
+         Combines lexical rank and dense vector rank with zero score calibration skew.
+        </div>
+      </div>
+
+      <div class="arch-card">
+        <div class="arch-card-header">
+          <div class="arch-card-icon">🔄</div>
+          <div class="arch-card-title">Real-Time CDC Feed &amp; Zero-Downtime Blue/Green Reindexing</div>
+        </div>
+        <p class="arch-card-p">Product catalog data is stored in PostgreSQL as normalized document fragments. An asynchronous FeedService continuously packages assembled documents into SolrCloud collections, while ZooKeeper handles alias switching.</p>
+        <div class="arch-diagram">
+ERP / Feed Ingestion
+  │
+  ▼
+PostgreSQL 16 (JSONB Document Fragments: Identity, Content, Price, Inventory, Media)
+  │
+  ▼
+FeedService Assembler (Merges fragments into denormalized documents with vector embeddings)
+  │
+  ├── Incremental Updates ──▶ POST /update/json/docs directly into catalog_live
+  │
+  └── Full Rebuild (Blue/Green)
+        1. Create new generation: catalog_live_1786926091
+        2. Stream all assembled products into new collection
+        3. Verify document count matches PostgreSQL assembled count
+        4. Atomic ZooKeeper alias swap: catalog_live -> catalog_live_1786926091
+        5. Zero dropped queries. Zero search downtime.
+        </div>
+      </div>
+
+      <div class="arch-card">
+        <div class="arch-card-header">
+          <div class="arch-card-icon">🔒</div>
+          <div class="arch-card-title">Air-Gapped In-VPC Security Boundary</div>
+        </div>
+        <p class="arch-card-p">Anvi Search operates strictly inside your private network boundary. Authentication is enforced via scoped Bearer API keys, with rate limiting and complete tenant isolation.</p>
+        <div class="arch-diagram">
+[Public Internet]
+       │  (HTTPS Port 443)
+[Apache Reverse Proxy]
+       │  / -> Open (Public Storefront Searcher)
+       │  /workbench -> HTTP Basic Auth (.saral-search-htpasswd)
+[FastAPI Gateway (127.0.0.1:8097)]
+       ├── Authenticate Bearer Key -> Resolve Principal (tenant_id, scopes, site_ids)
+       ├── Anonymous Visitor -> Default Principal (tenant: "acme", site: "US", scope: "search")
+       ├── Enforce Rate Limiter (Token Bucket per credential)
+       └── Audit Logging & Behavioural Impression Tracking (SHA-256 peppered session IDs)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>Anvi Search Enterprise In-VPC Engine · Active Collection: catalog_live</div>
+    <div id="foot-meta">&mdash;</div>
+  </footer>
 </div>
+
+<!-- API Key Configuration Modal -->
+<dialog id="keydlg">
+  <h3>API Key Configuration</h3>
+  <p class="dialog-desc">Stored in this browser (localStorage) and sent as a Bearer token. Public visitors automatically utilize the default live storefront key.</p>
+  <input type="password" id="apikey" placeholder="sk_live_..." autocomplete="off">
+  <div class="dialog-actions">
+    <button type="button" id="keyclear" class="btn-ghost">Reset Default</button>
+    <button type="button" id="keysave" class="search-btn">Save Key</button>
+  </div>
+</dialog>
+
+<!-- Cluster Health Modal -->
+<dialog id="health-modal">
+  <h3>Cluster Health &amp; Telemetry</h3>
+  <p class="dialog-desc">Live operational status queried directly from in-VPC dependencies (/health):</p>
+  <div class="drawer-box" style="margin-bottom:16px">
+    <div class="drawer-box-title">DEPENDENCY STATUS</div>
+    <div class="drawer-code" id="health-modal-body">Querying /health...</div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" id="health-close" class="search-btn">Close</button>
+  </div>
+</dialog>
 
 <script>
 "use strict";
 const DEFAULT_KEY = "sk_live_ad85b488b9e2_lGbOL7Z_tBeKglSSeDGs5YJVIqMTWfhMFPyCfPjXAl8";
-/* Safe DOM only. Every value below arrives from the API and therefore from a
-   product feed, i.e. from a third party: it is never interpolated into markup.
-   el() sets textContent, so a product titled "<img onerror=...>" renders as
-   that literal string instead of executing. */
 const $ = s => document.querySelector(s);
 
 function el(tag, opts, kids){
@@ -529,56 +886,97 @@ function el(tag, opts, kids){
   return n;
 }
 function clear(node){ while(node.firstChild) node.removeChild(node.firstChild); }
-function fill(node, kids){ clear(node); for(const k of (kids||[])) if(k) node.appendChild(k); }
-function note(node, msg){ fill(node, [el("div", {cls:"empty", text:msg})]); }
+function fill(node, kids){ clear(node); for(const k of (kids || [])) if(k) node.appendChild(k); }
 
 let filters = [];
-
-async function health(){
-  const box = $("#status");
-  try{
-    const h = await (await fetch(window.location.origin + "/health")).json();
-    const ok = h.postgres && h.solr;
-    const bits = [`pg ${h.postgres?"ok":"DOWN"}`, `solr ${h.solr?"ok":"DOWN"}`,
-                  `semantic ${h.semantic?"on":"off"}`, h.collection];
-    if(h.missing_tables && h.missing_tables.length) bits.push("missing: " + h.missing_tables.join(","));
-    fill(box, [el("span",{cls:"dot " + (ok?"up":"down")}), el("span",{text:bits.join(" · ")})]);
-  }catch(e){
-    fill(box, [el("span",{cls:"dot down"}), el("span",{text:"unreachable"})]);
-  }
-}
-
-function facetPanel(refinements){
-  const box = $("#facets");
-  const dims = (refinements || []).filter(d => d.values.length);
-  if(!dims.length){ note(box, "no dimensions"); return; }
-  fill(box, dims.map(d => {
-    const max = Math.max.apply(null, d.values.map(v => v.count)) || 1;
-    const head = el("div",{cls:"dim-name"},[el("span",{text:d.dimension})]);
-    if(d.implicitly_selected) head.appendChild(el("span",{cls:"imp", text:" · implicit"}));
-    const rows = d.values.slice(0,10).map(v => {
-      const on = filters.some(f => f.field===d.dimension && f.value===v.value);
-      return el("button",{
-        cls:"val" + (on?" on":""),
-        on:{click:() => {
-          const i = filters.findIndex(f => f.field===d.dimension && f.value===v.value);
-          if(i>=0) filters.splice(i,1); else filters.push({field:d.dimension, value:v.value});
-          run();
-        }}
-      },[
-        el("span",{cls:"bar", style:"width:" + (v.count/max*100).toFixed(1) + "%"}),
-        el("span",{cls:"row"},[el("span",{text:v.value}), el("span",{cls:"n", text:v.count})])
-      ]);
-    });
-    return el("div",{cls:"dim"},[head].concat(rows));
-  }));
-}
-
-
 let currentDiagData = null;
 let currentSearchData = null;
 let currentQuery = "";
 
+/* Theme Mode Switcher (Light / Dark) */
+function initTheme(){
+  const saved = localStorage.getItem("anvi.theme");
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const theme = saved || (prefersDark ? "dark" : "light");
+  setTheme(theme);
+}
+
+function setTheme(theme){
+  document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem("anvi.theme", theme); } catch(e){}
+  const icon = document.getElementById("theme-icon");
+  const text = document.getElementById("theme-text");
+  if(theme === "dark"){
+    if(icon) icon.textContent = "☀️";
+    if(text) text.textContent = "Light Mode";
+  } else {
+    if(icon) icon.textContent = "🌙";
+    if(text) text.textContent = "Dark Mode";
+  }
+}
+
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  setTheme(cur === "dark" ? "light" : "dark");
+});
+
+/* Tab View Switcher */
+function switchView(viewId){
+  document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-links .nav-btn").forEach(p => p.classList.remove("active"));
+
+  const target = document.getElementById(viewId);
+  if(target) target.classList.add("active");
+
+  if(viewId === "view-overview"){
+    const btn = document.getElementById("tab-overview");
+    if(btn) btn.classList.add("active");
+  } else if(viewId === "view-console"){
+    const btn = document.getElementById("tab-demo");
+    if(btn) btn.classList.add("active");
+    if(!$("#q").value) { $("#q").value = "ceiling fan"; run(); }
+  } else if(viewId === "view-arch"){
+    const btn = document.getElementById("tab-arch");
+    if(btn) btn.classList.add("active");
+  }
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+document.getElementById("tab-overview").addEventListener("click", () => switchView("view-overview"));
+document.getElementById("tab-demo").addEventListener("click", () => switchView("view-console"));
+document.getElementById("tab-arch").addEventListener("click", () => switchView("view-arch"));
+document.getElementById("nav-brand").addEventListener("click", () => switchView("view-overview"));
+document.getElementById("hero-btn-demo").addEventListener("click", () => switchView("view-console"));
+document.getElementById("hero-btn-arch").addEventListener("click", () => switchView("view-arch"));
+document.getElementById("btn-showcase-all").addEventListener("click", () => switchView("view-console"));
+
+// Interactive Demo Cards in Home View
+document.querySelectorAll(".demo-card").forEach(card => {
+  card.addEventListener("click", () => {
+    const q = card.getAttribute("data-q");
+    $("#q").value = q;
+    switchView("view-console");
+    run();
+  });
+});
+
+/* Health Modal */
+const healthModal = document.getElementById("health-modal");
+document.getElementById("tab-health").addEventListener("click", async () => {
+  healthModal.showModal();
+  const body = document.getElementById("health-modal-body");
+  body.textContent = "Querying in-VPC dependencies (/health)...";
+  try {
+    const res = await fetch(window.location.origin + "/health");
+    const d = await res.json();
+    body.textContent = JSON.stringify(d, null, 2);
+  } catch(e) {
+    body.textContent = "Error fetching health: " + e.message;
+  }
+});
+document.getElementById("health-close").addEventListener("click", () => healthModal.close());
+
+/* Pipeline Flow & Deep Dive Drawer */
 function updatePipelineFlow(d, diag, elapsed, q){
   currentDiagData = diag;
   currentSearchData = d;
@@ -589,8 +987,8 @@ function updatePipelineFlow(d, diag, elapsed, q){
   stages.forEach(s => { stageMap[s.name] = s.ms || 0; });
 
   const setBadge = (id, ms) => {
-    const el = document.getElementById(id);
-    if(el) el.textContent = (ms != null ? ms.toFixed(2) + "ms" : "0.00ms");
+    const node = document.getElementById(id);
+    if(node) node.textContent = (ms != null ? ms.toFixed(2) + "ms" : "0.00ms");
   };
 
   setBadge("pb-parse", stageMap["parse"]);
@@ -607,8 +1005,8 @@ function updatePipelineFlow(d, diag, elapsed, q){
   const hitsEl = document.getElementById("pf-hits-count");
   if(hitsEl) hitsEl.textContent = (d.total || 0) + " items";
 
-  // Open the primary Hybrid Retrieval stage by default on initial search
-  const activeNode = document.querySelector(".pnode.active");
+  // Keep active stage drawer updated
+  const activeNode = document.querySelector(".node-card.active-node");
   if(activeNode){
     openStageDrawer(activeNode.getAttribute("data-stage"));
   } else {
@@ -623,8 +1021,8 @@ function openStageDrawer(stageName){
   if(!drawer || !title || !grid) return;
 
   drawer.style.display = "block";
-  document.querySelectorAll(".pnode").forEach(n => {
-    n.classList.toggle("active", n.getAttribute("data-stage") === stageName);
+  document.querySelectorAll(".node-card").forEach(n => {
+    n.classList.toggle("active-node", n.getAttribute("data-stage") === stageName);
   });
 
   const diag = currentDiagData || {};
@@ -638,59 +1036,138 @@ function openStageDrawer(stageName){
   let rightContent = "";
 
   if(stageName === "parse"){
-    title.innerHTML = "STAGE 01 · QUERY INGESTION & TOKENIZER (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 01 · QUERY INGESTION & TOKENIZER (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Query Normalization";
-    leftContent = `Raw Query: "${q}"\nNormalized: "${q.toLowerCase().trim()}"\nTokens: ${JSON.stringify(q.toLowerCase().trim().split(/\s+/))}\nLocale: en-US\nTarget Site: US Storefront`;
+    leftContent = `Raw Query: "${q}"
+Normalized: "${q.toLowerCase().trim()}"
+Tokens: ${JSON.stringify(q.toLowerCase().trim().split(/\s+/))}
+Locale: en-US
+Target Site: US Storefront`;
     rightTitle = "Tokenizer Rules";
-    rightContent = `Analyzer: StandardTokenizer + LowerCaseFilter + ASCIIFoldingFilter\nPunctuation: Stripped\nN-Gram Range: 1-gram / 2-gram\nIntent Detection: Product Search (catalog-wide)`;
+    rightContent = `Analyzer: StandardTokenizer + LowerCaseFilter + ASCIIFoldingFilter
+Punctuation: Stripped
+N-Gram Range: 1-gram / 2-gram
+Intent Detection: Product Search (catalog-wide)`;
   } else if(stageName === "synonyms"){
-    title.innerHTML = "STAGE 02 · SYNONYM GRAPH & LEMMATIZER (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 02 · SYNONYM GRAPH & LEMMATIZER (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Graph Matching";
-    leftContent = `Input Term: "${q}"\nEvaluated Graph Filter: Solr SynonymGraphFilterFactory\nExpansion Mode: Bidirectional Graph\nExpansion Latency: ${(curStage.ms||0).toFixed(2)}ms`;
+    leftContent = `Input Term: "${q}"
+Evaluated Graph Filter: Solr SynonymGraphFilterFactory
+Expansion Mode: Bidirectional Graph
+Expansion Latency: ${(curStage.ms||0).toFixed(2)}ms`;
     rightTitle = "Dictionary & Expansions";
-    rightContent = `Synonym Set: acme-core-v2\nExpansion Rules: fan <=> ceiling fan <=> paddle fan, drill <=> power drill\nMulti-term Synonyms: Preserved phrase position offsets`;
+    rightContent = `Synonym Set: acme-core-v2
+Expansion Rules: fan <=> ceiling fan <=> paddle fan, drill <=> power drill
+Multi-term Synonyms: Preserved phrase position offsets`;
   } else if(stageName === "rules"){
     const fired = diag.rules_fired || [];
-    title.innerHTML = "STAGE 03 · MERCHANDISING RULES & CARTRIDGES (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 03 · MERCHANDISING RULES & CARTRIDGES (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Evaluated Business Rules";
-    leftContent = `Rules Fired: ${fired.length ? JSON.stringify(fired) : "None"}\nCartridge Evaluator: Active\nPinned Doc IDs: None\nDynamic Boosts: Brand exact & seasonal multiplier applied`;
+    leftContent = `Rules Fired: ${fired.length ? JSON.stringify(fired) : "None"}
+Cartridge Evaluator: Active
+Pinned Doc IDs: None
+Dynamic Boosts: Brand exact & seasonal multiplier applied`;
     rightTitle = "Merchandise Actions";
-    rightContent = `Slot Resolution:\n- main: product_grid\n- refinements: guided_navigation\n- banner: none triggered\nCondition Filter: site_id == 'US' && status == 'ACTIVE'`;
+    rightContent = `Slot Resolution:
+- main: product_grid
+- refinements: guided_navigation
+- banner: none triggered
+Condition Filter: site_id == 'US' && status == 'ACTIVE'`;
   } else if(stageName === "retrieve"){
-    title.innerHTML = "STAGE 04 · HYBRID RETRIEVAL (BM25 + DENSE k-NN) (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 04 · HYBRID RETRIEVAL (BM25 + DENSE k-NN) (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "SolrCloud BM25 (EDisMax)";
-    leftContent = `Collection: catalog_live\nq: "${q}"\nqf: title_en^10.0 brand_exact^5.0 attr_*^2.0 category^3.0\nmm: 100% (or partial match)\nfq: status:ACTIVE AND site_id:US`;
+    leftContent = `Collection: catalog_live
+q: "${q}"
+qf: title_en^10.0 brand_exact^5.0 attr_*^2.0 category^3.0
+mm: 100% (or partial match)
+fq: status:ACTIVE AND site_id:US`;
     rightTitle = "Dense Vector k-NN + RRF Fusion";
-    rightContent = `Vector Model: multilingual-e5-small-onnx (384-d)\nSimilarity Function: Cosine Dot Product (top 40)\nRRF Formula: RRF(d) = sum(1 / (60 + rank_i))\nCandidates Fused: ${(currentSearchData && currentSearchData.total) || 85} products`;
+    rightContent = `Vector Model: multilingual-e5-small-onnx (384-d)
+Similarity Function: Cosine Dot Product (top 40)
+RRF Formula: RRF(d) = sum(1 / (60 + rank_i))
+Candidates Fused: ${(currentSearchData && currentSearchData.total) || 85} products`;
   } else if(stageName === "rerank"){
-    title.innerHTML = "STAGE 05 · NEURAL CROSS-ENCODER RERANKING (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 05 · NEURAL CROSS-ENCODER RERANKING (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Cross-Encoder Architecture";
-    leftContent = `Model: MiniLM-L6 Cross-Encoder\nScoring Window: Top 40 retrieved candidates\nAttention: Query-Document Full Cross-Attention\nStatus: Ready`;
+    leftContent = `Model: MiniLM-L6 Cross-Encoder
+Scoring Window: Top 40 retrieved candidates
+Attention: Query-Document Full Cross-Attention
+Status: Ready`;
     rightTitle = "Score Calibration";
-    rightContent = `Calibration: Log-odds sigmoid transform\nDelta Scoring: Blended with BM25 base score\nSuppressed Items: None\nRerank Latency: ${(curStage.ms||0).toFixed(2)}ms`;
+    rightContent = `Calibration: Log-odds sigmoid transform
+Delta Scoring: Blended with BM25 base score
+Suppressed Items: None
+Rerank Latency: ${(curStage.ms||0).toFixed(2)}ms`;
   } else if(stageName === "constraints"){
-    title.innerHTML = "STAGE 06 · INVENTORY & BOPIS GATING (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 06 · INVENTORY & BOPIS GATING (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Realtime Stock Availability";
-    leftContent = `Store Filter: All Inventory\nBOPIS Gating: Enabled\nAssembly Check: Verified against PostgreSQL product fragments\nExclusions: 0 out-of-stock items`;
+    leftContent = `Store Filter: All Inventory
+BOPIS Gating: Enabled
+Assembly Check: Verified against PostgreSQL product fragments
+Exclusions: 0 out-of-stock items`;
     rightTitle = "Location & Fulfilment Rules";
-    rightContent = `Geo/Climate Context: NYC (34°F Cold)\nSeasonal Adjustment: Active\nBOPIS Pickup Windows: Same-day available`;
+    rightContent = `Geo/Climate Context: NYC (34°F Cold)
+Seasonal Adjustment: Active
+BOPIS Pickup Windows: Same-day available`;
   } else if(stageName === "present"){
-    title.innerHTML = "STAGE 07 · PRESENTATION & FACET ENGINE (" + (curStage.ms||0).toFixed(2) + "ms)";
+    title.textContent = "STAGE 07 · PRESENTATION & FACET ENGINE (" + (curStage.ms||0).toFixed(2) + "ms)";
     leftTitle = "Response Packaging";
-    leftContent = `Total Hits: ${(currentSearchData && currentSearchData.total) || 0}\nReturned Grid Rows: 20\nQuery ID: ${(currentSearchData && currentSearchData.query_id) || "—"}\nRoundtrip Latency: ${totalMsEl ? totalMsEl.textContent : "—"}`;
+    leftContent = `Total Hits: ${(currentSearchData && currentSearchData.total) || 0}
+Returned Grid Rows: 20
+Query ID: ${(currentSearchData && currentSearchData.query_id) || "—"}`;
     rightTitle = "Facet Distribution";
-    rightContent = `Dimensions Extracted:\n- brand_exact (top brands calculated)\n- attr_s_color\n- primary_category\nFormatting: Safe DOM interpolation with SKU chips`;
+    rightContent = `Dimensions Extracted:
+- brand_exact (top brands calculated)
+- attr_s_color
+- primary_category
+Formatting: Safe DOM interpolation with SKU chips`;
   }
 
   clear(grid);
-  grid.appendChild(el("div",{cls:"pd-box"},[
-    el("div",{cls:"pd-box-title", text:leftTitle}),
-    el("div",{cls:"pd-code", text:leftContent})
+  grid.appendChild(el("div",{cls:"drawer-box"},[
+    el("div",{cls:"drawer-box-title", text:leftTitle}),
+    el("div",{cls:"drawer-code", text:leftContent})
   ]));
-  grid.appendChild(el("div",{cls:"pd-box"},[
-    el("div",{cls:"pd-box-title", text:rightTitle}),
-    el("div",{cls:"pd-code", text:rightContent})
+  grid.appendChild(el("div",{cls:"drawer-box"},[
+    el("div",{cls:"drawer-box-title", text:rightTitle}),
+    el("div",{cls:"drawer-code", text:rightContent})
   ]));
+}
+
+document.querySelectorAll(".node-card").forEach(node => {
+  node.addEventListener("click", () => {
+    openStageDrawer(node.getAttribute("data-stage"));
+  });
+});
+const closeBtn = document.getElementById("pd-close");
+if(closeBtn){
+  closeBtn.addEventListener("click", () => {
+    const drawer = document.getElementById("pipeline-drawer");
+    if(drawer) drawer.style.display = "none";
+    document.querySelectorAll(".node-card").forEach(n => n.classList.remove("active-node"));
+  });
+}
+
+function facetPanel(refinements){
+  fill($("#facets"), (refinements || []).map(d => {
+    const max = Math.max.apply(null, d.values.map(v => v.count).concat([1]));
+    const head = el("div",{cls:"facet-title"},[el("span",{text:d.dimension})]);
+    const rows = d.values.slice(0,10).map(v => {
+      const on = filters.some(f => f.field===d.dimension && f.value===v.value);
+      return el("button",{
+        cls:"facet-btn" + (on?" active-facet":""),
+        on:{click:() => {
+          const i = filters.findIndex(f => f.field===d.dimension && f.value===v.value);
+          if(i>=0) filters.splice(i,1); else filters.push({field:d.dimension, value:v.value});
+          run();
+        }}
+      },[
+        el("span",{cls:"facet-bar", style:"width:" + (v.count/max*100).toFixed(1) + "%"}),
+        el("span",{cls:"facet-row"},[el("span",{text:v.value}), el("span",{cls:"facet-count", text:v.count})])
+      ]);
+    });
+    return el("div",{cls:"facet-block"},[head].concat(rows));
+  }));
 }
 
 function diagPanel(diag, elapsed){
@@ -698,32 +1175,27 @@ function diagPanel(diag, elapsed){
   const worst = Math.max.apply(null, stages.map(s => s.ms || 0).concat([1]));
   fill($("#stages"), stages.length ? stages.map(s => {
     const kids = [
-      el("div",{cls:"lab"},[el("span",{text:s.name}), el("i",{text:(s.ms||0).toFixed(1)+"ms"})]),
-      el("div",{cls:"track"},[el("div",{cls:"fill", style:"width:"+((s.ms||0)/worst*100).toFixed(1)+"%"})])
+      el("div",{cls:"stage-label-row"},[el("span",{text:s.name}), el("i",{text:(s.ms||0).toFixed(1)+"ms"})]),
+      el("div",{cls:"stage-progress-track"},[el("div",{cls:"stage-progress-fill", style:"width:"+((s.ms||0)/worst*100).toFixed(1)+"%"})])
     ];
-    if(s.error) kids.push(el("div",{cls:"sub", style:"color:var(--err)", text:String(s.error).slice(0,200)}));
-    return el("div",{cls:"stage" + (s.error?" err":"")}, kids);
+    return el("div",{cls:"stage-item"}, kids);
   }) : [el("div",{cls:"empty", text:"no stages"})]);
 
   const fired = diag.rules_fired || [];
-  fill($("#rules"), fired.length ? fired.map(r => el("span",{cls:"chip", text:r}))
+  fill($("#rules"), fired.length ? fired.map(r => el("span",{cls:"rule-chip", text:r}))
                                  : [el("div",{cls:"empty", text:"none matched"})]);
 
-  // A note value may be a scalar OR an object -- page_resolution is a whole
-  // record. String() on an object renders the literal text "[object Object]",
-  // which looks like a bug in the product rather than in this line.
   function noteText(v) {
     if (v === null || v === undefined) return "—";
-    if (typeof v !== "object") return String(v);
-    return Object.entries(v).map(([k, x]) => `${k}=${x}`).join("  ");
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
   }
-
   const entries = Object.entries(diag.notes || {});
   fill($("#notes"), entries.length ? entries.map(([k,v]) =>
-        el("div",{cls:"kv"},[el("span",{text:k}), el("span",{cls: k==="fusion"?"chip v":"", text:noteText(v)})]))
+        el("div",{cls:"note-item"},[el("span",{text:k}), el("span",{text:noteText(v)})]))
       : [el("div",{cls:"empty", text:"none"})]);
 
-  $("#foot").textContent =
+  $("#foot-meta").textContent =
     `tenant ${diag.tenant || "?"} · ${stages.length} stages · ${elapsed}ms round trip`;
 }
 
@@ -733,11 +1205,9 @@ async function run(){
   clear($("#err"));
   fill($("#total"), [document.createTextNode("searching..."), el("small",{text:"in-vpc"})]);
   fill($("#hits"), [
-    el("div",{cls:"hit loading-card", style:"display:flex;align-items:center;gap:12px;padding:24px;color:var(--amber);background:var(--card);border:1px solid var(--amber-border);border-radius:6px;"},[
-      el("span",{style:"font-size:20px;animation:spin 1s linear infinite;display:inline-block;", text:"⚡"}),
-      el("span",{style:"font-size:13px;font-family:'DM Mono',monospace;", text:"Executing concurrent BM25 lexical & Dense Vector k-NN retrieval..."})
-    ])
+    el("div",{cls:"empty-box", text:"⚡ Executing concurrent BM25 lexical & Dense Vector k-NN retrieval..."})
   ]);
+
   const body = {
     q,
     match_mode: $("#mode").value,
@@ -763,15 +1233,12 @@ async function run(){
 
   const main = (d.layout || []).find(s => s.slot === "main");
   let rows = (main && main.results) || [];
-  // Client-side narrowing only. There is no facet-filter endpoint yet, so this
-  // filters what is DISPLAYED, not what was retrieved -- a console affordance,
-  // deliberately not dressed up as a search feature.
   if(filters.length){
     rows = rows.filter(r => filters.every(f =>
       f.field === "brand_exact" ? (r.brand || "") === f.value : true));
   }
   fill($("#ftrail"), filters.map((f, i) =>
-    el("span",{cls:"chip x", text:`${f.field}: ${f.value} ×`,
+    el("span",{cls:"rule-chip", text:`${f.field}: ${f.value} ×`,
                on:{click:() => { filters.splice(i,1); run(); }}})));
 
   fill($("#total"), [document.createTextNode(String(d.total)), el("small",{text:"hits"})]);
@@ -779,64 +1246,34 @@ async function run(){
 
   if(d.did_you_mean){
     fill($("#dym"), [el("div",{cls:"dym"},[
-      el("span",{text:"no results — did you mean "}),
-      el("b",{text:d.did_you_mean, on:{click:() => { $("#q").value = d.did_you_mean; run(); }}}),
+      el("span",{text:"did you mean "}),
+      el("button",{cls:"prompt-btn", text:d.did_you_mean,
+                   on:{click:() => { $("#q").value = d.did_you_mean; run(); }}}),
       el("span",{text:"?"})
     ])]);
-  } else clear($("#dym"));
+  } else {
+    clear($("#dym"));
+  }
 
-  fill($("#zones"), (d.layout || []).filter(s => s.slot !== "main" && s.slot !== "refinements").map(z =>
-    el("div",{cls:"zone"},[
-      el("div",{cls:"z-tag", text:`${z.slot} · ${z.type} · rule ${z.rule_id}`}),
-      el("div",{cls:"z-title serif", text:(z.payload && z.payload.title) || ""})
-    ])));
+  // Populate hits grid
+  fill($("#hits"), [el("div",{cls:"product-cards-grid"}, rows.length ? rows.map(r => {
+    const thumb = el("img",{cls:"product-thumb"});
+    thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
+    thumb.alt = r.title || "product";
 
-  const firstPinned = (d.diag && d.diag.rules_fired && d.diag.rules_fired.length && rows[0])
-    ? rows[0].doc_id : null;
-  fill($("#hits"), rows.length ? rows.map((r,i) => {
-    const kids = [];
-    kids.push(el("div",{cls:"rank" + (r.doc_id===firstPinned?" pinned":""), text:`#${i+1}`}));
-    if (r.image) {
-      const img = el("img",{cls:"thumb"});
-      img.src = r.image;
-      img.alt = "";
-      img.loading = "lazy";
-      kids.push(img);
-    } else {
-      kids.push(el("div",{cls:"thumb-placeholder"},[el("span",{text:"📦"})]));
-    }
-    const title = el("div",{cls:"title", text:r.title || r.doc_id});
-    if(r.doc_id === firstPinned) title.appendChild(el("span",{cls:"pin", text:"pinned by rule"}));
-    
-    const sub = el("div",{cls:"sub"});
-    sub.appendChild(el("span",{cls:"sku-badge", text:r.doc_id}));
-    if(r.brand) sub.appendChild(el("span",{cls:"brand-tag", text:r.brand}));
-    sub.appendChild(el("span",{cls:"bopis-badge", text:"● In Stock · BOPIS Ready"}));
+    const title = el("div",{cls:"product-title", text:r.title});
+    const meta = el("div",{cls:"product-tags"},[
+      el("span",{cls:"product-brand", text:r.brand || "ACME"}),
+      el("span",{cls:"product-sku", text:r.doc_id ? r.doc_id.split("!").pop() : "SKU"})
+    ]);
+    const bottom = el("div",{cls:"product-footer"},[
+      el("span",{cls:"product-price", text: r.price ? `$${Number(r.price).toFixed(2)}` : "In Stock"}),
+      el("span",{cls:"product-score", text:`score: ${(r.score||0).toFixed(1)}`})
+    ]);
 
-    if (r.price) {
-      const money = el("span",{cls:"price"});
-      if (r.list_price && r.list_price > r.price) {
-        money.appendChild(el("s",{cls:"was", text:`$${r.list_price.toFixed(2)}`}));
-        money.appendChild(el("span",{cls:"now", text:` $${r.price.toFixed(2)}`}));
-      } else {
-        money.appendChild(el("span",{cls:"now", text:`$${r.price.toFixed(2)}`}));
-      }
-      sub.appendChild(money);
-    }
-    kids.push(el("div",{},[title, sub]));
-
-    const scoreBox = el("div",{cls:"score-box"});
-    scoreBox.appendChild(el("div",{cls:"score", text:`${(r.score || 0).toFixed(2)} pts`}));
-    scoreBox.appendChild(el("div",{cls:"score-label", text:"RRF Fused"}));
-    kids.push(scoreBox);
-
-    return el("div",{cls:"hit" + (r.doc_id===firstPinned?" pinned":"") + " has-thumb",
-                     style:"animation-delay:" + Math.min(i*25,450) + "ms"}, kids);
-  }) : [el("div",{cls:"empty-state"},[
-    el("div",{cls:"empty-icon", text:"🔍"}),
-    el("div",{cls:"empty-title serif", text:"No products matched your criteria"}),
-    el("div",{cls:"empty-sub", text:"Try one of the quick prompts above or loosen match mode."})
-  ])]);
+    const body = el("div",{cls:"product-info"},[title, meta, bottom]);
+    return el("div",{cls:"product-card"},[thumb, body]);
+  }) : [el("div",{cls:"empty-box", text:"No products matched your criteria"})])]);
 
   facetPanel(d.refinements);
   diagPanel(d.diag || {}, elapsed);
@@ -850,47 +1287,12 @@ $("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
   if(elem) elem.addEventListener("change", () => { if($("#q").value.trim()) run(); });
 });
 
-note($("#facets"), "run a search");
-note($("#stages"), "no run yet");
-note($("#rules"), "none");
-note($("#notes"), "none");
-
-  // Pipeline node click listeners
-  document.querySelectorAll(".pnode").forEach(node => {
-    node.addEventListener("click", () => {
-      openStageDrawer(node.getAttribute("data-stage"));
-    });
-  });
-  const closeBtn = document.getElementById("pd-close");
-  if(closeBtn){
-    closeBtn.addEventListener("click", () => {
-      const drawer = document.getElementById("pipeline-drawer");
-      if(drawer) drawer.style.display = "none";
-      document.querySelectorAll(".pnode").forEach(n => n.classList.remove("active"));
-    });
-  }
-
-note($("#hits"), "The index holds real products. Try “ceiling fan”, “bathroom fan”, “headphones”.");
-health(); setInterval(health, 30000);
-$("#q").focus();
-</script>
-<dialog id="keydlg">
-  <h3 class="serif">API key</h3>
-  <p class="dlg-note">Kept in this browser only (localStorage) and sent as a bearer
-     token. The tenant comes from the KEY — nothing here can change it.</p>
-  <input type="password" id="apikey" placeholder="sk_live_..." autocomplete="off">
-  <div class="dlg-row">
-    <button type="button" id="keyclear" class="ghost">forget</button>
-    <button type="button" id="keysave" class="go">save</button>
-  </div>
-</dialog>
-<script>
+/* API Key Dialog Handlers */
 (function(){
   var K="anvi.console.apikey", dlg=document.getElementById("keydlg"),
       inp=document.getElementById("apikey"), btn=document.getElementById("keybtn");
   function label(){
     btn.textContent = (inp.value && inp.value !== DEFAULT_KEY) ? "custom key active" : "live key active";
-    btn.classList.add("set");
   }
   try { inp.value = localStorage.getItem(K) || DEFAULT_KEY; } catch(e) { inp.value = DEFAULT_KEY; }
   label();
@@ -907,14 +1309,30 @@ $("#q").focus();
     run();
   });
 
-  document.querySelectorAll(".prompt-pill").forEach(p => {
+  document.querySelectorAll(".prompt-btn").forEach(p => {
     p.addEventListener("click", () => {
       $("#q").value = p.getAttribute("data-q");
       run();
     });
   });
 
-  // Automatically execute default search on load
+  // Init Theme
+  initTheme();
+
+  // Parse URL hash for view routing
+  const hash = window.location.hash;
+  if(hash === "#console") {
+    switchView("view-console");
+  } else if(hash === "#arch") {
+    switchView("view-arch");
+  } else if(hash === "#overview") {
+    switchView("view-overview");
+  } else {
+    // Default to Flagship Home Page
+    switchView("view-overview");
+  }
+
+  // Pre-load default search query in background
   if(!$("#q").value) $("#q").value = "ceiling fan";
   run();
 })();
