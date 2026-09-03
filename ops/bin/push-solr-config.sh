@@ -159,7 +159,7 @@ if [ -n "${VERIFY_FIELD}" ]; then
   echo "==> verifying field '${VERIFY_FIELD}' is live"
   sleep 2
   for c in ${collections}; do
-    code=$(curl -s -o /dev/null -w "%{http_code}" \
+    code=$(curl -s -o /dev/null -w "%{http_code}" ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} \
       "${SOLR_URL}/${c}/schema/fields/${VERIFY_FIELD}")
     if [ "${code}" != "200" ]; then
       echo "    ERROR: ${c} does not have ${VERIFY_FIELD} (http ${code})"
