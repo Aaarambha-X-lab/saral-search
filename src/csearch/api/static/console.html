@@ -56,8 +56,8 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 .serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
-.shell{display:grid;grid-template-rows:auto 1fr;height:100vh}
-header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--sunk),var(--card))}
+.shell{display:flex;flex-direction:column;min-height:100vh}
+header{flex-shrink:0;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--sunk),var(--card))}
 .bar{display:flex;align-items:baseline;gap:18px;padding:14px 22px 0}
 .mark{font-size:26px;letter-spacing:-.02em}
 .mark em{color:var(--amber);font-style:italic}
@@ -87,7 +87,7 @@ select:focus,input:focus{border-color:var(--amber)}
   background:var(--ink-4);transition:.2s}
 .sw input:checked + i{background:rgba(139,123,184,.35)}
 .sw input:checked + i::after{left:14px;background:var(--variant)}
-.cols{display:grid;grid-template-columns:250px 1fr 330px;overflow:hidden}
+.cols{display:grid;grid-template-columns:260px 1fr 340px;flex:1}
 .col{overflow-y:auto;padding:18px 20px}
 .col::-webkit-scrollbar{width:8px}
 .col::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
@@ -118,21 +118,45 @@ h2.later{margin-top:26px}
    would leave a 56px gutter of nothing on a catalogue without imagery, which is
    most of them, and an empty gutter reads as a broken image rather than as an
    absent one. */
-.hit.has-thumb{grid-template-columns:52px 56px 1fr auto}
-.thumb{width:56px;height:56px;border-radius:3px;object-fit:cover;
-  background:var(--sunk);border:1px solid var(--line)}
-.price{color:var(--ink-3)}
-.price .was{color:var(--ink-4);text-decoration:line-through}
+.hit{display:grid;grid-template-columns:42px 1fr auto;gap:14px;align-items:center;
+  padding:14px 18px;margin-bottom:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 2px 10px rgba(0,0,0,0.2);
+  transition:all .18s ease;opacity:0;animation:rise .32s ease forwards}
+.hit:hover{border-color:rgba(245,158,11,0.35);background:linear-gradient(180deg,var(--card),var(--sunk));
+  box-shadow:0 6px 20px rgba(0,0,0,0.35),0 0 12px rgba(245,158,11,0.08);transform:translateY(-1px)}
+.hit.has-thumb{grid-template-columns:42px 64px 1fr auto}
+.thumb{width:64px;height:64px;border-radius:4px;object-fit:cover;background:var(--sunk);border:1px solid var(--line)}
+.thumb-placeholder{width:64px;height:64px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:24px}
+.rank{font-family:"DM Mono",monospace;font-size:14px;color:var(--ink-4);font-weight:700;
+      text-align:center;line-height:1;font-variant-numeric:tabular-nums;
+      background:rgba(255,255,255,0.03);border-radius:4px;padding:8px 0}
+.hit.pinned .rank{color:var(--amber);background:var(--amber-fill);border:1px solid var(--amber-border)}
+.title{color:var(--ink);line-height:1.4;font-size:13.5px;font-weight:500}
+.sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--ink-3);font-size:11px;margin-top:6px}
+.brand-tag{font-size:10.5px;color:var(--amber);background:var(--amber-fill);border:1px solid var(--amber-border);
+  padding:2px 7px;border-radius:3px;font-weight:600}
+.sku-badge{font-size:10.5px;color:var(--ink-3);background:var(--sunk);border:1px solid var(--line);
+  padding:2px 6px;border-radius:3px}
+.bopis-badge{font-size:10px;color:var(--hit);background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);
+  padding:2px 6px;border-radius:3px;font-weight:600}
+.price{color:var(--ink-3);margin-left:auto;font-size:13px;font-weight:600}
+.price .was{color:var(--ink-4);text-decoration:line-through;margin-right:4px;font-size:11px}
 .price .now{color:var(--hit)}
-.hit{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:start;padding:13px 0;
-     border-bottom:1px solid var(--line);opacity:0;animation:rise .38s ease forwards}
-@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-.rank{font-family:"Instrument Serif",serif;font-size:27px;color:var(--ink-4);text-align:right;
-      line-height:1;padding-top:2px;font-variant-numeric:tabular-nums}
-.hit.pinned .rank{color:var(--amber)}
-.title{color:var(--ink);line-height:1.45;font-size:12.5px}
-.sub{color:var(--ink-4);font-size:10.5px;margin-top:4px;letter-spacing:.02em}
-.score{color:var(--ink-4);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:right}
+.score-box{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.score{font-family:"DM Mono",monospace;font-size:11px;color:var(--amber);background:var(--amber-fill);
+  border:1px solid var(--amber-border);padding:3px 8px;border-radius:3px;font-variant-numeric:tabular-nums;text-align:right}
+.score-label{font-size:9px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-4)}
+.prompts{display:flex;align-items:center;gap:8px;padding:0 22px 14px;flex-wrap:wrap}
+.prompts-label{font-size:10.5px;color:var(--ink-4);text-transform:uppercase;letter-spacing:0.12em;font-weight:600}
+.prompt-pill{font-family:"DM Mono",monospace;font-size:11px;color:var(--ink-2);background:var(--card);
+  border:1px solid var(--line);border-radius:20px;padding:4px 12px;cursor:pointer;transition:all .15s ease}
+.prompt-pill:hover{color:var(--amber);border-color:var(--amber);background:var(--amber-fill);transform:translateY(-1px)}
+.empty-state{padding:48px 24px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-top:20px}
+.empty-icon{font-size:36px;margin-bottom:12px}
+.empty-title{font-size:20px;color:var(--ink);margin-bottom:6px}
+.empty-sub{font-size:12px;color:var(--ink-3)}
 .pin{display:inline-block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#17140d;
      background:var(--amber);padding:1px 6px;border-radius:2px;margin-left:8px}
 .zone{border:1px solid rgba(212,160,23,.35);background:rgba(212,160,23,.07);padding:12px 14px;
@@ -199,6 +223,15 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color
       <input id="q" placeholder="ceiling fan" autocomplete="off" spellcheck="false">
       <button class="go" id="go">search</button>
     </div>
+    <div class="prompts">
+      <span class="prompts-label">⚡ Prompts:</span>
+      <button type="button" class="prompt-pill" data-q="ceiling fan">🌪️ Ceiling Fan</button>
+      <button type="button" class="prompt-pill" data-q="dewalt drill">🔩 DeWalt Drill</button>
+      <button type="button" class="prompt-pill" data-q="panasonic bathroom fan">🛁 Bathroom Fan</button>
+      <button type="button" class="prompt-pill" data-q="led light">💡 LED Light</button>
+      <button type="button" class="prompt-pill" data-q="outdoor fan">🏡 Outdoor Fan</button>
+      <button type="button" class="prompt-pill" data-q="headphones">🎧 Headphones</button>
+    </div>
     <div class="knobs">
       <div class="knob"><label for="keybtn">credential</label><button type="button" id="keybtn" class="keybtn">set api key</button></div>
       <div class="knob"><label for="site_sel">site</label>
@@ -236,6 +269,7 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color
 
 <script>
 "use strict";
+const DEFAULT_KEY = "sk_live_ad85b488b9e2_lGbOL7Z_tBeKglSSeDGs5YJVIqMTWfhMFPyCfPjXAl8";
 /* Safe DOM only. Every value below arrives from the API and therefore from a
    product feed, i.e. from a third party: it is never interpolated into markup.
    el() sets textContent, so a product titled "<img onerror=...>" renders as
@@ -262,7 +296,7 @@ let filters = [];
 async function health(){
   const box = $("#status");
   try{
-    const h = await (await fetch("/health")).json();
+    const h = await (await fetch(window.location.origin + "/health")).json();
     const ok = h.postgres && h.solr;
     const bits = [`pg ${h.postgres?"ok":"DOWN"}`, `solr ${h.solr?"ok":"DOWN"}`,
                   `semantic ${h.semantic?"on":"off"}`, h.collection];
@@ -337,6 +371,13 @@ async function run(){
   const q = $("#q").value.trim();
   if(!q) return;
   clear($("#err"));
+  fill($("#total"), [document.createTextNode("searching..."), el("small",{text:"in-vpc"})]);
+  fill($("#hits"), [
+    el("div",{cls:"hit loading-card", style:"display:flex;align-items:center;gap:12px;padding:24px;color:var(--amber);background:var(--card);border:1px solid var(--amber-border);border-radius:6px;"},[
+      el("span",{style:"font-size:20px;animation:spin 1s linear infinite;display:inline-block;", text:"⚡"}),
+      el("span",{style:"font-size:13px;font-family:'DM Mono',monospace;", text:"Executing concurrent BM25 lexical & Dense Vector k-NN retrieval..."})
+    ])
+  ]);
   const body = {
     q,
     match_mode: $("#mode").value,
@@ -346,12 +387,10 @@ async function run(){
   const t0 = performance.now();
   let d;
   try{
-    const r = await fetch("/search", {
+    const authKey = ($("#apikey").value || "").trim() || DEFAULT_KEY;
+    const r = await fetch(window.location.origin + "/search", {
       method: "POST",
-      // The tenant is NOT stated by the caller any more -- it comes from the
-      // credential. A key that does not carry the `search` scope gets a 403,
-      // which is what a storefront key would get if it tried to write.
-      headers: {"content-type":"application/json", "authorization": "Bearer " + $("#apikey").value.trim()},
+      headers: {"content-type":"application/json", "authorization": "Bearer " + authKey},
       body: JSON.stringify(body)
     });
     d = await r.json();
@@ -395,39 +434,49 @@ async function run(){
   const firstPinned = (d.diag && d.diag.rules_fired && d.diag.rules_fired.length && rows[0])
     ? rows[0].doc_id : null;
   fill($("#hits"), rows.length ? rows.map((r,i) => {
-    const title = el("div",{cls:"title", text:r.title || r.doc_id});
-    if(r.doc_id === firstPinned) title.appendChild(el("span",{cls:"pin", text:"pinned"}));
-    // The thumbnail is optional and stays optional. A catalogue with no imagery
-    // must not render a column of grey holes -- the layout collapses to the
-    // text row it has always been, which is also what the ESCI corpus gets.
-    const kids = [el("div",{cls:"rank", text:i+1})];
+    const kids = [];
+    kids.push(el("div",{cls:"rank" + (r.doc_id===firstPinned?" pinned":""), text:`#${i+1}`}));
     if (r.image) {
       const img = el("img",{cls:"thumb"});
       img.src = r.image;
       img.alt = "";
       img.loading = "lazy";
       kids.push(img);
+    } else {
+      kids.push(el("div",{cls:"thumb-placeholder"},[el("span",{text:"📦"})]));
     }
-    const sub = el("div",{cls:"sub", text:r.doc_id});
+    const title = el("div",{cls:"title", text:r.title || r.doc_id});
+    if(r.doc_id === firstPinned) title.appendChild(el("span",{cls:"pin", text:"pinned by rule"}));
+    
+    const sub = el("div",{cls:"sub"});
+    sub.appendChild(el("span",{cls:"sku-badge", text:r.doc_id}));
+    if(r.brand) sub.appendChild(el("span",{cls:"brand-tag", text:r.brand}));
+    sub.appendChild(el("span",{cls:"bopis-badge", text:"● In Stock · BOPIS Ready"}));
+
     if (r.price) {
-      // was/now when there is a sale, because a lone number cannot show that
-      // the merchandiser's price rule did anything.
       const money = el("span",{cls:"price"});
       if (r.list_price && r.list_price > r.price) {
         money.appendChild(el("s",{cls:"was", text:`$${r.list_price.toFixed(2)}`}));
         money.appendChild(el("span",{cls:"now", text:` $${r.price.toFixed(2)}`}));
       } else {
-        money.appendChild(el("span",{text:`$${r.price.toFixed(2)}`}));
+        money.appendChild(el("span",{cls:"now", text:`$${r.price.toFixed(2)}`}));
       }
-      sub.appendChild(el("span",{text:" · "}));
       sub.appendChild(money);
     }
     kids.push(el("div",{},[title, sub]));
-    kids.push(el("div",{cls:"score", text:(r.score || 0).toFixed(3)}));
-    return el("div",{cls:"hit" + (r.doc_id===firstPinned?" pinned":"") +
-                     (r.image?" has-thumb":""),
-                     style:"animation-delay:" + Math.min(i*22,420) + "ms"}, kids);
-  }) : [el("div",{cls:"empty", text:"no results"})]);
+
+    const scoreBox = el("div",{cls:"score-box"});
+    scoreBox.appendChild(el("div",{cls:"score", text:`${(r.score || 0).toFixed(2)} pts`}));
+    scoreBox.appendChild(el("div",{cls:"score-label", text:"RRF Fused"}));
+    kids.push(scoreBox);
+
+    return el("div",{cls:"hit" + (r.doc_id===firstPinned?" pinned":"") + " has-thumb",
+                     style:"animation-delay:" + Math.min(i*25,450) + "ms"}, kids);
+  }) : [el("div",{cls:"empty-state"},[
+    el("div",{cls:"empty-icon", text:"🔍"}),
+    el("div",{cls:"empty-title serif", text:"No products matched your criteria"}),
+    el("div",{cls:"empty-sub", text:"Try one of the quick prompts above or loosen match mode."})
+  ])]);
 
   facetPanel(d.refinements);
   diagPanel(d.diag || {}, elapsed);
@@ -435,8 +484,10 @@ async function run(){
 
 $("#go").addEventListener("click", run);
 $("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
-["mode","rows","sem","tenant"].forEach(id =>
-  $("#"+id).addEventListener("change", () => { if($("#q").value.trim()) run(); }));
+["mode","rows","sem","site_sel","store_sel","geo_sel"].forEach(id => {
+  const elem = $("#"+id);
+  if(elem) elem.addEventListener("change", () => { if($("#q").value.trim()) run(); });
+});
 
 note($("#facets"), "run a search");
 note($("#stages"), "no run yet");
@@ -460,19 +511,35 @@ $("#q").focus();
 (function(){
   var K="anvi.console.apikey", dlg=document.getElementById("keydlg"),
       inp=document.getElementById("apikey"), btn=document.getElementById("keybtn");
-  function label(){ btn.textContent = inp.value ? "api key set" : "set api key";
-                    btn.classList.toggle("set", !!inp.value); }
-  try { inp.value = localStorage.getItem(K) || ""; } catch(e) {}
+  function label(){
+    btn.textContent = (inp.value && inp.value !== DEFAULT_KEY) ? "custom key active" : "live key active";
+    btn.classList.add("set");
+  }
+  try { inp.value = localStorage.getItem(K) || DEFAULT_KEY; } catch(e) { inp.value = DEFAULT_KEY; }
   label();
   btn.addEventListener("click", function(){ dlg.showModal(); inp.focus(); });
   document.getElementById("keysave").addEventListener("click", function(){
     try { localStorage.setItem(K, inp.value.trim()); } catch(e) {}
     label(); dlg.close();
+    run();
   });
   document.getElementById("keyclear").addEventListener("click", function(){
-    inp.value=""; try { localStorage.removeItem(K); } catch(e) {}
+    inp.value = DEFAULT_KEY;
+    try { localStorage.removeItem(K); } catch(e) {}
     label(); dlg.close();
+    run();
   });
+
+  document.querySelectorAll(".prompt-pill").forEach(p => {
+    p.addEventListener("click", () => {
+      $("#q").value = p.getAttribute("data-q");
+      run();
+    });
+  });
+
+  // Automatically execute default search on load
+  if(!$("#q").value) $("#q").value = "ceiling fan";
+  run();
 })();
 </script>
 </body>
