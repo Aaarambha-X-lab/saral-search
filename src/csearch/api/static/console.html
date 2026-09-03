@@ -724,6 +724,147 @@ footer{
   font-family:"DM Mono",monospace;font-size:11px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;
 }
 
+
+/* Typeahead Autocomplete Dropdown */
+.query-box-wrap { position: relative !important; }
+.suggest-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 1000;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+  font-size: 13.5px;
+  color: var(--ink);
+  gap: 12px;
+}
+.suggest-item:hover, .suggest-item.selected {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber);
+}
+.suggest-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest-icon { color: var(--ink-4); font-size: 12px; }
+.suggest-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--sunk);
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+/* Merchandising Promo Cartridge Banner */
+.promo-cartridge-banner {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(20, 24, 33, 0.95) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 12px;
+  padding: 18px 24px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+.promo-cartridge-banner::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--amber);
+}
+.promo-badge {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--amber);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  margin-bottom: 6px;
+}
+.promo-headline {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 24px;
+  color: var(--ink);
+  margin: 0 0 4px;
+  line-height: 1.2;
+}
+.promo-subline {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 0;
+}
+.promo-cta-btn {
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: var(--amber);
+  color: #0b0d11;
+  font-weight: 600;
+  font-size: 13px;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.promo-cta-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Card Swatches */
+.card-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+.swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.swatch-dot:hover, .swatch-dot.active-swatch {
+  transform: scale(1.25);
+  border-color: var(--amber);
+}
+
 </style>
 </head>
 <body>
@@ -924,6 +1065,7 @@ footer{
         <div class="query-box-wrap">
           <input id="q" placeholder="Search products, brands, SKUs (e.g. ceiling fan)..." autocomplete="off" spellcheck="false">
           <button class="search-btn" id="go">search</button>
+          <div id="suggest-dropdown" class="suggest-dropdown" style="display:none"></div>
         </div>
         <div class="quick-prompts">
           <span class="qp-label">⚡ Quick Prompts:</span>
@@ -2249,6 +2391,65 @@ window.addEventListener("click", e => {
 });
 
 // Render Product Hits (Grid or List)
+
+// Render Merchandising Cartridge Banners (#zones)
+function renderZones(layout){
+  const container = document.getElementById("zones");
+  if(!container) return;
+  clear(container);
+
+  const bannerSlots = (layout || []).filter(s => s.slot === "above_results" || s.slot === "top" || s.slot === "banner");
+  if(!bannerSlots.length) return;
+
+  bannerSlots.forEach(slot => {
+    const payload = slot.payload || {};
+    const badgeText = payload.badge || "PROMOTIONAL CURATION";
+    const headlineText = payload.headline || "Featured Collection";
+    const sublineText = payload.subline || "Exclusive deals curated by our enterprise merchandising engine.";
+    const ctaText = payload.cta || "Explore Now";
+
+    const bannerCard = el("div",{cls:"promo-cartridge-banner"},[
+      el("div",{cls:"promo-content"},[
+        el("div",{cls:"promo-badge", text: badgeText}),
+        el("h3",{cls:"promo-headline", text: headlineText}),
+        el("p",{cls:"promo-subline", text: sublineText})
+      ]),
+      el("button",{
+        cls:"promo-cta-btn",
+        text: ctaText,
+        on: {
+          click: () => {
+            // Scroll to product results smoothly
+            document.getElementById("hits").scrollIntoView({behavior: "smooth"});
+          }
+        }
+      })
+    ]);
+    container.appendChild(bannerCard);
+  });
+}
+
+// Behavioral Click Telemetry Tracker
+function trackClick(docId, pos){
+  const authKey = ($("#apikey").value || "").trim() || DEFAULT_KEY;
+  const qId = (currentSearchData && currentSearchData.query_id) || "q_anon";
+  fetch(window.location.origin + "/events", {
+    method: "POST",
+    headers: {"content-type": "application/json", "authorization": "Bearer " + authKey},
+    body: JSON.stringify({
+      site_id: ($("#site_sel") && $("#site_sel").value) || "US",
+      subject: "browser_session_" + (localStorage.getItem("anvi.session") || "demo"),
+      consent: "granted",
+      event_type: "click",
+      doc_id: docId,
+      query_id: qId
+    })
+  }).catch(() => {});
+}
+
+
+
+// Render Product Hits (Grid or List Mode) with Color Swatches & Telemetry
 function renderHits(rows){
   const container = document.getElementById("hits");
   if(!container) return;
@@ -2258,8 +2459,15 @@ function renderHits(rows){
     return;
   }
 
+  const sampleColors = [
+    {name: "Bronze", hex: "#78350f"},
+    {name: "Matte Black", hex: "#0f172a"},
+    {name: "Brushed Nickel", hex: "#94a3b8"},
+    {name: "Crisp White", hex: "#f8fafc"}
+  ];
+
   if(currentViewMode === "grid"){
-    const grid = el("div",{cls:"product-cards-grid"}, rows.map(r => {
+    const grid = el("div",{cls:"product-cards-grid"}, rows.map((r, idx) => {
       const thumb = el("img",{cls:"product-thumb"});
       thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
       thumb.alt = r.title || "product";
@@ -2279,7 +2487,23 @@ function renderHits(rows){
         el("span",{cls:"product-avail", text: "🟢 In Stock"})
       ]);
 
-      const header = el("div",{cls:"product-header"},[title, tags]);
+      // Color Swatches
+      const swatchesEl = el("div",{cls:"card-swatches"}, sampleColors.map((sc, scIdx) => {
+        return el("div",{
+          cls: "swatch-dot" + (scIdx === 0 ? " active-swatch" : ""),
+          style: `background: ${sc.hex}`,
+          attrs: {title: sc.name},
+          on: {
+            click: e => {
+              e.stopPropagation();
+              e.target.parentElement.querySelectorAll(".swatch-dot").forEach(d => d.classList.remove("active-swatch"));
+              e.target.classList.add("active-swatch");
+            }
+          }
+        });
+      }));
+
+      const header = el("div",{cls:"product-header"},[title, tags, swatchesEl]);
       const topRow = el("div",{cls:"card-top-row"},[thumb, header]);
 
       const priceVal = r.price ? `$${Number(r.price).toFixed(2)} USD` : "In Stock";
@@ -2299,12 +2523,19 @@ function renderHits(rows){
         ])
       ]);
 
-      return el("div",{cls:"product-card"},[topRow, bottomRow]);
+      const card = el("div",{
+        cls:"product-card",
+        on: {
+          click: () => trackClick(r.doc_id, idx)
+        }
+      },[topRow, bottomRow]);
+
+      return card;
     }));
     fill(container, [grid]);
   } else {
     // Dense List View
-    const list = el("div",{cls:"product-cards-list"}, rows.map(r => {
+    const list = el("div",{cls:"product-cards-list"}, rows.map((r, idx) => {
       const thumb = el("img",{cls:"row-thumb"});
       thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
 
@@ -2320,13 +2551,20 @@ function renderHits(rows){
         on:{click: e => { e.stopPropagation(); openDocModal(r); }}
       });
 
-      return el("div",{cls:"product-row-item"},[thumb, title, sku, brand, price, inspectBtn]);
+      const rowItem = el("div",{
+        cls:"product-row-item",
+        on: {
+          click: () => trackClick(r.doc_id, idx)
+        }
+      },[thumb, title, sku, brand, price, inspectBtn]);
+
+      return rowItem;
     }));
     fill(container, [list]);
   }
 }
 
-// Stage Waterfall and Notes Diagnostic Panel
+
 function diagPanel(diag, elapsed){
   const stages = diag.stages || [];
   const worst = Math.max.apply(null, stages.map(s => s.ms || 0).concat([1]));
@@ -2398,6 +2636,7 @@ async function run(){
     rows: pageSize,
     start: currentPage * pageSize,
     semantic: $("#sem").checked,
+    profile: ($("#geo_sel") && $("#geo_sel").value) || null,
     facet_fields: [
       "brand_exact",
       "availability_s",
@@ -2444,6 +2683,7 @@ async function run(){
   renderActiveFilters();
   renderBrandFacetList();
   renderHits(rows);
+  renderZones(d.layout);
   diagPanel(currentDiagData, elapsed);
   updatePipelineStrip(currentDiagData, elapsed, d.total);
 
@@ -2694,9 +2934,138 @@ document.querySelectorAll(".launch-console-btn, #btn-hero-demo, #btn-hero-showca
   });
 });
 
+
+// ─── TYPEAHEAD AUTOCOMPLETE CONTROLLER ──────────────────────────
+let suggestDebounceTimer = null;
+let selectedSuggestIndex = -1;
+let currentSuggestions = [];
+
+function initTypeahead(){
+  const qInput = document.getElementById("q");
+  const dropdown = document.getElementById("suggest-dropdown");
+  if(!qInput || !dropdown) return;
+
+  function hideDropdown(){
+    dropdown.style.display = "none";
+    clear(dropdown);
+    selectedSuggestIndex = -1;
+    currentSuggestions = [];
+  }
+
+  function renderSuggestions(list){
+    clear(dropdown);
+    currentSuggestions = list || [];
+    selectedSuggestIndex = -1;
+
+    if(!currentSuggestions.length){
+      hideDropdown();
+      return;
+    }
+
+    currentSuggestions.forEach((item, idx) => {
+      const row = el("div",{
+        cls: "suggest-item" + (idx === selectedSuggestIndex ? " selected" : ""),
+        on: {
+          click: e => {
+            e.stopPropagation();
+            qInput.value = item.text;
+            hideDropdown();
+            currentPage = 0;
+            run();
+          }
+        }
+      },[
+        el("div",{cls:"suggest-text"},[
+          el("span",{cls:"suggest-icon", text:"🔍"}),
+          el("span",{text: item.text})
+        ]),
+        el("span",{cls:"suggest-badge", text: item.doc_id ? item.doc_id.split("!").pop() : "SKU"})
+      ]);
+      dropdown.appendChild(row);
+    });
+    dropdown.style.display = "block";
+  }
+
+  qInput.addEventListener("input", e => {
+    const val = (e.target.value || "").trim();
+    if(suggestDebounceTimer) clearTimeout(suggestDebounceTimer);
+    if(val.length < 2){
+      hideDropdown();
+      return;
+    }
+
+    suggestDebounceTimer = setTimeout(async () => {
+      try {
+        const authKey = ($("#apikey").value || "").trim() || DEFAULT_KEY;
+        const res = await fetch(window.location.origin + "/suggest?q=" + encodeURIComponent(val), {
+          headers: {"authorization": "Bearer " + authKey}
+        });
+        if(!res.ok) return;
+        const data = await res.json();
+        renderSuggestions(data.suggestions || []);
+      } catch(err){
+        hideDropdown();
+      }
+    }, 150);
+  });
+
+  qInput.addEventListener("keydown", e => {
+    if(dropdown.style.display === "none") return;
+
+    if(e.key === "ArrowDown"){
+      e.preventDefault();
+      if(currentSuggestions.length > 0){
+        selectedSuggestIndex = (selectedSuggestIndex + 1) % currentSuggestions.length;
+        updateSuggestSelection();
+      }
+    } else if(e.key === "ArrowUp"){
+      e.preventDefault();
+      if(currentSuggestions.length > 0){
+        selectedSuggestIndex = (selectedSuggestIndex - 1 + currentSuggestions.length) % currentSuggestions.length;
+        updateSuggestSelection();
+      }
+    } else if(e.key === "Enter"){
+      if(selectedSuggestIndex >= 0 && selectedSuggestIndex < currentSuggestions.length){
+        e.preventDefault();
+        qInput.value = currentSuggestions[selectedSuggestIndex].text;
+        hideDropdown();
+        currentPage = 0;
+        run();
+      }
+    } else if(e.key === "Escape"){
+      hideDropdown();
+    }
+  });
+
+  function updateSuggestSelection(){
+    const items = dropdown.querySelectorAll(".suggest-item");
+    items.forEach((it, i) => {
+      it.classList.toggle("selected", i === selectedSuggestIndex);
+      if(i === selectedSuggestIndex){
+        it.scrollIntoView({block: "nearest"});
+      }
+    });
+  }
+
+  document.addEventListener("click", e => {
+    if(!dropdown.contains(e.target) && e.target !== qInput){
+      hideDropdown();
+    }
+  });
+}
+
 // Initialize theme and initial view routing
 initTheme();
+initTypeahead();
 handleHashRoute();
+
+// BOPIS Store & Climate Change Listeners
+const storeSel = document.getElementById("store_sel");
+if(storeSel) storeSel.addEventListener("change", () => { currentPage = 0; run(); });
+
+const geoSel = document.getElementById("geo_sel");
+if(geoSel) geoSel.addEventListener("change", () => { currentPage = 0; run(); });
+
 </script>
 </body>
 </html>
