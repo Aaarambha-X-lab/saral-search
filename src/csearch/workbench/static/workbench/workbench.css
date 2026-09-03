@@ -107,8 +107,13 @@ h1 {
 /* Context bar: one component, one piece of state, present on every screen.
    as-of and profile are TRIGGERS, not preview toggles -- changing them here
    changes what every screen shows. */
+.brand-lockup { display: flex; flex-direction: column; margin-right: var(--s4); justify-content: center; }
+.brand-title { font: 400 20px/1 var(--font-serif); color: var(--ink); }
+.brand-title em { color: var(--amber); font-style: italic; }
+.brand-tagline { font: 500 8.5px/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--amber); margin-top: 3px; }
+
 .bar {
-  display: flex; gap: var(--s3); align-items: end; flex-wrap: wrap;
+  display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap;
   padding: var(--s2) var(--s6);
   border-bottom: 1px solid var(--line); background: var(--sunk);
 }

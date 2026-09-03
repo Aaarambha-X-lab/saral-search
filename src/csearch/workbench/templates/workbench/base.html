@@ -14,6 +14,10 @@
    workbench turns on, which is why this is a GET form that re-submits the
    current screen rather than a widget each view reimplements. {% endcomment %}
 <form class="bar" method="get" action="">
+  <div class="brand-lockup">
+    <span class="brand-title serif">⚡ Anvi <em>Workbench</em></span>
+    <span class="brand-tagline">JAVA · ENTERPRISE SEARCH · KAFKA · AI</span>
+  </div>
   {% block context_extra %}{% endblock %}
   <label>Tenant
     {% comment %} Fixed text, never an input. The tenant comes from the session; a request
@@ -33,6 +37,7 @@
   </label>
   <button type="submit" class="accent">Apply</button>
   <span class="spacer"></span>
+  <a class="btn ghost" href="/">Search console</a>
   <a class="btn ghost" href="{% url 'wagtailadmin_home' %}">Wagtail admin</a>
 </form>
 

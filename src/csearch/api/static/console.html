@@ -31,10 +31,20 @@
    Amber-on-dark reads as measurement equipment, and it stops the product
    imagery we mostly do not have from pretending to be the point.          */
 :root{
-  --paper:#12110f; --card:#1a1815; --sunk:#211e1a; --line:#2e2a24;
-  --ink:#e8e2d4; --ink-3:#8d8577; --ink-4:#5d574d;
-  --amber:#d4a017; --hit:#7fb069; --err:#c1554a; --variant:#8b7bb8;
+  --paper:#090a0f; --card:#0f1118; --sunk:#151822; --line:#232738;
+  --ink:#ffffff; --ink-2:#d1d5db; --ink-3:#9ca3af; --ink-4:#6b7280;
+  --amber:#f59e0b; --amber-fill:rgba(245,158,11,0.12); --amber-border:rgba(245,158,11,0.35);
+  --hit:#10b981; --err:#ef4444; --variant:#a855f7;
 }
+.brand-lockup{display:flex;flex-direction:column}
+.brand-title{font-size:24px;letter-spacing:-.02em;color:var(--ink)}
+.brand-title em{color:var(--amber);font-style:italic}
+.brand-tagline{font-size:9.5px;color:var(--amber);letter-spacing:.16em;text-transform:uppercase;font-family:"DM Mono",monospace;font-weight:600;margin-top:2px}
+.nav-pill{font-family:"DM Mono",monospace;font-size:11px;color:var(--ink-3);text-decoration:none;padding:5px 11px;border-radius:4px;border:1px solid var(--line);background:var(--card);transition:all .15s}
+.nav-pill:hover{color:var(--ink);border-color:var(--amber)}
+.nav-pill.active{color:var(--amber);background:var(--amber-fill);border-color:var(--amber-border);font-weight:600}
+.nav-pill.doc-pill{border-color:rgba(56,189,248,.35);color:#38bdf8;background:rgba(56,189,248,.08)}
+.nav-pill.doc-pill:hover{color:#fff;border-color:#38bdf8}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
@@ -169,10 +179,21 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color
 <body>
 <div class="shell">
   <header>
-    <div class="bar">
-      <div class="mark serif">anvi<em>·</em>search</div>
-      <div class="tag" id="status"></div>
-      <div class="tag" style="margin-left:auto"><a href="/docs">openapi &#8599;</a></div>
+    <div class="bar" style="justify-content:space-between;align-items:center;padding-bottom:12px">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="brand-lockup">
+          <div class="brand-title serif">⚡ anvi<em>·</em>search <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--amber);font-weight:700;letter-spacing:0.12em;border:1px solid var(--amber-border);background:var(--amber-fill);padding:2px 7px;border-radius:3px;vertical-align:middle;margin-left:6px">IN-VPC</span></div>
+          <div class="brand-tagline">JAVA · ENTERPRISE SEARCH · KAFKA · AI</div>
+        </div>
+        <div class="tag" id="status"></div>
+      </div>
+      <nav style="display:flex;gap:8px;align-items:center">
+        <a href="/" class="nav-pill active">⚡ Search Console</a>
+        <a href="/workbench/" class="nav-pill">🎛️ Workbench</a>
+        <a href="/inspector" class="nav-pill">🔍 Inspector</a>
+        <a href="/health" class="nav-pill">🩺 Health</a>
+        <a href="/docs" target="_blank" class="nav-pill doc-pill">Architecture Docs ↗</a>
+      </nav>
     </div>
     <div class="query">
       <input id="q" placeholder="ceiling fan" autocomplete="off" spellcheck="false">
@@ -180,6 +201,15 @@ footer{grid-column:1/-1;padding:10px 22px;border-top:1px solid var(--line);color
     </div>
     <div class="knobs">
       <div class="knob"><label for="keybtn">credential</label><button type="button" id="keybtn" class="keybtn">set api key</button></div>
+      <div class="knob"><label for="site_sel">site</label>
+        <select id="site_sel"><option value="US">US Storefront</option><option value="UK">UK Storefront</option><option value="GLOBAL">Global</option></select>
+      </div>
+      <div class="knob"><label for="store_sel">store bopis</label>
+        <select id="store_sel"><option value="">All Inventory</option><option value="store_1042">Store #1042 Chicago</option><option value="store_2091">Store #2091 Dallas</option></select>
+      </div>
+      <div class="knob"><label for="geo_sel">geo/climate</label>
+        <select id="geo_sel"><option value="nyc">📍 NYC (34°F Cold)</option><option value="dallas">📍 Dallas (72°F Mild)</option></select>
+      </div>
       <div class="knob"><label for="mode">match</label>
         <select id="mode"><option>any</option><option>all</option><option>partial</option><option>all_partial</option></select>
       </div>
