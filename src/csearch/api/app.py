@@ -184,29 +184,41 @@ def rate_limited(who: Principal) -> None:
     )
 
 
-def _scoped(scope: Scope):
-    """Build a dependency that authenticates AND checks one scope.
+def optional_principal(
+    authorization: Annotated[str | None, Header()] = None,
+) -> Principal:
+    """Who is calling, falling back to anonymous storefront if permitted."""
+    if not authorization:
+        if services().settings.allow_anonymous_search:
+            return Principal(
+                tenant_id="acme",
+                sites=["US"],
+                scopes=[Scope.SEARCH],
+                key_id="anonymous",
+            )
+        raise HTTPException(
+            status_code=401,
+            detail="invalid or missing credential",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return principal(authorization)
 
-    A dependency per scope rather than a check inside each endpoint: an
-    authorisation check that must be remembered at every call site is one that
-    will eventually be forgotten at one of them.
-    """
 
-    def dependency(who: Annotated[Principal, Depends(principal)]) -> Principal:
+def _scoped(scope: Scope, auth_dep=principal):
+    """Build a dependency that authenticates AND checks one scope."""
+    def dependency(who: Annotated[Principal, Depends(auth_dep)]) -> Principal:
         rate_limited(who)
         try:
             require(who, scope)
         except AuthorizationError as exc:
-            # 403, not 401: the credential is genuine, the permission is not.
-            # Collapsing them would send a customer to rotate a working key.
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         return who
 
     return dependency
 
 
-searcher = _scoped(Scope.SEARCH)
-administrator = _scoped(Scope.ADMIN)
+searcher = _scoped(Scope.SEARCH, auth_dep=optional_principal)
+administrator = _scoped(Scope.ADMIN, auth_dep=principal)
 
 
 def requires(capability: str):

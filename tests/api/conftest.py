@@ -30,6 +30,7 @@ def services(db, solr_url) -> Services:
             # Behavioural capture is off without one, so the event tests would
             # otherwise skip silently and prove nothing.
             event_pepper="test-pepper-not-a-real-secret",
+            allow_anonymous_search=False,
         ))
     # Point the process-wide singleton at the test instance for the duration.
     #

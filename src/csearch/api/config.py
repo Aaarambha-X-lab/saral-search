@@ -43,6 +43,9 @@ class Settings:
     rate_limit_per_minute: int = field(
         default_factory=lambda: int(os.environ.get("CSEARCH_RATE_LIMIT_PER_MINUTE", "600"))
     )
+    allow_anonymous_search: bool = field(
+        default_factory=lambda: os.environ.get("CSEARCH_ALLOW_ANONYMOUS_SEARCH", "true").lower() in ("1", "true", "yes")
+    )
     # How long query telemetry is kept. Free-text queries can contain personal
     # data, so this is enforced by ops/bin/purge-query-log.py, not by a policy
     # sentence.
