@@ -1,0 +1,497 @@
+{
+  "stages": [
+    {
+      "id": "stage_01",
+      "number": "01",
+      "name": "Request Intake & Context Binding",
+      "sublabel": "Authentication, Scope & Header Sanitization",
+      "latency": "0.2 ms",
+      "category": "intake",
+      "icon": "🛡️",
+      "description": "Validates cryptographic API key scopes, strips spoofable tenant headers, and extracts query parameters: q, nav_state, audience segment (profile), site_id, and currency.",
+      "inputs": [
+        "Raw HTTP Request",
+        "Bearer API Token",
+        "Audience Cookie / JWT"
+      ],
+      "outputs": [
+        "Sanitized QueryContext Object",
+        "Tenant Boundary",
+        "Security Principal"
+      ],
+      "techStack": [
+        "FastAPI Dependency Injection",
+        "Pydantic V2 Schema Validation",
+        "Constant-Time Key Auth"
+      ]
+    },
+    {
+      "id": "stage_02",
+      "number": "02",
+      "name": "Parse & Dimension Splitting",
+      "sublabel": "Unicode Normalization & Alphanumeric Parsing",
+      "latency": "0.4 ms",
+      "category": "intake",
+      "icon": "✂️",
+      "description": "Performs Unicode case-folding, accent stripping, punctuation normalization, and alphanumeric dimension splitting (e.g. splitting '12v' -> '12 v', '100w' -> '100 w', '1/2in' -> '0.5 in') for technical catalog precision.",
+      "inputs": [
+        "Raw Query String",
+        "Locale Definition"
+      ],
+      "outputs": [
+        "Normalized Token Stream",
+        "Dimension Candidates",
+        "Stemmed Lemma Tokens"
+      ],
+      "techStack": [
+        "Lucene Tokenizer",
+        "Custom Dimension Regex Grammar",
+        "Unicode NFKC"
+      ]
+    },
+    {
+      "id": "stage_03",
+      "number": "03",
+      "name": "Query-Side Synonyms Expansion",
+      "sublabel": "Equivalence & One-Way Merchandiser Synonyms",
+      "latency": "0.6 ms",
+      "category": "intake",
+      "icon": "📖",
+      "description": "Expands merchandiser-configured synonym sets (e.g. 'sofa' <-> 'couch', 'sneakers' -> 'running shoes'). Crucially executed BEFORE rules so business merchandising rules evaluate against expanded semantic concepts rather than raw strings.",
+      "inputs": [
+        "Normalized Tokens",
+        "Active Synonym Dictionary from Postgres"
+      ],
+      "outputs": [
+        "Expanded Query Graph",
+        "Alternative Query Branches"
+      ],
+      "techStack": [
+        "In-Memory Trie Automata",
+        "Postgres Synonyms Table (Source of Truth)"
+      ]
+    },
+    {
+      "id": "stage_04",
+      "number": "04",
+      "name": "Landing Page & Trigger Resolution",
+      "sublabel": "Multi-Site Inheritance Tree & Depth-Before-Breadth",
+      "latency": "1.1 ms",
+      "category": "rules",
+      "icon": "🎯",
+      "description": "Evaluates multi-site rule inheritance (Global Enterprise -> Regional EMEA/NA -> Local Site Overrides) using depth-before-breadth priority. Local site rules override regional baselines without requiring merchandisers to duplicate global rules across 20 countries.",
+      "inputs": [
+        "Navigation State",
+        "site_id & Audience Profile",
+        "Expanded Tokens"
+      ],
+      "outputs": [
+        "Winning Page Record",
+        "Base Cartridge Slots",
+        "Multi-Site Trigger Flags"
+      ],
+      "techStack": [
+        "Multi-Site Trigger Tree",
+        "Wagtail CMS Hierarchy",
+        "Rule Inheritance Evaluator"
+      ]
+    },
+    {
+      "id": "stage_05",
+      "number": "05",
+      "name": "Business Merchandising Rules",
+      "sublabel": "Dynamic Boost, Bury, Pin & Redirection",
+      "latency": "0.9 ms",
+      "category": "rules",
+      "icon": "⚖️",
+      "description": "Evaluates campaign boost and bury multipliers, pinned sponsored products, exclusion filters, and zero-result redirects on top of the winning page baseline. Every rule decision is captured in the audit trace.",
+      "inputs": [
+        "Winning Page Query Plan",
+        "Active Campaign Calendar (Time-Locked)"
+      ],
+      "outputs": [
+        "Engine-Agnostic Rule AST",
+        "Pin Overrides (Fixed Slots)",
+        "Score Multipliers"
+      ],
+      "techStack": [
+        "Anvi Rule Engine",
+        "Postgres Merchandising Store",
+        "Audit Trail Logger"
+      ]
+    },
+    {
+      "id": "stage_06",
+      "number": "06",
+      "name": "Concurrent Dual-Branch Retrieval",
+      "sublabel": "BM25 + Vector Retrieval with SKU Field Collapse",
+      "latency": "9.7 ms",
+      "category": "retrieval",
+      "icon": "⚡",
+      "description": "Executes dual retrieval concurrently: Branch A runs BM25 (Solr edismax) for exact SKU precision; Branch B runs dense vector k-NN (384-dim e5-small). Executes Solr parent-level field collapse: matches child SKU attributes (size, color, spec) while rolling up to 1 clean parent card.",
+      "inputs": [
+        "Rule AST & site_id filter",
+        "Dense Query Vector",
+        "Parent-Child SKU Grouping Spec"
+      ],
+      "outputs": [
+        "Top-100 Lexical Candidates + Scores",
+        "Top-100 Vector Candidates + Cosine",
+        "Collapsed Parent Match Groups"
+      ],
+      "techStack": [
+        "Solr edismax Lexical Core",
+        "pgvector / Dense HNSW Vector",
+        "Solr Field Collapse Engine"
+      ]
+    },
+    {
+      "id": "stage_07",
+      "number": "07",
+      "name": "Application-Layer RRF Fusion",
+      "sublabel": "RRF Fusion & Contextual Availability Multipliers",
+      "latency": "1.8 ms",
+      "category": "retrieval",
+      "icon": "🔄",
+      "description": "Merges lexical and vector candidates via RRF: RRF(d) = Σ w / (k + rank). Injects 100% In-VPC Contextual Multipliers: Geo-Climate warmth boost (query 'jacket' in NYC boosts down parkas by +300; in Dallas it boosts lightweight fleece), customer order history affinity (loyalty brand +250, size match +150), and installed-base equipment compatibility (+500).",
+      "inputs": [
+        "Lexical Candidates",
+        "Vector Candidates",
+        "Geo-Climate Intent & Customer Affinity Graph"
+      ],
+      "outputs": [
+        "Unified Top-50 Fused Candidates",
+        "Personalized & Geo-Weighted Scores",
+        "Sort Stack Guard"
+      ],
+      "techStack": [
+        "Calibrated RRF Algorithm (k=60)",
+        "Relationship Availability Multipliers",
+        "Sort Stack Guard"
+      ]
+    },
+    {
+      "id": "stage_08",
+      "number": "08",
+      "name": "Opt-In Neural Cross-Encoder Reranking",
+      "sublabel": "Deep Cross-Attention Relevance Scoring",
+      "latency": "82.5 ms",
+      "category": "refinement",
+      "icon": "🧠",
+      "description": "Optional deep neural reranking via ms-marco-MiniLM-L6-v2 across top-25 candidates (+0.035 nDCG boost on Amazon ESCI benchmarks). Merchandiser pins from Stage 05 are strictly respected and never displaced.",
+      "inputs": [
+        "Top-25 Fused Candidates",
+        "Raw User Query",
+        "Merchandiser Pin Locks"
+      ],
+      "outputs": [
+        "Neural Reranked Ordering",
+        "Semantic Relevance Scores"
+      ],
+      "techStack": [
+        "ONNX Runtime / PyTorch",
+        "Cross-Attention MiniLM",
+        "Pinned Slot Guard"
+      ]
+    },
+    {
+      "id": "stage_09",
+      "number": "09",
+      "name": "Guided Navigation & Facet Dimension Tree",
+      "sublabel": "Disjunctive Multi-Select Facet Computation",
+      "latency": "3.5 ms",
+      "category": "refinement",
+      "icon": "🗂️",
+      "description": "Computes dynamic multi-select facet counts across active dimensions (Brand, Size, Color, Price). Disjunctive facets are calculated across matched doc sets with parent-child dimension precedence trees.",
+      "inputs": [
+        "Complete Match Set (Bitset)",
+        "Dimension Tree Schema"
+      ],
+      "outputs": [
+        "Facet Count Buckets",
+        "Available Refinements",
+        "Selected Dimension State"
+      ],
+      "techStack": [
+        "Bitset Disjunctive Engine",
+        "Endeca Dimension Precedence Tree"
+      ]
+    },
+    {
+      "id": "stage_10",
+      "number": "10",
+      "name": "Speller & Zero-Result Constraints Relaxer",
+      "sublabel": "Failsafe Intelligence on Empty Match Sets",
+      "latency": "0.8 ms",
+      "category": "refinement",
+      "icon": "🔍",
+      "description": "Fires ONLY when primary search yields 0 results: (1) Speller verifies whether vocabulary spell-check suggests valid terms, and (2) Constraint Relaxer analyzes which specific facet filter emptied the result set and suggests relaxing it.",
+      "inputs": [
+        "Match Count (0)",
+        "Index Vocabulary Trie",
+        "Active Filter Bitmasks"
+      ],
+      "outputs": [
+        "'Did you mean' Suggestions",
+        "Filter Relaxation Recommendations"
+      ],
+      "techStack": [
+        "Index Vocabulary Trie",
+        "Combinatorial Constraint Relaxer"
+      ]
+    },
+    {
+      "id": "stage_11",
+      "number": "11",
+      "name": "Layout Presentation & Diagnostic Egress",
+      "sublabel": "Dynamic Swatch Promotion & Store BOPIS Overlay",
+      "latency": "0.3 ms",
+      "category": "egress",
+      "icon": "🚀",
+      "description": "Assembles final structured JSON response: dynamically promotes matching color swatch thumbnails (e.g. query 'red' activates the red variant image, not default black), overlays store-specific BOPIS clearance prices, and emits telemetry with per-stage latency audits.",
+      "inputs": [
+        "Final Product Ordering",
+        "Query Swatch Activator",
+        "Store In-Memory Bitset Overlay"
+      ],
+      "outputs": [
+        "Storefront JSON with Active Swatches",
+        "Prometheus / OTel Metrics",
+        "Per-Stage Latency Audit"
+      ],
+      "techStack": [
+        "FastAPI High-Speed JSON Serialization",
+        "Dynamic Swatch Resolver",
+        "OTel Metrics Egress"
+      ]
+    }
+  ],
+  "lanes": {
+    "lane_kafka_hot": {
+      "id": "lane_kafka_hot",
+      "name": "Lane 1: Real-Time Kafka Hot-Path (CDC)",
+      "cadence": "Sub-20ms Continuous Propagation",
+      "color": "#f59e0b",
+      "topicName": "catalog.inventory-updates & catalog.price-changes",
+      "summary": "Captures instant row-level database mutations (stock drops, flash sale discounts, BOPIS store inventory) and streams them via Kafka into an in-memory document overlay with zero search table locks.",
+      "flowSteps": [
+        "1. Transactional Mutation in ERP / OMS / POS (Debezium CDC)",
+        "2. Partitioned Kafka Topic: catalog.inventory-updates (Key: sku_id)",
+        "3. In-Memory Store Bitset & DocValues Overlay Mutation",
+        "4. Storefront Real-Time Availability & Price Binding (&lt; 20ms total)"
+      ],
+      "specs": {
+        "throughput": "25,000 events / sec",
+        "latency": "&lt; 20ms end-to-end",
+        "isolation": "Zero-Lock In-Memory Overlay",
+        "rollback": "Kafka offset rewind"
+      }
+    },
+    "lane_kafka_warm": {
+      "id": "lane_kafka_warm",
+      "name": "Lane 2: Async Embedding & Text Mutations",
+      "cadence": "Continuous Micro-Batch (1-3s Freshness)",
+      "color": "var(--copper)",
+      "topicName": "catalog.product-mutations & catalog.metadata",
+      "summary": "Asynchronously enqueues SKU attribute updates, product specifications, and copy changes. A dedicated consumer pool generates 384-dim dense embeddings locally on CPU via ONNX, issuing Solr soft-commits without blocking write APIs.",
+      "flowSteps": [
+        "1. PIM / Merchandiser Product Attribute Mutation Event",
+        "2. Partitioned Kafka Topic: catalog.product-mutations (Ordered by sku_id)",
+        "3. Local Worker Pool: 384-dim Vector Embedding (ONNX Runtime, 4.8ms)",
+        "4. Solr / pgvector Soft Commit (commitWithin = 1000ms)"
+      ],
+      "specs": {
+        "throughput": "5,000 SKUs / min",
+        "latency": "1.2s end-to-end",
+        "isolation": "Decoupled Consumer Pool",
+        "rollback": "Optimistic version watermark"
+      }
+    },
+    "lane_kafka_cold": {
+      "id": "lane_kafka_cold",
+      "name": "Lane 3: Shadow Core Baseline & Stream Replay",
+      "cadence": "Stream Replay / Zero-Downtime Swap",
+      "color": "#10b981",
+      "topicName": "catalog.full-baseline-stream (Offset 0 Replay)",
+      "summary": "Replaces brittle 4-hour Endeca ITL batch crawlers. Reads the full catalog stream from Kafka offset 0 into an isolated offline shadow core, runs 1,081 automated parity tests, and executes an atomic blue-green pointer swap with zero downtime.",
+      "flowSteps": [
+        "1. Kafka Log Replay from Offset 0 or Bulk Dump Connector",
+        "2. Offline Shadow Core Indexing (BM25 Inverted + HNSW Vector Graph)",
+        "3. Automated Parity & Latency Benchmark Verification",
+        "4. Atomic Blue-Green Pointer Swap (0ms Downtime · Instant Rollback)"
+      ],
+      "specs": {
+        "throughput": "60,000 SKUs / min",
+        "latency": "Offline (0 user impact)",
+        "isolation": "100% Isolated Shadow Core",
+        "rollback": "Instant pointer swap revert"
+      }
+    }
+  },
+  "screens": [
+    {
+      "id": "s1-relevance",
+      "code": "SCREEN S1",
+      "shortLabel": "Relevance Tuning",
+      "title": "Relevance & Availability Weighting",
+      "shortDesc": "Tune sparse BM25 vs dense vector weights, and configure In-VPC Contextual Availability & Compatibility Multipliers.",
+      "path": "/workbench/relevance-tuning",
+      "capabilities": [
+        "Select search paradigm: Pure BM25, Pure Vector, or Hybrid Reciprocal Rank Fusion (RRF)",
+        "Geo-Location & Climate Intent: Query 'jacket' in New York prioritizes heavy down parkas; in Dallas it prioritizes lightweight fleece",
+        "Customer Order History Affinity: Past brand loyalty (e.g. 3 Arc'teryx orders) and saved size (Size 10.5) dynamically boost matching SKUs",
+        "Contextual Availability Multiplier: Boost parts compatible with customer's installed-base equipment (+500 pts)",
+        "B2B Contract Entitlements: Prioritize contract-authorized catalog items and bury unauthorized SKUs",
+        "One-click opt-in toggle for ms-marco-MiniLM-L6-v2 neural cross-encoder (+0.035 nDCG)"
+      ],
+      "mechanics": "Postgres persists weighting profiles. Evaluated during Stage 07 (RRF Fusion) by intersecting customer asset context with compatibility graphs inside your VPC.",
+      "endecaParity": "Replaces Dgraph relevance modules while matching Coveo-class availability relationship boosting — completely on-premise."
+    },
+    {
+      "id": "s2-rules",
+      "code": "SCREEN S2",
+      "shortLabel": "Rule Engine",
+      "title": "Rule Engine & Multi-Site Hierarchy",
+      "shortDesc": "Multi-site rule composer evaluating Global Enterprise rules, Regional EMEA/NA rules, and Local Site Overrides.",
+      "path": "/workbench/trigger-rules",
+      "capabilities": [
+        "Multi-site inheritance: define global clearance suppression once, inherit across 20 country sites",
+        "Local site override: UK or German storefront can override landing page banners without modifying parent rules",
+        "Trigger condition builder: exact query, phrase, wildcard regex, or category facet bindings",
+        "Depth-before-breadth precedence hierarchy resolving matching rule nodes in 1.1ms"
+      ],
+      "mechanics": "Stage 04 walks candidate pages using depth-before-breadth priority (Local Site > Regional > Global Enterprise).",
+      "endecaParity": "100% drop-in parity for Endeca Experience Manager page rules, eliminating painful rule duplication across multi-country catalogs."
+    },
+    {
+      "id": "s3-boost-bury",
+      "code": "SCREEN S3",
+      "shortLabel": "Merchandising & Swatches",
+      "title": "Visual Merchandising (Swatches & Store BOPIS)",
+      "shortDesc": "Drag-and-drop visual grid with query-aware color swatch promotion, store-specific BOPIS pricing, and margin pins.",
+      "path": "/workbench/visual-merchandising",
+      "capabilities": [
+        "Query-Aware Swatch Activation: Searching 'red' automatically activates and displays the Crimson Red swatch thumbnail",
+        "Store-Level Pricing & BOPIS: Inspect local store inventory (Store #1042 Chicago) and clearance pricing overlays",
+        "Drag-and-drop slotting: pin any SKU to exact positions (Slot 1, Slot 2, Slot 3, Slot 4)",
+        "Automatic inventory burial: demote SKUs with inventory < 5 to the bottom of the result stack"
+      ],
+      "mechanics": "Parent-child SKU grouping collapses child variants into 1 parent card while dynamically promoting the query-matched swatch asset.",
+      "endecaParity": "Replaces Endeca Business Rules and ATG BCC slotting with modern swatch activation and real-time store-based overlays."
+    },
+    {
+      "id": "s4-facets",
+      "code": "SCREEN S4",
+      "shortLabel": "Dynamic Facets",
+      "title": "Dynamic Facet Navigation & Precedence",
+      "shortDesc": "Manage facet dimension trees, multi-select OR logic, dynamic ranking by product count, and facet visibility rules.",
+      "path": "/workbench/facet-navigation",
+      "capabilities": [
+        "Hierarchical facet tree builder (Category → Brand → Size → Color → Price Range)",
+        "Dynamic facet reordering: automatically float facets with highest result cardinality to top",
+        "Multi-select OR configuration allowing shoppers to filter across multiple brands or sizes",
+        "Dimension collapse thresholds hiding empty facets or truncating lists longer than 8 items"
+      ],
+      "mechanics": "Computed in Stage 09 (Facet Dimension Tree) in 3.5ms using Solr / Postgres facet counts, respecting business precedence and active filter states.",
+      "endecaParity": "Direct replacement for Endeca Guided Navigation, Dimension Value ID (DVAL) hierarchies, and dynamic refinement ranking."
+    },
+    {
+      "id": "s5-preview",
+      "code": "SCREEN S5",
+      "shortLabel": "Multi-Site Preview",
+      "title": "Multi-Site & Production Simulator",
+      "shortDesc": "Side-by-side simulation mode to compare live production vs draft campaigns across multi-site storefronts and stores.",
+      "path": "/workbench/preview-simulator",
+      "capabilities": [
+        "Multi-Site Compare: Side-by-side simulation of US Storefront ($ USD) vs UK Storefront (£ GBP) for identical queries",
+        "Store BOPIS Simulator: Toggle Store #1042 Chicago vs Store #2091 Dallas to verify local store inventory and clearance tags",
+        "Shopper persona simulator: toggle between 'VIP Tier', 'CAT Equipment Owner', and 'Guest'",
+        "Time-travel date picker: verify exactly what renders on Black Friday at 00:01 AM"
+      ],
+      "mechanics": "Simulates multi-site context routing and store bitset filters without deploying draft changes to live production traffic.",
+      "endecaParity": "Surpasses Endeca Experience Manager Preview by adding multi-site comparison, vector similarity, and store inventory overlays."
+    },
+    {
+      "id": "s6-aiml",
+      "code": "SCREEN S6",
+      "shortLabel": "AI & Embeddings",
+      "title": "AI/ML & Embedding Settings",
+      "shortDesc": "Configure dense vector models, embedding dimensions, HNSW indexing parameters, and contextual chunking prompts.",
+      "path": "/workbench/ai-ml-settings",
+      "capabilities": [
+        "Vector model selection: 384-dimensional e5-small-v2 (CPU-optimized, sub-5ms) or custom embeddings",
+        "HNSW index tuning: configure M (bidirectional links) and efSearch (accuracy vs speed trade-off)",
+        "Contextual prompt template editor: define how SKU attributes, reviews, and specs are synthesized",
+        "Embedding drift monitor alerting merchandisers when catalog updates require vector batch refreshes"
+      ],
+      "mechanics": "Model weights run locally on CPU via ONNX Runtime inside your private VPC with zero data transmitted to third-party AI APIs.",
+      "endecaParity": "Provides cutting-edge AI capabilities completely unavailable in legacy Endeca without needing expensive external cloud SaaS."
+    },
+    {
+      "id": "s7-ab-testing",
+      "code": "SCREEN S7",
+      "shortLabel": "A/B Testing",
+      "title": "A/B Testing & Traffic Splitter",
+      "shortDesc": "Deploy canary traffic splits (e.g. 50% BM25 vs 50% Hybrid RRF) and measure live nDCG@10, conversion, and zero-result rates.",
+      "path": "/workbench/ab-testing",
+      "capabilities": [
+        "Live traffic splitter: allocate 10%, 25%, or 50% of production traffic to experimental pipelines",
+        "Automated relevance benchmark tracking nDCG@10 against Amazon ESCI catalog benchmarks",
+        "Real-time conversion metrics comparing search CTR, add-to-cart rate, and revenue per search",
+        "One-click safe rollback or gradual rollout when an experimental rule set wins statistically"
+      ],
+      "mechanics": "Request intake (Stage 01) hashes session cookies to route queries to Variant A or Variant B. Real-time telemetry aggregates metrics into ClickHouse / Postgres.",
+      "endecaParity": "Replaces manual guesswork and risky full-catalog deployments with automated statistical experimentation."
+    },
+    {
+      "id": "s8-analytics",
+      "code": "SCREEN S8",
+      "shortLabel": "Query Health & CTR",
+      "title": "Analytics, CTR & Query Health",
+      "shortDesc": "Real-time search telemetry leading with zero-result rate, failing query clusters, synonym gaps, and atomic change audit logs.",
+      "path": "/workbench/query-health",
+      "capabilities": [
+        "Zero-result query detector automatically clustering misspelled terms and unmapped SKUs",
+        "One-click synonym creation directly from failing queries into query-side synonym sets",
+        "CTR & Click Rank distribution curves showing where shoppers engage on search results",
+        "Atomic audit trail logging every rule change, timestamp, user ID, and previous vs new value"
+      ],
+      "mechanics": "Continuous telemetry egress (Stage 11) asynchronously logs search queries, clicks, and zero-result events without adding storefront latency.",
+      "endecaParity": "Replaces legacy Endeca Log Server and third-party analytics add-ons with integrated operational telemetry."
+    }
+  ],
+  "comparisons": [
+    {
+      "legacyName": "Dgraph Engine (C++ In-Memory Index)",
+      "legacyDesc": "Single-threaded query processing bound to proprietary MDEX binary. Vulnerable to memory fragmentation.",
+      "legacyFlaw": "Unpredictable latency spikes under heavy concurrent faceting.",
+      "anviName": "Stateless In-VPC Hybrid Core",
+      "anviDesc": "Concurrent multi-threaded C++ / Rust core executing dual BM25 + Vector HNSW retrieval.",
+      "anviAdvantage": "Sub-10ms predictable p99 latency across millions of SKUs with horizontal auto-scaling."
+    },
+    {
+      "legacyName": "Forge & Dgidx Pipeline",
+      "legacyDesc": "Brittle XML configuration files running multi-hour monolithic batch crawls.",
+      "legacyFlaw": "Price and inventory updates take 4 to 8 hours to reflect live.",
+      "anviName": "3-Lane Ingestion (Batch + Sub-20ms CDC)",
+      "anviDesc": "Continuous event streaming via Kafka / Debezium with in-memory delta overlays.",
+      "anviAdvantage": "Sub-20 millisecond price and stock freshness with zero batch indexing downtime."
+    },
+    {
+      "legacyName": "Experience Manager (EAC Cartridges)",
+      "legacyDesc": "Proprietary XML rule engine for boost/bury, slotting, and dimension precedence.",
+      "legacyFlaw": "No explainability when multiple overlapping rules collide.",
+      "anviName": "Dynamic Cartridge Engine + Resolution Inspector",
+      "anviDesc": "1:1 drop-in XML import with real-time audit tracing and explainable rule collision visualizer.",
+      "anviAdvantage": "Preserves 100% of merchandiser rules with full score transparency."
+    },
+    {
+      "legacyName": "Navigation State Query Protocol (N, Ne, Ntt, Ntk)",
+      "legacyDesc": "Proprietary query parameters embedded in ATG JSP / React storefront form handlers.",
+      "legacyFlaw": "Migrating away historically required full storefront rewrites costing millions.",
+      "anviName": "Drop-In MDEX Query Protocol Translator",
+      "anviDesc": "Transparently accepts legacy Endeca query parameters and maps them to hybrid plans.",
+      "anviAdvantage": "Zero storefront code rewrites. Switch search backends via DNS / load balancer cutover."
+    }
+  ]
+}

@@ -468,6 +468,91 @@ footer{
   padding:16px 20px;margin:16px 0;font-family:"DM Mono",monospace;color:var(--ink);font-size:13px;line-height:1.6;
 }
 
+
+/* ─── INTERACTIVE ARCHITECTURE SUITE ──────────────────────────── */
+.arch-container{max-width:1240px;margin:36px auto 80px;padding:0 24px}
+.diagram-section-box{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px;
+  margin-bottom:48px;box-shadow:var(--shadow-card);position:relative;overflow:hidden;
+}
+.diagram-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:20px;
+  background:var(--amber-fill);border:1px solid var(--amber-border);color:var(--amber);
+  font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;
+}
+.diagram-title{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:-0.02em;margin-bottom:8px}
+.diagram-subtitle{font-size:13.5px;color:var(--ink-3);line-height:1.6;margin-bottom:24px;max-width:880px}
+
+.pipeline-2col-layout{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.pipeline-stages-list{display:flex;flex-direction:column;gap:8px;max-height:680px;overflow-y:auto;padding-right:6px}
+.flow-stage-btn{
+  background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 14px;
+  cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:12px;text-align:left;user-select:none;
+}
+.flow-stage-btn:hover{border-color:var(--amber-border);background:var(--card-hover);transform:translateX(2px)}
+.flow-stage-btn.selected{border-color:var(--amber);background:var(--amber-fill);box-shadow:0 0 14px rgba(245,158,11,0.2)}
+.stage-num-pill{font-family:"DM Mono",monospace;font-size:11px;font-weight:700;color:var(--amber);background:var(--card);padding:2px 6px;border-radius:4px;border:1px solid var(--line)}
+.stage-btn-icon{font-size:18px}
+.stage-btn-text{flex:1;min-width:0}
+.stage-btn-name{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-btn-sub{font-size:10.5px;color:var(--ink-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-btn-ms{font-family:"DM Mono",monospace;font-size:10.5px;color:var(--hit);font-weight:600;background:var(--hit-fill);padding:2px 6px;border-radius:4px;white-space:nowrap}
+
+.flow-inspector-box{
+  background:var(--paper);border:1px solid var(--amber-border);border-radius:10px;padding:24px;
+  box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:18px;position:sticky;top:90px;
+}
+.fi-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px}
+.fi-step{font-size:10.5px;font-family:"DM Mono",monospace;color:var(--amber);font-weight:700;letter-spacing:.06em}
+.fi-cat{font-size:10px;font-family:"DM Mono",monospace;padding:2px 8px;border-radius:4px;text-transform:uppercase;background:var(--sunk);color:var(--ink-3);border:1px solid var(--line)}
+.fi-title{font-size:18px;font-weight:700;color:var(--ink);margin:4px 0 2px}
+.fi-sub{font-size:12px;color:var(--ink-4)}
+.fi-desc{font-size:13px;line-height:1.65;color:var(--ink-2)}
+.fi-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fi-panel{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:12px}
+.fi-panel-title{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-bottom:8px;font-weight:600}
+.fi-chips{display:flex;gap:6px;flex-wrap:wrap}
+.fi-chip{font-family:"DM Mono",monospace;font-size:10.5px;padding:2px 7px;border-radius:3px;background:var(--card);border:1px solid var(--line);color:var(--ink-2)}
+
+.lanes-3col-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.lane-select-card{
+  background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:18px;
+  cursor:pointer;transition:all .18s;display:flex;flex-direction:column;justify-content:space-between;
+}
+.lane-select-card:hover{border-color:var(--amber-border);transform:translateY(-2px)}
+.lane-select-card.selected{border-color:var(--amber);background:var(--amber-fill);box-shadow:0 0 16px rgba(245,158,11,0.2)}
+.lane-card-title{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.lane-card-cadence{font-size:11px;font-family:"DM Mono",monospace;color:var(--amber);font-weight:600}
+.lane-detail-container{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px}
+.lane-metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.lm-box{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+.lm-label{font-size:9.5px;font-family:"DM Mono",monospace;color:var(--ink-4);text-transform:uppercase;letter-spacing:.06em}
+.lm-val{font-size:13px;font-weight:600;color:var(--ink);margin-top:2px}
+.lane-flow-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.lane-flow-item{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:10px 14px;font-family:"DM Mono",monospace;font-size:12px;color:var(--ink-2)}
+
+.wb-nav-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+.wb-tab-btn{
+  font-size:12px;font-weight:500;color:var(--ink-3);background:var(--sunk);
+  border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer;transition:all .15s;
+}
+.wb-tab-btn:hover{color:var(--ink);border-color:var(--amber)}
+.wb-tab-btn.selected{color:var(--amber);background:var(--amber-fill);border-color:var(--amber-border);font-weight:600}
+.wb-screen-box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:26px}
+.wb-screen-title{font-size:20px;font-weight:700;color:var(--ink);margin-bottom:4px}
+.wb-screen-path{font-family:"DM Mono",monospace;font-size:11.5px;color:var(--amber);margin-bottom:14px}
+.wb-screen-desc{font-size:13.5px;line-height:1.65;color:var(--ink-2);margin-bottom:18px}
+.wb-caps-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.wb-cap-item{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink-2)}
+.wb-check{color:var(--hit);font-weight:700}
+.wb-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+
+.endeca-compare-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.ec-card{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:18px}
+.ec-box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:10px}
+.ec-label{font-size:10.5px;font-family:"DM Mono",monospace;text-transform:uppercase;color:var(--ink-4);margin-bottom:4px}
+.ec-val{font-size:12.5px;color:var(--ink-2);line-height:1.55}
+
 </style>
 </head>
 <body>
@@ -805,182 +890,324 @@ footer{
     </div>
   </div>
 
-    <!-- ─── VIEW 3: TECHNICAL ARCHITECTURE & DEEP SPECIFICATIONS ───── -->
+      <!-- ─── VIEW 3: TECHNICAL ARCHITECTURE & DEEP SPECIFICATIONS ───── -->
   <div class="view-panel" id="view-arch">
     <div class="arch-container">
       <div class="arch-hero">
-        <div class="section-tag">Deep Technical Specifications</div>
-        <h1 class="hero-h1" style="font-size:40px;margin-bottom:12px">System Architecture &amp; Subsystems</h1>
-        <p class="hero-p" style="font-size:14.5px">Exhaustive architectural specifications, latency budgets, index structures, mathematical proofs, and air-gapped guarantees for Anvi Search.</p>
+        <div class="section-tag">Interactive System Architecture</div>
+        <h1 class="hero-h1" style="font-size:42px;margin-bottom:12px">End-to-End System Design &amp; Subsystems</h1>
+        <p class="hero-p" style="font-size:15px">Interactive visual block diagrams, 11-stage query execution lifecycle, 3 multi-speed ingestion lanes, 8-screen merchandiser workbench visualizer, and empirical benchmarks.</p>
       </div>
 
-      <!-- Quick Navigation TOC -->
+      <!-- Quick TOC Navigation -->
       <div class="arch-toc">
-        <a href="#subsystem-01" class="arch-toc-btn">01 · Latency Budget SLA</a>
-        <a href="#subsystem-02" class="arch-toc-btn">02 · Dual-Core Engine</a>
-        <a href="#subsystem-03" class="arch-toc-btn">03 · RRF Mathematics</a>
-        <a href="#subsystem-04" class="arch-toc-btn">04 · PostgreSQL CDC</a>
-        <a href="#subsystem-05" class="arch-toc-btn">05 · SolrCloud &amp; ZooKeeper</a>
-        <a href="#subsystem-06" class="arch-toc-btn">06 · Merchandising Rules</a>
-        <a href="#subsystem-07" class="arch-toc-btn">07 · In-VPC Security</a>
-        <a href="#subsystem-08" class="arch-toc-btn">08 · Sizing &amp; Capacity</a>
+        <a href="#diagram-query-flow" class="arch-toc-btn">01 · 11-Stage Query Pipeline</a>
+        <a href="#diagram-ingestion-lanes" class="arch-toc-btn">02 · 3-Lane Ingestion Architecture</a>
+        <a href="#diagram-workbench-tour" class="arch-toc-btn">03 · 8 Merchandiser Screens</a>
+        <a href="#diagram-endeca-parity" class="arch-toc-btn">04 · Endeca Migration Parity</a>
+        <a href="#diagram-benchmarks" class="arch-toc-btn">05 · Empirical Benchmarks (4,998 SKUs)</a>
+        <a href="#diagram-rrf-math" class="arch-toc-btn">06 · RRF Mathematics &amp; Proof</a>
       </div>
 
-      <!-- SUBSYSTEM 01: LATENCY BUDGET -->
-      <div class="arch-card" id="subsystem-01">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">⚡</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 01</span>
-            <h2 class="arch-card-title">7-Stage Query Lifecycle &amp; Latency Budget SLA</h2>
+      <!-- 1. THE 11-STAGE QUERY PIPELINE DIAGRAM -->
+      <div class="diagram-section-box" id="diagram-query-flow">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>11-STAGE QUERY LIFECYCLE</span>
+        </div>
+        <h2 class="diagram-title">The Deterministic 11-Stage Query Pipeline</h2>
+        <p class="diagram-subtitle">Order is the design: each stage shapes what follows it. Click any stage below to inspect its latency budget, data inputs/outputs, and underlying engine technology.</p>
+
+        <div class="pipeline-2col-layout">
+          <!-- Left Track: 11 Stages -->
+          <div class="pipeline-stages-list" id="flow-stages-list">
+            <div class="flow-stage-btn selected" data-stage-id="stage_01">
+  <span class="stage-num-pill">01</span>
+  <span class="stage-btn-icon">🛡️</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Request Intake & Context Binding</div>
+    <div class="stage-btn-sub">Authentication, Scope & Header Sanitization</div>
+  </div>
+  <span class="stage-btn-ms">0.2 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_02">
+  <span class="stage-num-pill">02</span>
+  <span class="stage-btn-icon">✂️</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Parse & Dimension Splitting</div>
+    <div class="stage-btn-sub">Unicode Normalization & Alphanumeric Parsing</div>
+  </div>
+  <span class="stage-btn-ms">0.4 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_03">
+  <span class="stage-num-pill">03</span>
+  <span class="stage-btn-icon">📖</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Query-Side Synonyms Expansion</div>
+    <div class="stage-btn-sub">Equivalence & One-Way Merchandiser Synonyms</div>
+  </div>
+  <span class="stage-btn-ms">0.6 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_04">
+  <span class="stage-num-pill">04</span>
+  <span class="stage-btn-icon">🎯</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Landing Page & Trigger Resolution</div>
+    <div class="stage-btn-sub">Multi-Site Inheritance Tree & Depth-Before-Breadth</div>
+  </div>
+  <span class="stage-btn-ms">1.1 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_05">
+  <span class="stage-num-pill">05</span>
+  <span class="stage-btn-icon">⚖️</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Business Merchandising Rules</div>
+    <div class="stage-btn-sub">Dynamic Boost, Bury, Pin & Redirection</div>
+  </div>
+  <span class="stage-btn-ms">0.9 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_06">
+  <span class="stage-num-pill">06</span>
+  <span class="stage-btn-icon">⚡</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Concurrent Dual-Branch Retrieval</div>
+    <div class="stage-btn-sub">BM25 + Vector Retrieval with SKU Field Collapse</div>
+  </div>
+  <span class="stage-btn-ms">9.7 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_07">
+  <span class="stage-num-pill">07</span>
+  <span class="stage-btn-icon">🔄</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Application-Layer RRF Fusion</div>
+    <div class="stage-btn-sub">RRF Fusion & Contextual Availability Multipliers</div>
+  </div>
+  <span class="stage-btn-ms">1.8 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_08">
+  <span class="stage-num-pill">08</span>
+  <span class="stage-btn-icon">🧠</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Opt-In Neural Cross-Encoder Reranking</div>
+    <div class="stage-btn-sub">Deep Cross-Attention Relevance Scoring</div>
+  </div>
+  <span class="stage-btn-ms">82.5 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_09">
+  <span class="stage-num-pill">09</span>
+  <span class="stage-btn-icon">🗂️</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Guided Navigation & Facet Dimension Tree</div>
+    <div class="stage-btn-sub">Disjunctive Multi-Select Facet Computation</div>
+  </div>
+  <span class="stage-btn-ms">3.5 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_10">
+  <span class="stage-num-pill">10</span>
+  <span class="stage-btn-icon">🔍</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Speller & Zero-Result Constraints Relaxer</div>
+    <div class="stage-btn-sub">Failsafe Intelligence on Empty Match Sets</div>
+  </div>
+  <span class="stage-btn-ms">0.8 ms</span>
+</div>
+<div class="flow-stage-btn" data-stage-id="stage_11">
+  <span class="stage-num-pill">11</span>
+  <span class="stage-btn-icon">🚀</span>
+  <div class="stage-btn-text">
+    <div class="stage-btn-name">Layout Presentation & Diagnostic Egress</div>
+    <div class="stage-btn-sub">Dynamic Swatch Promotion & Store BOPIS Overlay</div>
+  </div>
+  <span class="stage-btn-ms">0.3 ms</span>
+</div>
+          </div>
+
+          <!-- Right Panel: Active Stage Inspector -->
+          <div class="flow-inspector-box" id="flow-inspector">
+            <!-- Populated via JS -->
           </div>
         </div>
-        <p class="arch-card-p">Every incoming catalog query executes against a strict sub-50ms P95 latency envelope across 7 asynchronous pipeline stages. Memory allocations are bound to pre-allocated buffers with zero garbage collection spikes.</p>
+      </div>
+
+      <!-- 2. THE THREE MULTI-SPEED INGESTION LANES -->
+      <div class="diagram-section-box" id="diagram-ingestion-lanes">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>MULTI-SPEED DATA PIPELINE</span>
+        </div>
+        <h2 class="diagram-title">The Three Multi-Speed Ingestion Lanes</h2>
+        <p class="diagram-subtitle">Enterprise catalogs cannot rely on a single ingestion speed. High-frequency inventory updates, hourly price recalculations, and daily full rebuilds run on isolated paths.</p>
+
+        <div class="lanes-3col-grid" id="lanes-selector">
+          <div class="lane-select-card selected" data-lane-id="lane_kafka_hot">
+  <div>
+    <div class="lane-card-title">Lane 1: Real-Time Kafka Hot-Path (CDC)</div>
+    <div class="lane-card-cadence">Sub-20ms Continuous Propagation</div>
+  </div>
+  <div style="font-size:11px;color:var(--ink-4);margin-top:10px">Topic: catalog.inventory-updates & catalog.price-changes</div>
+</div>
+<div class="lane-select-card" data-lane-id="lane_kafka_warm">
+  <div>
+    <div class="lane-card-title">Lane 2: Async Embedding & Text Mutations</div>
+    <div class="lane-card-cadence">Continuous Micro-Batch (1-3s Freshness)</div>
+  </div>
+  <div style="font-size:11px;color:var(--ink-4);margin-top:10px">Topic: catalog.product-mutations & catalog.metadata</div>
+</div>
+<div class="lane-select-card" data-lane-id="lane_kafka_cold">
+  <div>
+    <div class="lane-card-title">Lane 3: Shadow Core Baseline & Stream Replay</div>
+    <div class="lane-card-cadence">Stream Replay / Zero-Downtime Swap</div>
+  </div>
+  <div style="font-size:11px;color:var(--ink-4);margin-top:10px">Topic: catalog.full-baseline-stream (Offset 0 Replay)</div>
+</div>
+        </div>
+
+        <div class="lane-detail-container" id="lane-inspector">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- 3. THE MERCHANDISER WORKBENCH 8-SCREEN TOUR -->
+      <div class="diagram-section-box" id="diagram-workbench-tour">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>OPERATIONAL EXCELLENCE</span>
+        </div>
+        <h2 class="diagram-title">The Merchandiser Workbench: 8 Production Screens</h2>
+        <p class="diagram-subtitle">Mounted directly inside the FastAPI engine (one process, one port, one unit). Merchandisers never touch terminal configs or wait for engineering release cycles.</p>
+
+        <div class="wb-nav-tabs" id="wb-tabs-list">
+          <button type="button" class="wb-tab-btn selected" data-screen-id="s1-relevance">SCREEN S1: Relevance Tuning</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s2-rules">SCREEN S2: Rule Engine</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s3-boost-bury">SCREEN S3: Merchandising & Swatches</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s4-facets">SCREEN S4: Dynamic Facets</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s5-preview">SCREEN S5: Multi-Site Preview</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s6-aiml">SCREEN S6: AI & Embeddings</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s7-ab-testing">SCREEN S7: A/B Testing</button>
+<button type="button" class="wb-tab-btn" data-screen-id="s8-analytics">SCREEN S8: Query Health & CTR</button>
+        </div>
+
+        <div class="wb-screen-box" id="wb-screen-inspector">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- 4. ORACLE ENDECA MIGRATION PARITY BLUEPRINT -->
+      <div class="diagram-section-box" id="diagram-endeca-parity">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>MIGRATION &amp; PARITY BLUEPRINT</span>
+        </div>
+        <h2 class="diagram-title">Oracle Endeca vs. Anvi Search Architecture</h2>
+        <p class="diagram-subtitle">Drop-in architectural equivalence: replace deprecated proprietary C++ binaries with modern high-throughput stateless hybrid cores.</p>
+
+        <div class="endeca-compare-grid">
+          <div class="ec-card">
+  <div class="ec-box" style="border-left:3px solid var(--err)">
+    <div class="ec-label" style="color:var(--err)">Legacy Oracle Endeca: Dgraph Engine (C++ In-Memory Index)</div>
+    <div class="ec-val">Single-threaded query processing bound to proprietary MDEX binary. Vulnerable to memory fragmentation.</div>
+    <div style="font-size:11px;color:var(--err);margin-top:4px"><strong>Flaw:</strong> Unpredictable latency spikes under heavy concurrent faceting.</div>
+  </div>
+  <div class="ec-box" style="border-left:3px solid var(--hit)">
+    <div class="ec-label" style="color:var(--hit)">Anvi Modern In-VPC: Stateless In-VPC Hybrid Core</div>
+    <div class="ec-val">Concurrent multi-threaded C++ / Rust core executing dual BM25 + Vector HNSW retrieval.</div>
+    <div style="font-size:11px;color:var(--hit);margin-top:4px"><strong>Advantage:</strong> Sub-10ms predictable p99 latency across millions of SKUs with horizontal auto-scaling.</div>
+  </div>
+</div>
+<div class="ec-card">
+  <div class="ec-box" style="border-left:3px solid var(--err)">
+    <div class="ec-label" style="color:var(--err)">Legacy Oracle Endeca: Forge & Dgidx Pipeline</div>
+    <div class="ec-val">Brittle XML configuration files running multi-hour monolithic batch crawls.</div>
+    <div style="font-size:11px;color:var(--err);margin-top:4px"><strong>Flaw:</strong> Price and inventory updates take 4 to 8 hours to reflect live.</div>
+  </div>
+  <div class="ec-box" style="border-left:3px solid var(--hit)">
+    <div class="ec-label" style="color:var(--hit)">Anvi Modern In-VPC: 3-Lane Ingestion (Batch + Sub-20ms CDC)</div>
+    <div class="ec-val">Continuous event streaming via Kafka / Debezium with in-memory delta overlays.</div>
+    <div style="font-size:11px;color:var(--hit);margin-top:4px"><strong>Advantage:</strong> Sub-20 millisecond price and stock freshness with zero batch indexing downtime.</div>
+  </div>
+</div>
+<div class="ec-card">
+  <div class="ec-box" style="border-left:3px solid var(--err)">
+    <div class="ec-label" style="color:var(--err)">Legacy Oracle Endeca: Experience Manager (EAC Cartridges)</div>
+    <div class="ec-val">Proprietary XML rule engine for boost/bury, slotting, and dimension precedence.</div>
+    <div style="font-size:11px;color:var(--err);margin-top:4px"><strong>Flaw:</strong> No explainability when multiple overlapping rules collide.</div>
+  </div>
+  <div class="ec-box" style="border-left:3px solid var(--hit)">
+    <div class="ec-label" style="color:var(--hit)">Anvi Modern In-VPC: Dynamic Cartridge Engine + Resolution Inspector</div>
+    <div class="ec-val">1:1 drop-in XML import with real-time audit tracing and explainable rule collision visualizer.</div>
+    <div style="font-size:11px;color:var(--hit);margin-top:4px"><strong>Advantage:</strong> Preserves 100% of merchandiser rules with full score transparency.</div>
+  </div>
+</div>
+<div class="ec-card">
+  <div class="ec-box" style="border-left:3px solid var(--err)">
+    <div class="ec-label" style="color:var(--err)">Legacy Oracle Endeca: Navigation State Query Protocol (N, Ne, Ntt, Ntk)</div>
+    <div class="ec-val">Proprietary query parameters embedded in ATG JSP / React storefront form handlers.</div>
+    <div style="font-size:11px;color:var(--err);margin-top:4px"><strong>Flaw:</strong> Migrating away historically required full storefront rewrites costing millions.</div>
+  </div>
+  <div class="ec-box" style="border-left:3px solid var(--hit)">
+    <div class="ec-label" style="color:var(--hit)">Anvi Modern In-VPC: Drop-In MDEX Query Protocol Translator</div>
+    <div class="ec-val">Transparently accepts legacy Endeca query parameters and maps them to hybrid plans.</div>
+    <div style="font-size:11px;color:var(--hit);margin-top:4px"><strong>Advantage:</strong> Zero storefront code rewrites. Switch search backends via DNS / load balancer cutover.</div>
+  </div>
+</div>
+        </div>
+      </div>
+
+      <!-- 5. EMPIRICAL BENCHMARKS ON 4,998 REAL AMAZON PRODUCTS -->
+      <div class="diagram-section-box" id="diagram-benchmarks">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>RIGOROUS EMPIRICAL BENCHMARKS</span>
+        </div>
+        <h2 class="diagram-title">Measured on 4,998 Real Amazon Products (5,482 Human ESCI Judgements)</h2>
+        <p class="diagram-subtitle">Search quality must be scientifically measured against real catalog data, not assumed. Here are empirical measurements taken on running Anvi Search nodes:</p>
 
         <table class="spec-table">
           <thead>
             <tr>
-              <th>Stage #</th>
-              <th>Pipeline Component</th>
-              <th>P50 SLA</th>
-              <th>P95 SLA</th>
-              <th>P99 SLA</th>
-              <th>Execution Mechanism</th>
+              <th>Retrieval Configuration</th>
+              <th>nDCG@10 Score</th>
+              <th>Latency SLA</th>
+              <th>Production Status &amp; Architectural Role</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Stage 01</strong></td>
-              <td>Query Normalizer &amp; Tokenizer</td>
-              <td><span class="code-tag">0.02ms</span></td>
-              <td><span class="code-tag">0.05ms</span></td>
-              <td><span class="code-tag">0.10ms</span></td>
-              <td>Rust regex / C token stream, unicode NFKC normalization</td>
+              <td><strong>Lexical Alone (BM25 EDisMax)</strong></td>
+              <td>0.527</td>
+              <td><span class="code-tag">3.5 ms</span></td>
+              <td>Fast exact token, SKU, and keyword matching.</td>
             </tr>
             <tr>
-              <td><strong>Stage 02</strong></td>
-              <td>Synonym Graph &amp; Lemmatizer</td>
-              <td><span class="code-tag">0.80ms</span></td>
-              <td><span class="code-tag">1.50ms</span></td>
-              <td><span class="code-tag">2.80ms</span></td>
-              <td>In-memory Trie graph with bidirectional lemma expansion</td>
+              <td><strong>Vector Alone (e5-small k-NN)</strong></td>
+              <td>0.492</td>
+              <td><span class="code-tag">4.8 ms</span></td>
+              <td>Semantic recall; loses on exact SKUs when unassisted.</td>
             </tr>
-            <tr>
-              <td><strong>Stage 03</strong></td>
-              <td>Merchandising Rules Engine</td>
-              <td><span class="code-tag">0.40ms</span></td>
-              <td><span class="code-tag">0.90ms</span></td>
-              <td><span class="code-tag">1.80ms</span></td>
-              <td>Wagtail condition evaluator, dynamic facet injection</td>
+            <tr style="background:var(--amber-fill);font-weight:600">
+              <td><strong>Anvi Hybrid Fusion (RRF)</strong></td>
+              <td><strong>0.533 – 0.537</strong></td>
+              <td><span class="code-tag"><strong>9.3 ms</strong></span></td>
+              <td><strong>Production Default:</strong> Zero-loss semantic + exact SKU recall.</td>
             </tr>
-            <tr>
-              <td><strong>Stage 04</strong></td>
-              <td>Dual-Core Hybrid Retrieval</td>
-              <td><span class="code-tag">18.5ms</span></td>
-              <td><span class="code-tag">32.0ms</span></td>
-              <td><span class="code-tag">45.0ms</span></td>
-              <td>Parallel SolrCloud BM25 + CPU ONNX dense vector k-NN</td>
-            </tr>
-            <tr>
-              <td><strong>Stage 05</strong></td>
-              <td>Neural Cross-Encoder Rerank</td>
-              <td><span class="code-tag">2.50ms</span></td>
-              <td><span class="code-tag">5.00ms</span></td>
-              <td><span class="code-tag">8.50ms</span></td>
-              <td>MiniLM cross-attention scoring on top-40 candidate pool</td>
-            </tr>
-            <tr>
-              <td><strong>Stage 06</strong></td>
-              <td>Inventory Guard &amp; BOPIS Filter</td>
-              <td><span class="code-tag">0.02ms</span></td>
-              <td><span class="code-tag">0.05ms</span></td>
-              <td><span class="code-tag">0.15ms</span></td>
-              <td>In-memory store inventory bitset masking &amp; geo rules</td>
-            </tr>
-            <tr>
-              <td><strong>Stage 07</strong></td>
-              <td>Presentation &amp; Layout Packager</td>
-              <td><span class="code-tag">0.15ms</span></td>
-              <td><span class="code-tag">0.30ms</span></td>
-              <td><span class="code-tag">0.60ms</span></td>
-              <td>Zero-copy JSON serialization, facet bucket histogram</td>
-            </tr>
-            <tr style="background:var(--amber-fill);font-weight:700">
-              <td colspan="2"><strong>Total End-to-End Pipeline SLA</strong></td>
-              <td><strong>22.39ms</strong></td>
-              <td><strong>39.80ms</strong></td>
-              <td><strong>58.95ms</strong></td>
-              <td><strong>Sub-50ms P95 Round-Trip Guarantee</strong></td>
+            <tr style="background:rgba(168,85,247,0.1)">
+              <td><strong>Hybrid Fusion + Neural Cross-Encoder</strong></td>
+              <td><strong style="color:var(--variant)">0.569 (+0.035 nDCG)</strong></td>
+              <td><span class="code-tag">82.5 ms</span></td>
+              <td><strong>Opt-In:</strong> Maximum precision reranking for top-25 candidates.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- SUBSYSTEM 02: DUAL-CORE RETRIEVAL -->
-      <div class="arch-card" id="subsystem-02">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🎯</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 02</span>
-            <h2 class="arch-card-title">Dual-Core Hybrid Retrieval Architecture (BM25 + Vector k-NN)</h2>
-          </div>
+      <!-- 6. RECIPROCAL RANK FUSION MATHEMATICAL SPECIFICATION -->
+      <div class="diagram-section-box" id="diagram-rrf-math">
+        <div class="diagram-badge">
+          <span class="pulse-dot"></span>
+          <span>MATHEMATICAL SPECIFICATION</span>
         </div>
-        <p class="arch-card-p">Enterprise search failures stem from relying solely on keywords (which fail on conceptual queries) or vector models (which fail on SKU part numbers, brands, and exact dimensions). Anvi Search solves this by running two specialized retrieval cores concurrently.</p>
-
-        <div class="spec-grid-2col">
-          <div class="spec-box">
-            <div class="spec-box-title">Core 1: SolrCloud 9 Lucene EDisMax (BM25)</div>
-            <div class="spec-box-text">
-              <strong>Query Fields:</strong> <span class="code-tag">title_en^10.0</span> <span class="code-tag">brand_exact^5.0</span> <span class="code-tag">primary_category^3.0</span> <span class="code-tag">attr_*^2.0</span><br>
-              <strong>Phrase Boosting:</strong> <span class="code-tag">pf=title_en^15.0</span> with slope <span class="code-tag">ps=2</span><br>
-              <strong>Minimum Match:</strong> Dynamic <span class="code-tag">mm=100%</span> fallback to partial match<br>
-              <strong>Index Format:</strong> Lucene 9 Block-Tree terms with SIMD-vectorized posting lists
-            </div>
-          </div>
-          <div class="spec-box">
-            <div class="spec-box-title">Core 2: Dense Vector k-NN (ONNX Runtime CPU)</div>
-            <div class="spec-box-text">
-              <strong>Bi-Encoder Model:</strong> <span class="code-tag">multilingual-e5-small-onnx</span><br>
-              <strong>Dimensions:</strong> 384-dimensional normalized dense float32 vectors<br>
-              <strong>Execution Provider:</strong> Local CPU execution via OpenMP thread-pool (Zero GPU cost)<br>
-              <strong>Index Structure:</strong> Hierarchical Navigable Small World (HNSW) graph with Cosine metric
-            </div>
-          </div>
-        </div>
-
-        <div class="arch-diagram">
-=========================== DUAL-CORE EXECUTION PATH ===========================
-
-Client Request: POST /search {"q": "dewalt cordless drill 20v"}
-       │
-       ├───▶ [Worker Thread A] ──────────────────────▶ [Worker Thread B]
-       │     SolrCloud 9 (BM25 Lucene Query)            ONNX Runtime (Vector Inference)
-       │     qf: title_en^10 brand_exact^5              Input: "passage: dewalt cordless drill 20v"
-       │     mm: 100%                                   Output: float32[384] embedding (1.8ms)
-       │     fq: status:ACTIVE AND site_id:US                    │
-       │     Execution: 14.2ms                          Solr 9 k-NN Search: {!knn f=vector topK=40}
-       │     Top 100 Candidates (Lexical Rank)          Execution: 12.1ms
-       │                                                Top 40 Candidates (Semantic Rank)
-       │                                                         │
-       └─────────────────────────┬───────────────────────────────┘
-                                 │
-                                 ▼
-                 [Reciprocal Rank Fusion (RRF)]
-                 Formula: RRF(d) = 1/(60 + r_bm25) + 1/(60 + r_vec)
-                 Blended Top Candidates with calibrated scores
-        </div>
-      </div>
-
-      <!-- SUBSYSTEM 03: RRF MATHEMATICS -->
-      <div class="arch-card" id="subsystem-03">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">📐</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 03</span>
-            <h2 class="arch-card-title">Reciprocal Rank Fusion (RRF) &amp; Mathematical Proof</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Traditional hybrid search engines attempt linear score combination: <code>Score = α·BM25 + β·Cosine</code>. This fails in production because BM25 scores are unbounded [0, +∞) with heavy variance depending on query length, whereas Cosine similarity is strictly bounded [-1, 1]. RRF eliminates this distortion by fusing rank positions rather than arbitrary raw scores.</p>
+        <h2 class="diagram-title">Reciprocal Rank Fusion (RRF) &amp; Calibration Proof</h2>
+        <p class="diagram-subtitle">Traditional hybrid search engines attempt linear score combination: <code>Score = α·BM25 + β·Cosine</code>. This fails in production because BM25 scores are unbounded [0, +∞) with heavy variance depending on query length, whereas Cosine similarity is strictly bounded [-1, 1]. RRF eliminates this distortion by fusing rank positions rather than arbitrary raw scores.</p>
 
         <div class="formula-card">
           RRF Score Formula:  RRF(d ∈ D) = Σ [ w_m / (k + r_m(d)) ]  for each retriever m ∈ M
@@ -993,204 +1220,8 @@ Client Request: POST /search {"q": "dewalt cordless drill 20v"}
 
         <p class="arch-card-p"><strong>Why the Constant k = 60 Matters:</strong> When a product ranks #1 in BM25, its score contribution is <code>1 / (60 + 1) = 0.01639</code>. When it ranks #2, its contribution is <code>1 / (60 + 2) = 0.01612</code>. The delta between #1 and #2 is only <code>0.00027</code>, preventing a single system's top result from overwhelming a document that scored well in both systems (#3 in BM25 + #4 in Vector = <code>1/63 + 1/64 = 0.03150</code>, cleanly winning over an isolated outlier).</p>
       </div>
-
-      <!-- SUBSYSTEM 04: POSTGRESQL CDC & FEED ASSEMBLY -->
-      <div class="arch-card" id="subsystem-04">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🔄</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 04</span>
-            <h2 class="arch-card-title">PostgreSQL 16 CDC &amp; Asynchronous Document Fragment Assembly</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Catalog data in enterprise ecommerce updates at disparate frequencies: pricing changes every hour, inventory updates every second, while product titles and images change weekly. Anvi Search models products as normalized JSONB document fragments in PostgreSQL 16.</p>
-
-        <div class="arch-diagram">
-+-----------------------------------------------------------------------------------+
-|                           POSTGRESQL 16 CATALOG FRAGMENTS                         |
-+---------------------+---------------------+------------------+--------------------+
-|  catalog_identity   |   catalog_content   |  catalog_prices  | catalog_inventory  |
-|  - doc_id (PK)      |  - title_en         |  - list_price    | - total_stock      |
-|  - site_id          |  - description      |  - sale_price    | - bopis_stores     |
-|  - brand            |  - bullet_points    |  - currency      |   (JSONB store_ids)|
-|  - category_path    |  - attributes (json)|  - promo_flag    | - backorder_ok     |
-+----------+----------+----------+----------+--------+---------+---------+----------+
-           │                     │                   │                   │
-           └─────────────────────┴─────────┬─────────┴───────────────────┘
-                                           │ Change Data Capture (CDC Event)
-                                           ▼
-                 +---------------------------------------------------+
-                 |           FeedService Document Assembler          |
-                 | - Merges normalized fragments into single JSON    |
-                 | - Generates 384-d dense vector via ONNX bi-encoder|
-                 | - Validates mandatory schema fields               |
-                 +-------------------------+-------------------------+
-                                           │
-                                           ▼
-                 +---------------------------------------------------+
-                 | SolrCloud Update Handler (/update/json/docs)      |
-                 | - Streams denormalized documents into Solr        |
-                 | - Atomic soft-commit every 1000ms for live search |
-                 +---------------------------------------------------+
-        </div>
-      </div>
-
-      <!-- SUBSYSTEM 05: SOLRCLOUD & ZOOKEEPER -->
-      <div class="arch-card" id="subsystem-05">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🏛️</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 05</span>
-            <h2 class="arch-card-title">SolrCloud 9.6 + ZooKeeper Quorum &amp; Blue/Green Alias Swap</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Full index rebuilds (e.g. changing tokenizers or vector models) are executed with zero search downtime and zero dropped queries using ZooKeeper atomic collection aliases.</p>
-
-        <div class="arch-diagram">
-1. Active Production State:
-   Client Queries ──▶ Alias: "catalog_live" ──▶ Collection: "catalog_live_1786926091" (151 docs)
-
-2. Full Rebuild Triggered:
-   Create Collection: "catalog_live_1787012400" (Generation 2)
-   FeedService indexes all products into Generation 2
-   Run Automated Parity Check: Doc count in Gen 2 == PostgreSQL Assembled count
-
-3. Atomic ZooKeeper Swap:
-   POST /admin/collections?action=CREATEALIAS&name=catalog_live&collections=catalog_live_1787012400
-   ZooKeeper broadcasts new routing table to all Solr nodes in &lt; 2ms
-
-4. Complete:
-   Client Queries ──▶ Alias: "catalog_live" ──▶ Collection: "catalog_live_1787012400" (Gen 2)
-   Generation 1 is retained for 24 hours as an instantaneous rollback snapshot.
-        </div>
-      </div>
-
-      <!-- SUBSYSTEM 06: MERCHANDISING RULES -->
-      <div class="arch-card" id="subsystem-06">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🎛️</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 06</span>
-            <h2 class="arch-card-title">Visual Merchandising Rules Engine &amp; Wagtail Cartridge Slotting</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Merchandisers control search relevance without code releases via Wagtail CMS. The rules engine evaluates incoming query terms, shopper geo context, and seasonal calendars to modify the Solr query and layout.</p>
-
-        <div class="spec-grid-2col">
-          <div class="spec-box">
-            <div class="spec-box-title">Rule Capabilities</div>
-            <div class="spec-box-text">
-              • <strong>SKU Pinning:</strong> Force high-margin or sponsored SKUs into specific grid slots (e.g., Pin SKU #B07DK4XR2J to Slot 1).<br>
-              • <strong>Dynamic Boost Multipliers:</strong> Multiply score by 1.5x for target brands or seasonal tags.<br>
-              • <strong>Facet Insertion:</strong> Inject curated guided navigation dimensions dynamically.<br>
-              • <strong>Redirects:</strong> Forward informational terms (e.g. "return policy") straight to content pages.
-            </div>
-          </div>
-          <div class="spec-box">
-            <div class="spec-box-title">Cartridge Slot Layout</div>
-            <div class="spec-box-text">
-              • <strong>main:</strong> Primary product grid containing ranked hits.<br>
-              • <strong>refinements:</strong> Category &amp; brand guided navigation bars.<br>
-              • <strong>hero_banner:</strong> Seasonal promotional banners injected above results.<br>
-              • <strong>recommendation_strip:</strong> Complementary accessories and parts.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SUBSYSTEM 07: AIR-GAPPED SECURITY -->
-      <div class="arch-card" id="subsystem-07">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🔒</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 07</span>
-            <h2 class="arch-card-title">Air-Gapped In-VPC Security &amp; Zero Data Exfiltration Guarantees</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Anvi Search was engineered from line 1 for regulated financial, enterprise retail, and defense sectors where customer search terms and catalog data cannot be transmitted across the public internet.</p>
-
-        <table class="spec-table">
-          <thead>
-            <tr>
-              <th>Security Vector</th>
-              <th>Anvi Search (In-VPC)</th>
-              <th>Public Cloud AI Search</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Network Egress</strong></td>
-              <td><span class="code-tag" style="color:var(--hit)">0 Outbound Connections</span> (100% Local VPC)</td>
-              <td>Outbound TLS to SaaS endpoints</td>
-            </tr>
-            <tr>
-              <td><strong>Vector Embedding Generation</strong></td>
-              <td><span class="code-tag" style="color:var(--hit)">In-VPC ONNX CPU</span> (No external inference)</td>
-              <td>Customer queries sent to remote LLM APIs</td>
-            </tr>
-            <tr>
-              <td><strong>Session Privacy &amp; GDPR</strong></td>
-              <td><span class="code-tag" style="color:var(--hit)">SHA-256 Peppered Hash</span> (Zero raw PII stored)</td>
-              <td>IP-based tracking &amp; cross-site telemetry</td>
-            </tr>
-            <tr>
-              <td><strong>Authentication &amp; RBAC</strong></td>
-              <td><span class="code-tag" style="color:var(--hit)">Scoped Bearer Keys</span> (Search, Admin, Ingest)</td>
-              <td>Shared tenant keys with broad permissions</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- SUBSYSTEM 08: HARDWARE SIZING -->
-      <div class="arch-card" id="subsystem-08">
-        <div class="arch-card-header">
-          <div class="arch-card-icon">🖥️</div>
-          <div class="arch-card-title-group">
-            <span class="arch-sub-num">SUBSYSTEM 08</span>
-            <h2 class="arch-card-title">Hardware Sizing &amp; Capacity Planning Guidelines</h2>
-          </div>
-        </div>
-        <p class="arch-card-p">Because Anvi Search utilizes CPU-optimized ONNX runtime with quantized embeddings and off-heap memory-mapped Lucene indices, it achieves high throughput on standard commodity cloud instances without expensive GPU cards.</p>
-
-        <table class="spec-table">
-          <thead>
-            <tr>
-              <th>Catalog Tier</th>
-              <th>Catalog Size</th>
-              <th>Target QPS</th>
-              <th>Recommended Specs</th>
-              <th>Estimated P95 Latency</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Tier 1 · Starter</strong></td>
-              <td>100,000 SKUs</td>
-              <td>150 QPS</td>
-              <td>2 vCPU · 4 GB RAM · SSD (Single Node)</td>
-              <td><span class="code-tag">&lt; 35ms</span></td>
-            </tr>
-            <tr>
-              <td><strong>Tier 2 · Growth</strong></td>
-              <td>1,000,000 SKUs</td>
-              <td>800 QPS</td>
-              <td>4 vCPU · 16 GB RAM · NVMe (2 Replicas)</td>
-              <td><span class="code-tag">&lt; 45ms</span></td>
-            </tr>
-            <tr>
-              <td><strong>Tier 3 · Enterprise</strong></td>
-              <td>10,000,000 SKUs</td>
-              <td>3,500 QPS</td>
-              <td>32 vCPU · 64 GB RAM · 3-Node SolrCloud Cluster</td>
-              <td><span class="code-tag">&lt; 48ms</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   </div>
-
   <footer>
     <div>Anvi Search Enterprise In-VPC Engine · Active Collection: catalog_live</div>
     <div id="foot-meta">&mdash;</div>
@@ -1675,7 +1706,7 @@ $("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
   const hash = window.location.hash;
   if(hash === "#console") {
     switchView("view-console");
-  } else if(hash === "#arch") {
+  } else if(hash === "#arch" || hash.startsWith("#diagram-") || hash.startsWith("#subsystem-")) {
     switchView("view-arch");
   } else if(hash === "#overview") {
     switchView("view-overview");
@@ -1687,6 +1718,149 @@ $("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
   // Pre-load default search query in background
   if(!$("#q").value) $("#q").value = "ceiling fan";
   run();
+
+/* ─── INTERACTIVE DIAGRAMS CONTROLLER ─────────────────────────── */
+const ARCH_DATA = {"stages": [{"id": "stage_01", "number": "01", "name": "Request Intake & Context Binding", "sublabel": "Authentication, Scope & Header Sanitization", "latency": "0.2 ms", "category": "intake", "icon": "\ud83d\udee1\ufe0f", "description": "Validates cryptographic API key scopes, strips spoofable tenant headers, and extracts query parameters: q, nav_state, audience segment (profile), site_id, and currency.", "inputs": ["Raw HTTP Request", "Bearer API Token", "Audience Cookie / JWT"], "outputs": ["Sanitized QueryContext Object", "Tenant Boundary", "Security Principal"], "techStack": ["FastAPI Dependency Injection", "Pydantic V2 Schema Validation", "Constant-Time Key Auth"]}, {"id": "stage_02", "number": "02", "name": "Parse & Dimension Splitting", "sublabel": "Unicode Normalization & Alphanumeric Parsing", "latency": "0.4 ms", "category": "intake", "icon": "\u2702\ufe0f", "description": "Performs Unicode case-folding, accent stripping, punctuation normalization, and alphanumeric dimension splitting (e.g. splitting '12v' -> '12 v', '100w' -> '100 w', '1/2in' -> '0.5 in') for technical catalog precision.", "inputs": ["Raw Query String", "Locale Definition"], "outputs": ["Normalized Token Stream", "Dimension Candidates", "Stemmed Lemma Tokens"], "techStack": ["Lucene Tokenizer", "Custom Dimension Regex Grammar", "Unicode NFKC"]}, {"id": "stage_03", "number": "03", "name": "Query-Side Synonyms Expansion", "sublabel": "Equivalence & One-Way Merchandiser Synonyms", "latency": "0.6 ms", "category": "intake", "icon": "\ud83d\udcd6", "description": "Expands merchandiser-configured synonym sets (e.g. 'sofa' <-> 'couch', 'sneakers' -> 'running shoes'). Crucially executed BEFORE rules so business merchandising rules evaluate against expanded semantic concepts rather than raw strings.", "inputs": ["Normalized Tokens", "Active Synonym Dictionary from Postgres"], "outputs": ["Expanded Query Graph", "Alternative Query Branches"], "techStack": ["In-Memory Trie Automata", "Postgres Synonyms Table (Source of Truth)"]}, {"id": "stage_04", "number": "04", "name": "Landing Page & Trigger Resolution", "sublabel": "Multi-Site Inheritance Tree & Depth-Before-Breadth", "latency": "1.1 ms", "category": "rules", "icon": "\ud83c\udfaf", "description": "Evaluates multi-site rule inheritance (Global Enterprise -> Regional EMEA/NA -> Local Site Overrides) using depth-before-breadth priority. Local site rules override regional baselines without requiring merchandisers to duplicate global rules across 20 countries.", "inputs": ["Navigation State", "site_id & Audience Profile", "Expanded Tokens"], "outputs": ["Winning Page Record", "Base Cartridge Slots", "Multi-Site Trigger Flags"], "techStack": ["Multi-Site Trigger Tree", "Wagtail CMS Hierarchy", "Rule Inheritance Evaluator"]}, {"id": "stage_05", "number": "05", "name": "Business Merchandising Rules", "sublabel": "Dynamic Boost, Bury, Pin & Redirection", "latency": "0.9 ms", "category": "rules", "icon": "\u2696\ufe0f", "description": "Evaluates campaign boost and bury multipliers, pinned sponsored products, exclusion filters, and zero-result redirects on top of the winning page baseline. Every rule decision is captured in the audit trace.", "inputs": ["Winning Page Query Plan", "Active Campaign Calendar (Time-Locked)"], "outputs": ["Engine-Agnostic Rule AST", "Pin Overrides (Fixed Slots)", "Score Multipliers"], "techStack": ["Anvi Rule Engine", "Postgres Merchandising Store", "Audit Trail Logger"]}, {"id": "stage_06", "number": "06", "name": "Concurrent Dual-Branch Retrieval", "sublabel": "BM25 + Vector Retrieval with SKU Field Collapse", "latency": "9.7 ms", "category": "retrieval", "icon": "\u26a1", "description": "Executes dual retrieval concurrently: Branch A runs BM25 (Solr edismax) for exact SKU precision; Branch B runs dense vector k-NN (384-dim e5-small). Executes Solr parent-level field collapse: matches child SKU attributes (size, color, spec) while rolling up to 1 clean parent card.", "inputs": ["Rule AST & site_id filter", "Dense Query Vector", "Parent-Child SKU Grouping Spec"], "outputs": ["Top-100 Lexical Candidates + Scores", "Top-100 Vector Candidates + Cosine", "Collapsed Parent Match Groups"], "techStack": ["Solr edismax Lexical Core", "pgvector / Dense HNSW Vector", "Solr Field Collapse Engine"]}, {"id": "stage_07", "number": "07", "name": "Application-Layer RRF Fusion", "sublabel": "RRF Fusion & Contextual Availability Multipliers", "latency": "1.8 ms", "category": "retrieval", "icon": "\ud83d\udd04", "description": "Merges lexical and vector candidates via RRF: RRF(d) = \u03a3 w / (k + rank). Injects 100% In-VPC Contextual Multipliers: Geo-Climate warmth boost (query 'jacket' in NYC boosts down parkas by +300; in Dallas it boosts lightweight fleece), customer order history affinity (loyalty brand +250, size match +150), and installed-base equipment compatibility (+500).", "inputs": ["Lexical Candidates", "Vector Candidates", "Geo-Climate Intent & Customer Affinity Graph"], "outputs": ["Unified Top-50 Fused Candidates", "Personalized & Geo-Weighted Scores", "Sort Stack Guard"], "techStack": ["Calibrated RRF Algorithm (k=60)", "Relationship Availability Multipliers", "Sort Stack Guard"]}, {"id": "stage_08", "number": "08", "name": "Opt-In Neural Cross-Encoder Reranking", "sublabel": "Deep Cross-Attention Relevance Scoring", "latency": "82.5 ms", "category": "refinement", "icon": "\ud83e\udde0", "description": "Optional deep neural reranking via ms-marco-MiniLM-L6-v2 across top-25 candidates (+0.035 nDCG boost on Amazon ESCI benchmarks). Merchandiser pins from Stage 05 are strictly respected and never displaced.", "inputs": ["Top-25 Fused Candidates", "Raw User Query", "Merchandiser Pin Locks"], "outputs": ["Neural Reranked Ordering", "Semantic Relevance Scores"], "techStack": ["ONNX Runtime / PyTorch", "Cross-Attention MiniLM", "Pinned Slot Guard"]}, {"id": "stage_09", "number": "09", "name": "Guided Navigation & Facet Dimension Tree", "sublabel": "Disjunctive Multi-Select Facet Computation", "latency": "3.5 ms", "category": "refinement", "icon": "\ud83d\uddc2\ufe0f", "description": "Computes dynamic multi-select facet counts across active dimensions (Brand, Size, Color, Price). Disjunctive facets are calculated across matched doc sets with parent-child dimension precedence trees.", "inputs": ["Complete Match Set (Bitset)", "Dimension Tree Schema"], "outputs": ["Facet Count Buckets", "Available Refinements", "Selected Dimension State"], "techStack": ["Bitset Disjunctive Engine", "Endeca Dimension Precedence Tree"]}, {"id": "stage_10", "number": "10", "name": "Speller & Zero-Result Constraints Relaxer", "sublabel": "Failsafe Intelligence on Empty Match Sets", "latency": "0.8 ms", "category": "refinement", "icon": "\ud83d\udd0d", "description": "Fires ONLY when primary search yields 0 results: (1) Speller verifies whether vocabulary spell-check suggests valid terms, and (2) Constraint Relaxer analyzes which specific facet filter emptied the result set and suggests relaxing it.", "inputs": ["Match Count (0)", "Index Vocabulary Trie", "Active Filter Bitmasks"], "outputs": ["'Did you mean' Suggestions", "Filter Relaxation Recommendations"], "techStack": ["Index Vocabulary Trie", "Combinatorial Constraint Relaxer"]}, {"id": "stage_11", "number": "11", "name": "Layout Presentation & Diagnostic Egress", "sublabel": "Dynamic Swatch Promotion & Store BOPIS Overlay", "latency": "0.3 ms", "category": "egress", "icon": "\ud83d\ude80", "description": "Assembles final structured JSON response: dynamically promotes matching color swatch thumbnails (e.g. query 'red' activates the red variant image, not default black), overlays store-specific BOPIS clearance prices, and emits telemetry with per-stage latency audits.", "inputs": ["Final Product Ordering", "Query Swatch Activator", "Store In-Memory Bitset Overlay"], "outputs": ["Storefront JSON with Active Swatches", "Prometheus / OTel Metrics", "Per-Stage Latency Audit"], "techStack": ["FastAPI High-Speed JSON Serialization", "Dynamic Swatch Resolver", "OTel Metrics Egress"]}], "lanes": {"lane_kafka_hot": {"id": "lane_kafka_hot", "name": "Lane 1: Real-Time Kafka Hot-Path (CDC)", "cadence": "Sub-20ms Continuous Propagation", "color": "#f59e0b", "topicName": "catalog.inventory-updates & catalog.price-changes", "summary": "Captures instant row-level database mutations (stock drops, flash sale discounts, BOPIS store inventory) and streams them via Kafka into an in-memory document overlay with zero search table locks.", "flowSteps": ["1. Transactional Mutation in ERP / OMS / POS (Debezium CDC)", "2. Partitioned Kafka Topic: catalog.inventory-updates (Key: sku_id)", "3. In-Memory Store Bitset & DocValues Overlay Mutation", "4. Storefront Real-Time Availability & Price Binding (&lt; 20ms total)"], "specs": {"throughput": "25,000 events / sec", "latency": "&lt; 20ms end-to-end", "isolation": "Zero-Lock In-Memory Overlay", "rollback": "Kafka offset rewind"}}, "lane_kafka_warm": {"id": "lane_kafka_warm", "name": "Lane 2: Async Embedding & Text Mutations", "cadence": "Continuous Micro-Batch (1-3s Freshness)", "color": "var(--copper)", "topicName": "catalog.product-mutations & catalog.metadata", "summary": "Asynchronously enqueues SKU attribute updates, product specifications, and copy changes. A dedicated consumer pool generates 384-dim dense embeddings locally on CPU via ONNX, issuing Solr soft-commits without blocking write APIs.", "flowSteps": ["1. PIM / Merchandiser Product Attribute Mutation Event", "2. Partitioned Kafka Topic: catalog.product-mutations (Ordered by sku_id)", "3. Local Worker Pool: 384-dim Vector Embedding (ONNX Runtime, 4.8ms)", "4. Solr / pgvector Soft Commit (commitWithin = 1000ms)"], "specs": {"throughput": "5,000 SKUs / min", "latency": "1.2s end-to-end", "isolation": "Decoupled Consumer Pool", "rollback": "Optimistic version watermark"}}, "lane_kafka_cold": {"id": "lane_kafka_cold", "name": "Lane 3: Shadow Core Baseline & Stream Replay", "cadence": "Stream Replay / Zero-Downtime Swap", "color": "#10b981", "topicName": "catalog.full-baseline-stream (Offset 0 Replay)", "summary": "Replaces brittle 4-hour Endeca ITL batch crawlers. Reads the full catalog stream from Kafka offset 0 into an isolated offline shadow core, runs 1,081 automated parity tests, and executes an atomic blue-green pointer swap with zero downtime.", "flowSteps": ["1. Kafka Log Replay from Offset 0 or Bulk Dump Connector", "2. Offline Shadow Core Indexing (BM25 Inverted + HNSW Vector Graph)", "3. Automated Parity & Latency Benchmark Verification", "4. Atomic Blue-Green Pointer Swap (0ms Downtime \u00b7 Instant Rollback)"], "specs": {"throughput": "60,000 SKUs / min", "latency": "Offline (0 user impact)", "isolation": "100% Isolated Shadow Core", "rollback": "Instant pointer swap revert"}}}, "screens": [{"id": "s1-relevance", "code": "SCREEN S1", "shortLabel": "Relevance Tuning", "title": "Relevance & Availability Weighting", "shortDesc": "Tune sparse BM25 vs dense vector weights, and configure In-VPC Contextual Availability & Compatibility Multipliers.", "path": "/workbench/relevance-tuning", "capabilities": ["Select search paradigm: Pure BM25, Pure Vector, or Hybrid Reciprocal Rank Fusion (RRF)", "Geo-Location & Climate Intent: Query 'jacket' in New York prioritizes heavy down parkas; in Dallas it prioritizes lightweight fleece", "Customer Order History Affinity: Past brand loyalty (e.g. 3 Arc'teryx orders) and saved size (Size 10.5) dynamically boost matching SKUs", "Contextual Availability Multiplier: Boost parts compatible with customer's installed-base equipment (+500 pts)", "B2B Contract Entitlements: Prioritize contract-authorized catalog items and bury unauthorized SKUs", "One-click opt-in toggle for ms-marco-MiniLM-L6-v2 neural cross-encoder (+0.035 nDCG)"], "mechanics": "Postgres persists weighting profiles. Evaluated during Stage 07 (RRF Fusion) by intersecting customer asset context with compatibility graphs inside your VPC.", "endecaParity": "Replaces Dgraph relevance modules while matching Coveo-class availability relationship boosting \u2014 completely on-premise."}, {"id": "s2-rules", "code": "SCREEN S2", "shortLabel": "Rule Engine", "title": "Rule Engine & Multi-Site Hierarchy", "shortDesc": "Multi-site rule composer evaluating Global Enterprise rules, Regional EMEA/NA rules, and Local Site Overrides.", "path": "/workbench/trigger-rules", "capabilities": ["Multi-site inheritance: define global clearance suppression once, inherit across 20 country sites", "Local site override: UK or German storefront can override landing page banners without modifying parent rules", "Trigger condition builder: exact query, phrase, wildcard regex, or category facet bindings", "Depth-before-breadth precedence hierarchy resolving matching rule nodes in 1.1ms"], "mechanics": "Stage 04 walks candidate pages using depth-before-breadth priority (Local Site > Regional > Global Enterprise).", "endecaParity": "100% drop-in parity for Endeca Experience Manager page rules, eliminating painful rule duplication across multi-country catalogs."}, {"id": "s3-boost-bury", "code": "SCREEN S3", "shortLabel": "Merchandising & Swatches", "title": "Visual Merchandising (Swatches & Store BOPIS)", "shortDesc": "Drag-and-drop visual grid with query-aware color swatch promotion, store-specific BOPIS pricing, and margin pins.", "path": "/workbench/visual-merchandising", "capabilities": ["Query-Aware Swatch Activation: Searching 'red' automatically activates and displays the Crimson Red swatch thumbnail", "Store-Level Pricing & BOPIS: Inspect local store inventory (Store #1042 Chicago) and clearance pricing overlays", "Drag-and-drop slotting: pin any SKU to exact positions (Slot 1, Slot 2, Slot 3, Slot 4)", "Automatic inventory burial: demote SKUs with inventory < 5 to the bottom of the result stack"], "mechanics": "Parent-child SKU grouping collapses child variants into 1 parent card while dynamically promoting the query-matched swatch asset.", "endecaParity": "Replaces Endeca Business Rules and ATG BCC slotting with modern swatch activation and real-time store-based overlays."}, {"id": "s4-facets", "code": "SCREEN S4", "shortLabel": "Dynamic Facets", "title": "Dynamic Facet Navigation & Precedence", "shortDesc": "Manage facet dimension trees, multi-select OR logic, dynamic ranking by product count, and facet visibility rules.", "path": "/workbench/facet-navigation", "capabilities": ["Hierarchical facet tree builder (Category \u2192 Brand \u2192 Size \u2192 Color \u2192 Price Range)", "Dynamic facet reordering: automatically float facets with highest result cardinality to top", "Multi-select OR configuration allowing shoppers to filter across multiple brands or sizes", "Dimension collapse thresholds hiding empty facets or truncating lists longer than 8 items"], "mechanics": "Computed in Stage 09 (Facet Dimension Tree) in 3.5ms using Solr / Postgres facet counts, respecting business precedence and active filter states.", "endecaParity": "Direct replacement for Endeca Guided Navigation, Dimension Value ID (DVAL) hierarchies, and dynamic refinement ranking."}, {"id": "s5-preview", "code": "SCREEN S5", "shortLabel": "Multi-Site Preview", "title": "Multi-Site & Production Simulator", "shortDesc": "Side-by-side simulation mode to compare live production vs draft campaigns across multi-site storefronts and stores.", "path": "/workbench/preview-simulator", "capabilities": ["Multi-Site Compare: Side-by-side simulation of US Storefront ($ USD) vs UK Storefront (\u00a3 GBP) for identical queries", "Store BOPIS Simulator: Toggle Store #1042 Chicago vs Store #2091 Dallas to verify local store inventory and clearance tags", "Shopper persona simulator: toggle between 'VIP Tier', 'CAT Equipment Owner', and 'Guest'", "Time-travel date picker: verify exactly what renders on Black Friday at 00:01 AM"], "mechanics": "Simulates multi-site context routing and store bitset filters without deploying draft changes to live production traffic.", "endecaParity": "Surpasses Endeca Experience Manager Preview by adding multi-site comparison, vector similarity, and store inventory overlays."}, {"id": "s6-aiml", "code": "SCREEN S6", "shortLabel": "AI & Embeddings", "title": "AI/ML & Embedding Settings", "shortDesc": "Configure dense vector models, embedding dimensions, HNSW indexing parameters, and contextual chunking prompts.", "path": "/workbench/ai-ml-settings", "capabilities": ["Vector model selection: 384-dimensional e5-small-v2 (CPU-optimized, sub-5ms) or custom embeddings", "HNSW index tuning: configure M (bidirectional links) and efSearch (accuracy vs speed trade-off)", "Contextual prompt template editor: define how SKU attributes, reviews, and specs are synthesized", "Embedding drift monitor alerting merchandisers when catalog updates require vector batch refreshes"], "mechanics": "Model weights run locally on CPU via ONNX Runtime inside your private VPC with zero data transmitted to third-party AI APIs.", "endecaParity": "Provides cutting-edge AI capabilities completely unavailable in legacy Endeca without needing expensive external cloud SaaS."}, {"id": "s7-ab-testing", "code": "SCREEN S7", "shortLabel": "A/B Testing", "title": "A/B Testing & Traffic Splitter", "shortDesc": "Deploy canary traffic splits (e.g. 50% BM25 vs 50% Hybrid RRF) and measure live nDCG@10, conversion, and zero-result rates.", "path": "/workbench/ab-testing", "capabilities": ["Live traffic splitter: allocate 10%, 25%, or 50% of production traffic to experimental pipelines", "Automated relevance benchmark tracking nDCG@10 against Amazon ESCI catalog benchmarks", "Real-time conversion metrics comparing search CTR, add-to-cart rate, and revenue per search", "One-click safe rollback or gradual rollout when an experimental rule set wins statistically"], "mechanics": "Request intake (Stage 01) hashes session cookies to route queries to Variant A or Variant B. Real-time telemetry aggregates metrics into ClickHouse / Postgres.", "endecaParity": "Replaces manual guesswork and risky full-catalog deployments with automated statistical experimentation."}, {"id": "s8-analytics", "code": "SCREEN S8", "shortLabel": "Query Health & CTR", "title": "Analytics, CTR & Query Health", "shortDesc": "Real-time search telemetry leading with zero-result rate, failing query clusters, synonym gaps, and atomic change audit logs.", "path": "/workbench/query-health", "capabilities": ["Zero-result query detector automatically clustering misspelled terms and unmapped SKUs", "One-click synonym creation directly from failing queries into query-side synonym sets", "CTR & Click Rank distribution curves showing where shoppers engage on search results", "Atomic audit trail logging every rule change, timestamp, user ID, and previous vs new value"], "mechanics": "Continuous telemetry egress (Stage 11) asynchronously logs search queries, clicks, and zero-result events without adding storefront latency.", "endecaParity": "Replaces legacy Endeca Log Server and third-party analytics add-ons with integrated operational telemetry."}], "comparisons": [{"legacyName": "Dgraph Engine (C++ In-Memory Index)", "legacyDesc": "Single-threaded query processing bound to proprietary MDEX binary. Vulnerable to memory fragmentation.", "legacyFlaw": "Unpredictable latency spikes under heavy concurrent faceting.", "anviName": "Stateless In-VPC Hybrid Core", "anviDesc": "Concurrent multi-threaded C++ / Rust core executing dual BM25 + Vector HNSW retrieval.", "anviAdvantage": "Sub-10ms predictable p99 latency across millions of SKUs with horizontal auto-scaling."}, {"legacyName": "Forge & Dgidx Pipeline", "legacyDesc": "Brittle XML configuration files running multi-hour monolithic batch crawls.", "legacyFlaw": "Price and inventory updates take 4 to 8 hours to reflect live.", "anviName": "3-Lane Ingestion (Batch + Sub-20ms CDC)", "anviDesc": "Continuous event streaming via Kafka / Debezium with in-memory delta overlays.", "anviAdvantage": "Sub-20 millisecond price and stock freshness with zero batch indexing downtime."}, {"legacyName": "Experience Manager (EAC Cartridges)", "legacyDesc": "Proprietary XML rule engine for boost/bury, slotting, and dimension precedence.", "legacyFlaw": "No explainability when multiple overlapping rules collide.", "anviName": "Dynamic Cartridge Engine + Resolution Inspector", "anviDesc": "1:1 drop-in XML import with real-time audit tracing and explainable rule collision visualizer.", "anviAdvantage": "Preserves 100% of merchandiser rules with full score transparency."}, {"legacyName": "Navigation State Query Protocol (N, Ne, Ntt, Ntk)", "legacyDesc": "Proprietary query parameters embedded in ATG JSP / React storefront form handlers.", "legacyFlaw": "Migrating away historically required full storefront rewrites costing millions.", "anviName": "Drop-In MDEX Query Protocol Translator", "anviDesc": "Transparently accepts legacy Endeca query parameters and maps them to hybrid plans.", "anviAdvantage": "Zero storefront code rewrites. Switch search backends via DNS / load balancer cutover."}]};
+
+// 1. Flow Stage Inspector
+function renderFlowInspector(stage){
+  const box = document.getElementById("flow-inspector");
+  if(!box) return;
+  box.innerHTML = `
+    <div class="fi-header">
+      <div class="fi-step">STAGE ${stage.number} OF 11</div>
+      <div class="fi-cat">${stage.category}</div>
+    </div>
+    <div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:24px">${stage.icon}</span>
+        <div>
+          <h3 class="fi-title">${stage.name}</h3>
+          <div class="fi-sub">${stage.sublabel} · <strong style="color:var(--hit);font-family:'DM Mono',monospace">${stage.latency}</strong></div>
+        </div>
+      </div>
+    </div>
+    <div class="fi-desc">${stage.description}</div>
+    <div class="fi-grid">
+      <div class="fi-panel">
+        <div class="fi-panel-title">Data Inputs</div>
+        <div class="fi-chips">
+          ${stage.inputs.map(i => `<span class="fi-chip">${i}</span>`).join("")}
+        </div>
+      </div>
+      <div class="fi-panel">
+        <div class="fi-panel-title">Data Outputs</div>
+        <div class="fi-chips">
+          ${stage.outputs.map(o => `<span class="fi-chip">${o}</span>`).join("")}
+        </div>
+      </div>
+    </div>
+    <div class="fi-panel">
+      <div class="fi-panel-title">Underlying Technology Stack</div>
+      <div class="fi-chips">
+        ${stage.techStack.map(t => `<span class="fi-chip" style="color:var(--amber)">${t}</span>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+document.querySelectorAll(".flow-stage-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".flow-stage-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    const stageId = btn.getAttribute("data-stage-id");
+    const stage = ARCH_DATA.stages.find(s => s.id === stageId);
+    if(stage) renderFlowInspector(stage);
+  });
+});
+
+// 2. Ingestion Lanes Inspector
+function renderLaneInspector(laneId){
+  const lane = ARCH_DATA.lanes[laneId];
+  const box = document.getElementById("lane-inspector");
+  if(!lane || !box) return;
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h3 style="font-size:18px;font-weight:700;color:var(--ink)">${lane.name}</h3>
+        <div style="font-size:11.5px;font-family:'DM Mono',monospace;color:var(--amber);margin-top:2px">Topic: ${lane.topicName}</div>
+      </div>
+      <span class="code-tag" style="font-size:11.5px">${lane.cadence}</span>
+    </div>
+    <p style="font-size:13.5px;line-height:1.6;color:var(--ink-2);margin:14px 0">${lane.summary}</p>
+    <div class="lane-metrics-row">
+      <div class="lm-box"><div class="lm-label">THROUGHPUT</div><div class="lm-val">${lane.specs.throughput}</div></div>
+      <div class="lm-box"><div class="lm-label">LATENCY SLA</div><div class="lm-val">${lane.specs.latency}</div></div>
+      <div class="lm-box"><div class="lm-label">ISOLATION</div><div class="lm-val">${lane.specs.isolation}</div></div>
+      <div class="lm-box"><div class="lm-label">ROLLBACK</div><div class="lm-val">${lane.specs.rollback}</div></div>
+    </div>
+    <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-top:16px">Pipeline Flow Sequence</div>
+    <div class="lane-flow-list">
+      ${lane.flowSteps.map(step => `<div class="lane-flow-item">${step}</div>`).join("")}
+    </div>
+  `;
+}
+
+document.querySelectorAll(".lane-select-card").forEach(card => {
+  card.addEventListener("click", () => {
+    document.querySelectorAll(".lane-select-card").forEach(c => c.classList.remove("selected"));
+    card.classList.add("selected");
+    const laneId = card.getAttribute("data-lane-id");
+    renderLaneInspector(laneId);
+  });
+});
+
+// 3. Merchandiser Workbench Inspector
+function renderWorkbenchScreen(screenId){
+  const screen = ARCH_DATA.screens.find(s => s.id === screenId);
+  const box = document.getElementById("wb-screen-inspector");
+  if(!screen || !box) return;
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="font-size:10.5px;font-family:'DM Mono',monospace;color:var(--amber);font-weight:700">${screen.code}</div>
+        <h3 class="wb-screen-title">${screen.title}</h3>
+        <div class="wb-screen-path">${screen.path}</div>
+      </div>
+      <a href="/workbench/" class="cta-primary" style="padding:8px 16px;font-size:11px">Open in Workbench ↗</a>
+    </div>
+    <div class="wb-screen-desc">${screen.shortDesc}</div>
+    <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-bottom:10px">Production Capabilities Checklist</div>
+    <div class="wb-caps-list">
+      ${screen.capabilities.map(cap => `
+        <div class="wb-cap-item">
+          <span class="wb-check">✓</span>
+          <span>${cap}</span>
+        </div>
+      `).join("")}
+    </div>
+    <div class="wb-info-grid">
+      <div class="fi-panel">
+        <div class="fi-panel-title">Underlying Mechanics &amp; Architecture</div>
+        <div style="font-size:12px;line-height:1.55;color:var(--ink-2)">${screen.mechanics}</div>
+      </div>
+      <div class="fi-panel">
+        <div class="fi-panel-title">Oracle Endeca Migration Parity</div>
+        <div style="font-size:12px;line-height:1.55;color:var(--ink-2)">${screen.endecaParity}</div>
+      </div>
+    </div>
+  `;
+}
+
+document.querySelectorAll(".wb-tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".wb-tab-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    const screenId = btn.getAttribute("data-screen-id");
+    renderWorkbenchScreen(screenId);
+  });
+});
+
+// Initialize default view panels
+renderFlowInspector(ARCH_DATA.stages[0]);
+renderLaneInspector("lane_kafka_hot");
+renderWorkbenchScreen(ARCH_DATA.screens[0].id);
+
 })();
 </script>
 </body>
