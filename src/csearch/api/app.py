@@ -392,7 +392,25 @@ def create_app() -> FastAPI:
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows
         ctx.input.start = req.start
-        ctx.input.filters = [Filter(field=k, eq=v) for k, v in req.filters.items()]
+        filters = []
+        for k, v in req.filters.items():
+            if not v:
+                continue
+            if isinstance(v, str) and v.startswith("[") and v.endswith("]") and " TO " in v:
+                parts = v[1:-1].split(" TO ")
+                lo = float(parts[0]) if parts[0] != "*" else None
+                hi = float(parts[1]) if parts[1] != "*" else None
+                filters.append(Filter(field=k, gte=lo, lte=hi))
+            elif isinstance(v, str) and ("," in v or "|" in v):
+                sep = "," if "," in v else "|"
+                tokens = [t.strip() for t in v.split(sep) if t.strip()]
+                if len(tokens) > 1:
+                    filters.append(Filter(field=k, any=tokens))
+                elif tokens:
+                    filters.append(Filter(field=k, eq=tokens[0]))
+            else:
+                filters.append(Filter(field=k, eq=v))
+        ctx.input.filters = filters
         # Facets come from the REGISTRY, not from a Python default. The old
         # default gave every tenant, every category and every product type
         # brand, category and colour -- so a furniture category faceted colour

@@ -553,6 +553,177 @@ footer{
 .ec-label{font-size:10.5px;font-family:"DM Mono",monospace;text-transform:uppercase;color:var(--ink-4);margin-bottom:4px}
 .ec-val{font-size:12.5px;color:var(--ink-2);line-height:1.55}
 
+
+/* ─── RICH SEARCH & GUIDED NAVIGATION SUITE ─────────────────────── */
+.results-container{
+  display:grid;grid-template-columns:290px 1fr 310px;flex:1;max-width:1520px;margin:0 auto;width:100%;
+}
+.active-chips-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.active-filter-chip{
+  background:var(--amber-fill);border:1px solid var(--amber-border);color:var(--amber);
+  font-size:11px;padding:3px 8px;border-radius:4px;display:inline-flex;align-items:center;gap:6px;
+  cursor:pointer;transition:all .15s;
+}
+.active-filter-chip:hover{background:var(--card-hover);border-color:var(--amber)}
+.chip-remove{font-weight:700;font-size:12px;opacity:.75}
+.clear-filters-btn{
+  background:none;border:0;color:var(--ink-4);font-size:11px;cursor:pointer;text-decoration:underline;padding:2px;
+}
+.clear-filters-btn:hover{color:var(--err)}
+
+.facet-options-list{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.facet-btn{
+  display:block;width:100%;text-align:left;background:none;border:0;cursor:pointer;
+  color:var(--ink-3);font:400 12px "Geist Sans",sans-serif;padding:5px 8px;border-radius:5px;position:relative;
+  transition:background-color .15s, color .15s;
+}
+.facet-btn:hover{background:var(--card-hover);color:var(--ink)}
+.facet-btn.active-facet{
+  background:var(--amber-fill);color:var(--amber);font-weight:600;border:1px solid var(--amber-border);
+}
+.facet-row{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative;z-index:1}
+.facet-count{
+  font-family:"DM Mono",monospace;font-size:10.5px;color:var(--ink-4);background:var(--card);
+  padding:1px 6px;border-radius:4px;border:1px solid var(--line);
+}
+.facet-bar{
+  position:absolute;left:0;top:2px;bottom:2px;background:var(--amber-fill);
+  border-left:2px solid var(--amber);border-radius:3px;opacity:.4;transition:width .3s;
+}
+
+.price-inputs-row{display:flex;align-items:center;gap:6px;margin-top:10px}
+.price-input{
+  width:72px;padding:5px 8px;font-size:11.5px;font-family:"DM Mono",monospace;
+  background:var(--card);border:1px solid var(--line);border-radius:4px;color:var(--ink);
+}
+.price-input:focus{outline:none;border-color:var(--amber)}
+.price-apply-btn{
+  padding:5px 10px;font-size:11px;font-weight:600;background:var(--amber);color:#fff;
+  border:0;border-radius:4px;cursor:pointer;
+}
+
+.facet-search-wrap{margin:8px 0 6px}
+.facet-search-box{
+  width:100%;padding:6px 10px;font-size:11.5px;border-radius:5px;
+  background:var(--card);border:1px solid var(--line);color:var(--ink);
+}
+.facet-search-box:focus{outline:none;border-color:var(--amber)}
+.facet-scroll-list{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-right:4px}
+.facet-toggle-more{
+  background:none;border:0;color:var(--amber);font-size:11px;font-weight:600;cursor:pointer;
+  padding:6px 2px 2px;text-align:left;display:inline-block;
+}
+.facet-toggle-more:hover{text-decoration:underline}
+
+/* Quick Category Filter Strip */
+.quick-category-strip{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line);
+}
+.qcs-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--ink-4)}
+.qc-pill{
+  font-size:11.5px;font-weight:500;padding:5px 12px;border-radius:20px;
+  background:var(--sunk);border:1px solid var(--line);color:var(--ink-3);cursor:pointer;transition:all .15s;
+}
+.qc-pill:hover{border-color:var(--amber);color:var(--ink)}
+.qc-pill.active-qc{background:var(--amber-fill);border-color:var(--amber-border);color:var(--amber);font-weight:600}
+
+/* Results Toolbar Bar */
+.results-toolbar-bar{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;
+}
+.rt-left{display:flex;align-items:center;gap:10px}
+.results-count-title{font-size:14px;font-weight:600;color:var(--ink)}
+.latency-badge{
+  font-family:"DM Mono",monospace;font-size:11px;padding:2px 8px;border-radius:4px;
+  background:var(--hit-fill);color:var(--hit);border:1px solid rgba(5,150,105,0.25);font-weight:600;
+}
+.rt-right{display:flex;align-items:center;gap:12px}
+.view-mode-toggle{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--sunk)}
+.vm-btn{
+  background:none;border:0;padding:5px 10px;font-size:11px;cursor:pointer;color:var(--ink-3);
+  display:flex;align-items:center;gap:4px;transition:all .15s;
+}
+.vm-btn.active-vm{background:var(--card);color:var(--amber);font-weight:600}
+.toolbar-select-wrap{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-4)}
+.toolbar-select{
+  background:var(--card);border:1px solid var(--line);border-radius:5px;padding:5px 8px;
+  color:var(--ink);font-size:11.5px;cursor:pointer;
+}
+
+/* Products in Grid vs List */
+.product-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.product-card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;
+  display:flex;flex-direction:column;justify-content:space-between;gap:12px;transition:all .18s;box-shadow:var(--shadow-card);
+}
+.product-card:hover{border-color:var(--amber-border);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.card-top-row{display:flex;gap:12px;align-items:flex-start}
+.product-thumb{width:80px;height:80px;border-radius:6px;background:var(--sunk);border:1px solid var(--line);object-fit:cover;flex-shrink:0}
+.product-header{flex:1;min-width:0}
+.product-title{
+  font-size:13px;font-weight:600;color:var(--ink);line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.product-tags{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+.product-brand{font-size:10.5px;padding:1px 6px;border-radius:3px;background:var(--sunk);border:1px solid var(--line);color:var(--ink-2);font-weight:500}
+.product-sku{font-family:"DM Mono",monospace;font-size:10px;padding:1px 5px;border-radius:3px;background:var(--card);border:1px solid var(--line);color:var(--ink-4);cursor:pointer}
+.product-sku:hover{border-color:var(--amber);color:var(--amber)}
+.product-avail{font-size:10px;color:var(--hit);font-weight:600}
+.card-bottom-row{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
+.product-price{font-size:15px;font-weight:700;color:var(--ink)}
+.card-actions{display:flex;align-items:center;gap:6px}
+.inspect-doc-btn{
+  font-size:10.5px;padding:4px 8px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);
+  color:var(--ink-3);cursor:pointer;transition:all .15s;
+}
+.inspect-doc-btn:hover{color:var(--amber);border-color:var(--amber)}
+
+/* Dense List Mode */
+.product-cards-list{display:flex;flex-direction:column;gap:8px}
+.product-row-item{
+  background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;
+  display:grid;grid-template-columns:50px 1fr 120px 100px 90px 100px;align-items:center;gap:14px;
+  transition:all .15s;
+}
+.product-row-item:hover{border-color:var(--amber-border);background:var(--card-hover)}
+.row-thumb{width:46px;height:46px;border-radius:4px;object-fit:cover;background:var(--sunk);border:1px solid var(--line)}
+.row-title{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-sku{font-family:"DM Mono",monospace;font-size:10.5px;color:var(--ink-4)}
+.row-brand{font-size:11.5px;color:var(--ink-2)}
+.row-price{font-size:13px;font-weight:700;color:var(--ink);text-align:right}
+
+/* Pagination Bar */
+.pagination-bar{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+.page-nav-btn{
+  padding:6px 14px;font-size:12px;font-weight:600;border-radius:5px;
+  background:var(--card);border:1px solid var(--line);color:var(--ink);cursor:pointer;transition:all .15s;
+}
+.page-nav-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+.page-nav-btn:disabled{opacity:.4;cursor:not-allowed}
+.page-info-text{font-size:12px;font-family:"DM Mono",monospace;color:var(--ink-3)}
+
+/* Product JSON Doc Drawer Modal */
+.doc-modal-overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.65);
+  display:none;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(4px);
+}
+.doc-modal-overlay.open{display:flex}
+.doc-modal-box{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;width:90%;max-width:760px;
+  max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);overflow:hidden;
+}
+.doc-modal-header{
+  display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);
+}
+.doc-modal-title{font-size:15px;font-weight:700;color:var(--ink)}
+.doc-modal-close{background:none;border:0;font-size:22px;color:var(--ink-4);cursor:pointer;padding:2px 8px}
+.doc-modal-close:hover{color:var(--err)}
+.doc-modal-body{padding:20px;overflow-y:auto;flex:1}
+.doc-json-pre{
+  background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:14px;
+  font-family:"DM Mono",monospace;font-size:11px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;
+}
+
 </style>
 </head>
 <body>
@@ -865,20 +1036,173 @@ footer{
 
     <!-- 3-Column Search Results -->
     <div class="results-container">
+      <!-- ─── LEFT SIDEBAR: RICH FACETS & GUIDED NAVIGATION ──────── -->
       <div class="sidebar-col left">
         <div class="col-heading">Refinements &amp; Filters</div>
-        <div id="facets"></div>
+
+        <!-- Active Refinements Bar -->
+        <div id="active-refinements-section" style="display:none;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)">Active Filters</div>
+            <button type="button" id="clear-all-filters-btn" class="clear-filters-btn">Clear All</button>
+          </div>
+          <div id="active-filter-chips" class="active-chips-wrap"></div>
+        </div>
+
+        <!-- Department / Category Facet -->
+        <div class="facet-block" id="facet-department">
+          <div class="facet-title">Department &amp; Category</div>
+          <div class="facet-options-list" id="dept-options">
+            <button type="button" class="facet-btn" data-cat="ceiling fan">
+              <span class="facet-row"><span>🌪️ Ceiling Fans &amp; Air</span><span class="facet-count">85</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-cat="drill">
+              <span class="facet-row"><span>🔩 Power Tools &amp; Drills</span><span class="facet-count">120</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-cat="light">
+              <span class="facet-row"><span>💡 Lighting &amp; Lamps</span><span class="facet-count">397</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-cat="headphones">
+              <span class="facet-row"><span>🎧 Audio &amp; Headphones</span><span class="facet-count">64</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-cat="outdoor">
+              <span class="facet-row"><span>🏡 Home &amp; Garden</span><span class="facet-count">210</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-cat="tool">
+              <span class="facet-row"><span>🧰 Industrial &amp; Safety</span><span class="facet-count">92</span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Price Range Facet -->
+        <div class="facet-block" id="facet-price">
+          <div class="facet-title">Price Range</div>
+          <div class="facet-options-list" id="price-options">
+            <button type="button" class="facet-btn" data-pr="0-25">
+              <span class="facet-row"><span>Under $25</span><span class="facet-count">1,420</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-pr="25-50">
+              <span class="facet-row"><span>$25 to $50</span><span class="facet-count">1,810</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-pr="50-100">
+              <span class="facet-row"><span>$50 to $100</span><span class="facet-count">920</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-pr="100-200">
+              <span class="facet-row"><span>$100 to $200</span><span class="facet-count">560</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-pr="200-99999">
+              <span class="facet-row"><span>$200 &amp; Above</span><span class="facet-count">288</span></span>
+            </button>
+          </div>
+          <div class="price-inputs-row">
+            <input type="number" id="custom-price-min" placeholder="Min $" class="price-input" min="0">
+            <span style="color:var(--ink-4)">–</span>
+            <input type="number" id="custom-price-max" placeholder="Max $" class="price-input" min="0">
+            <button type="button" id="apply-custom-price-btn" class="price-apply-btn">Go</button>
+          </div>
+        </div>
+
+        <!-- Availability Facet -->
+        <div class="facet-block" id="facet-availability">
+          <div class="facet-title">Availability &amp; Pickup</div>
+          <div class="facet-options-list" id="avail-options">
+            <button type="button" class="facet-btn" data-avail="in_stock">
+              <span class="facet-row"><span>🟢 In Stock (Immediate)</span><span class="facet-count">4,998</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-avail="bopis">
+              <span class="facet-row"><span>⚡ Store BOPIS Available</span><span class="facet-count">4,998</span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Brands Facet (Dynamic Solr Facet) -->
+        <div class="facet-block" id="facet-brands">
+          <div class="facet-title">Brand</div>
+          <div class="facet-search-wrap">
+            <input type="text" id="brand-search-box" placeholder="🔍 Search brands..." class="facet-search-box">
+          </div>
+          <div id="dynamic-brand-list" class="facet-scroll-list"></div>
+          <button type="button" id="toggle-more-brands-btn" class="facet-toggle-more">Show More (+20)</button>
+        </div>
+
+        <!-- Customer Rating Facet -->
+        <div class="facet-block" id="facet-rating">
+          <div class="facet-title">Customer Review</div>
+          <div class="facet-options-list" id="rating-options">
+            <button type="button" class="facet-btn" data-stars="4">
+              <span class="facet-row"><span style="color:var(--amber)">★★★★☆</span> <span>4 Stars &amp; Up</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-stars="3">
+              <span class="facet-row"><span style="color:var(--amber)">★★★☆☆</span> <span>3 Stars &amp; Up</span></span>
+            </button>
+            <button type="button" class="facet-btn" data-stars="2">
+              <span class="facet-row"><span style="color:var(--amber)">★★☆☆☆</span> <span>2 Stars &amp; Up</span></span>
+            </button>
+          </div>
+        </div>
       </div>
+
+      <!-- ─── MAIN COLUMN: RESULTS TOOLBAR, QUICK PILLS & PRODUCTS ─ -->
       <div class="main-col">
+        <!-- Quick Category Filter Pills -->
+        <div class="quick-category-strip">
+          <span class="qcs-label">Quick:</span>
+          <button type="button" class="qc-pill active-qc" data-quick="all">All Items</button>
+          <button type="button" class="qc-pill" data-quick="ceiling fan">🌪️ Ceiling Fans</button>
+          <button type="button" class="qc-pill" data-quick="dewalt">🔩 DeWalt Tools</button>
+          <button type="button" class="qc-pill" data-quick="led">💡 LED Lighting</button>
+          <button type="button" class="qc-pill" data-quick="headphones">🎧 Audio</button>
+          <button type="button" class="qc-pill" data-quick="under50">⚡ Under $50</button>
+          <button type="button" class="qc-pill" data-quick="instock">🟢 In Stock</button>
+        </div>
+
+        <!-- Results Toolbar Bar -->
+        <div class="results-toolbar-bar">
+          <div class="rt-left">
+            <div class="results-count-title" id="results-count-display">Showing 0 products</div>
+            <span class="latency-badge" id="results-latency-badge">0.0ms</span>
+          </div>
+          <div class="rt-right">
+            <div class="view-mode-toggle">
+              <button type="button" class="vm-btn active-vm" id="vm-grid" title="Grid View">⊞ Grid</button>
+              <button type="button" class="vm-btn" id="vm-list" title="Dense List View">☰ List</button>
+            </div>
+            <div class="toolbar-select-wrap">
+              <label for="sort-select">Sort:</label>
+              <select id="sort-select" class="toolbar-select">
+                <option value="relevance">⚡ Relevance (RRF)</option>
+                <option value="price_asc">💲 Price: Low to High</option>
+                <option value="price_desc">💰 Price: High to Low</option>
+                <option value="title_asc">🔤 Title: A to Z</option>
+              </select>
+            </div>
+            <div class="toolbar-select-wrap">
+              <label for="pagesize-select">Per page:</label>
+              <select id="pagesize-select" class="toolbar-select">
+                <option value="24">24</option>
+                <option value="48">48</option>
+                <option value="96">96</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <div id="err"></div>
         <div id="zones"></div>
-        <div class="results-meta">
-          <div class="hits-count" id="total">&mdash;</div>
-          <div class="hits-ms" id="ms"></div>
-        </div>
         <div id="dym"></div>
+
+        <!-- Product Hits (Grid or List Mode) -->
         <div id="hits"></div>
+
+        <!-- Pagination Controls -->
+        <div class="pagination-bar" id="pagination-box" style="display:none">
+          <button type="button" class="page-nav-btn" id="page-prev-btn">‹ Previous</button>
+          <div class="page-info-text" id="page-info-display">Page 1 of 1</div>
+          <button type="button" class="page-nav-btn" id="page-next-btn">Next ›</button>
+        </div>
       </div>
+
+      <!-- ─── RIGHT SIDEBAR: STAGE WATERFALL & RULES ──────────────── -->
       <div class="sidebar-col right">
         <div class="col-heading">Stage Waterfall</div>
         <div id="stages"></div>
@@ -890,7 +1214,20 @@ footer{
     </div>
   </div>
 
-      <!-- ─── VIEW 3: TECHNICAL ARCHITECTURE & DEEP SPECIFICATIONS ───── -->
+  <!-- Document JSON Inspector Modal -->
+  <div class="doc-modal-overlay" id="doc-modal">
+    <div class="doc-modal-box">
+      <div class="doc-modal-header">
+        <div class="doc-modal-title" id="doc-modal-title">Product Document Inspector</div>
+        <button type="button" class="doc-modal-close" id="doc-modal-close">&times;</button>
+      </div>
+      <div class="doc-modal-body">
+        <pre class="doc-json-pre" id="doc-modal-json"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── VIEW 3: TECHNICAL ARCHITECTURE & DEEP SPECIFICATIONS ───── -->
   <div class="view-panel" id="view-arch">
     <div class="arch-container">
       <div class="arch-hero">
@@ -1531,28 +1868,465 @@ if(closeBtn){
   });
 }
 
-function facetPanel(refinements){
-  fill($("#facets"), (refinements || []).map(d => {
-    const max = Math.max.apply(null, d.values.map(v => v.count).concat([1]));
-    const head = el("div",{cls:"facet-title"},[el("span",{text:d.dimension})]);
-    const rows = d.values.slice(0,10).map(v => {
-      const on = filters.some(f => f.field===d.dimension && f.value===v.value);
-      return el("button",{
-        cls:"facet-btn" + (on?" active-facet":""),
-        on:{click:() => {
-          const i = filters.findIndex(f => f.field===d.dimension && f.value===v.value);
-          if(i>=0) filters.splice(i,1); else filters.push({field:d.dimension, value:v.value});
-          run();
-        }}
-      },[
-        el("span",{cls:"facet-bar", style:"width:" + (v.count/max*100).toFixed(1) + "%"}),
-        el("span",{cls:"facet-row"},[el("span",{text:v.value}), el("span",{cls:"facet-count", text:v.count})])
-      ]);
+// ─── RICH GUIDED NAVIGATION & SEARCH CONTROLLER ─────────────
+let activeFilters = {
+  brands: [],
+  department: null,
+  priceRange: null, // [min, max]
+  availability: null,
+  rating: null,
+  customMin: null,
+  customMax: null
+};
+let currentSort = "relevance";
+let currentViewMode = "grid";
+let currentPage = 0;
+let pageSize = 24;
+let brandSearchQuery = "";
+let showAllBrands = false;
+let currentRawHits = [];
+let latestBrandFacets = [];
+let totalHitsCount = 0;
+
+// Render Active Refinements Strip
+function renderActiveFilters(){
+  const section = document.getElementById("active-refinements-section");
+  const chipsWrap = document.getElementById("active-filter-chips");
+  if(!section || !chipsWrap) return;
+
+  const chips = [];
+  if(activeFilters.department){
+    chips.push({
+      type: "department",
+      label: "Dept: " + activeFilters.department,
+      clear: () => { activeFilters.department = null; currentPage = 0; run(); }
     });
-    return el("div",{cls:"facet-block"},[head].concat(rows));
-  }));
+  }
+  (activeFilters.brands || []).forEach(b => {
+    chips.push({
+      type: "brand",
+      label: "Brand: " + b,
+      clear: () => {
+        activeFilters.brands = activeFilters.brands.filter(x => x !== b);
+        currentPage = 0;
+        run();
+      }
+    });
+  });
+  if(activeFilters.priceRange){
+    const [lo, hi] = activeFilters.priceRange;
+    const pLabel = hi >= 9999 ? `$${lo}+` : `$${lo} – $${hi}`;
+    chips.push({
+      type: "price",
+      label: "Price: " + pLabel,
+      clear: () => {
+        activeFilters.priceRange = null;
+        document.getElementById("custom-price-min").value = "";
+        document.getElementById("custom-price-max").value = "";
+        currentPage = 0;
+        run();
+      }
+    });
+  }
+  if(activeFilters.availability){
+    chips.push({
+      type: "availability",
+      label: "Stock: " + (activeFilters.availability === "in_stock" ? "In Stock" : "BOPIS"),
+      clear: () => { activeFilters.availability = null; currentPage = 0; run(); }
+    });
+  }
+  if(activeFilters.rating){
+    chips.push({
+      type: "rating",
+      label: `Rating: ${activeFilters.rating}★+`,
+      clear: () => { activeFilters.rating = null; currentPage = 0; run(); }
+    });
+  }
+
+  if(chips.length === 0){
+    section.style.display = "none";
+    clear(chipsWrap);
+  } else {
+    section.style.display = "block";
+    clear(chipsWrap);
+    chips.forEach(c => {
+      const chipEl = el("div",{cls:"active-filter-chip"},[
+        el("span",{text: c.label}),
+        el("span",{cls:"chip-remove", text:"×", on:{click: e => { e.stopPropagation(); c.clear(); }}})
+      ]);
+      chipsWrap.appendChild(chipEl);
+    });
+  }
+
+  // Update visual states on buttons
+  document.querySelectorAll("#dept-options .facet-btn").forEach(btn => {
+    btn.classList.toggle("active-facet", btn.getAttribute("data-cat") === activeFilters.department);
+  });
+  document.querySelectorAll("#price-options .facet-btn").forEach(btn => {
+    const prStr = activeFilters.priceRange ? `${activeFilters.priceRange[0]}-${activeFilters.priceRange[1]}` : "";
+    btn.classList.toggle("active-facet", btn.getAttribute("data-pr") === prStr);
+  });
+  document.querySelectorAll("#avail-options .facet-btn").forEach(btn => {
+    btn.classList.toggle("active-facet", btn.getAttribute("data-avail") === activeFilters.availability);
+  });
+  document.querySelectorAll("#rating-options .facet-btn").forEach(btn => {
+    btn.classList.toggle("active-facet", Number(btn.getAttribute("data-stars")) === activeFilters.rating);
+  });
 }
 
+// Clear All Filters Handler
+const clearAllBtn = document.getElementById("clear-all-filters-btn");
+if(clearAllBtn){
+  clearAllBtn.addEventListener("click", () => {
+    activeFilters.brands = [];
+    activeFilters.department = null;
+    activeFilters.priceRange = null;
+    activeFilters.availability = null;
+    activeFilters.rating = null;
+    document.getElementById("custom-price-min").value = "";
+    document.getElementById("custom-price-max").value = "";
+    currentPage = 0;
+    run();
+  });
+}
+
+// Render Brand Facets with inline search filter & show more
+function renderBrandFacetList(){
+  const container = document.getElementById("dynamic-brand-list");
+  if(!container) return;
+  clear(container);
+
+  let list = latestBrandFacets || [];
+  if(brandSearchQuery){
+    const qLower = brandSearchQuery.toLowerCase();
+    list = list.filter(item => item.value.toLowerCase().includes(qLower));
+  }
+
+  const maxVal = Math.max.apply(null, list.map(v => v.count).concat([1]));
+  const displayed = showAllBrands ? list : list.slice(0, 8);
+
+  const toggleBtn = document.getElementById("toggle-more-brands-btn");
+  if(toggleBtn){
+    if(list.length > 8){
+      toggleBtn.style.display = "inline-block";
+      toggleBtn.textContent = showAllBrands ? "Show Less" : `Show More (+${list.length - 8})`;
+    } else {
+      toggleBtn.style.display = "none";
+    }
+  }
+
+  if(!displayed.length){
+    container.appendChild(el("div",{cls:"empty", text:"No brands match filter"}));
+    return;
+  }
+
+  displayed.forEach(v => {
+    const isSelected = activeFilters.brands.includes(v.value);
+    const pct = Math.min(100, Math.max(8, (v.count / maxVal) * 100)).toFixed(1);
+
+    const row = el("button",{
+      cls: "facet-btn" + (isSelected ? " active-facet" : ""),
+      on: {
+        click: () => {
+          if(activeFilters.brands.includes(v.value)){
+            activeFilters.brands = activeFilters.brands.filter(x => x !== v.value);
+          } else {
+            activeFilters.brands.push(v.value);
+          }
+          currentPage = 0;
+          run();
+        }
+      }
+    },[
+      el("span",{cls:"facet-bar", style: `width:${pct}%`}),
+      el("span",{cls:"facet-row"},[
+        el("span",{style:"display:flex;align-items:center;gap:6px"},[
+          el("span",{text: isSelected ? "☑" : "☐", style:"font-family:monospace;font-size:12px;color:var(--amber)"}),
+          el("span",{text: v.value, style:"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px"})
+        ]),
+        el("span",{cls:"facet-count", text: v.count})
+      ])
+    ]);
+    container.appendChild(row);
+  });
+}
+
+// Brand search listener
+const brandSearchInput = document.getElementById("brand-search-box");
+if(brandSearchInput){
+  brandSearchInput.addEventListener("input", e => {
+    brandSearchQuery = (e.target.value || "").trim();
+    renderBrandFacetList();
+  });
+}
+
+// Toggle more brands listener
+const toggleMoreBrandsBtn = document.getElementById("toggle-more-brands-btn");
+if(toggleMoreBrandsBtn){
+  toggleMoreBrandsBtn.addEventListener("click", () => {
+    showAllBrands = !showAllBrands;
+    renderBrandFacetList();
+  });
+}
+
+// Department Facet Listeners
+document.querySelectorAll("#dept-options .facet-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const cat = btn.getAttribute("data-cat");
+    if(activeFilters.department === cat){
+      activeFilters.department = null;
+    } else {
+      activeFilters.department = cat;
+      // Also update search input to assist the intent
+      $("#q").value = cat;
+    }
+    currentPage = 0;
+    run();
+  });
+});
+
+// Price Range Facet Listeners
+document.querySelectorAll("#price-options .facet-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const prStr = btn.getAttribute("data-pr");
+    const [lo, hi] = prStr.split("-").map(Number);
+    if(activeFilters.priceRange && activeFilters.priceRange[0] === lo && activeFilters.priceRange[1] === hi){
+      activeFilters.priceRange = null;
+    } else {
+      activeFilters.priceRange = [lo, hi];
+    }
+    currentPage = 0;
+    run();
+  });
+});
+
+// Custom Price Apply
+const applyCustomPriceBtn = document.getElementById("apply-custom-price-btn");
+if(applyCustomPriceBtn){
+  applyCustomPriceBtn.addEventListener("click", () => {
+    const minVal = Number(document.getElementById("custom-price-min").value) || 0;
+    const maxVal = Number(document.getElementById("custom-price-max").value) || 99999;
+    if(maxVal >= minVal){
+      activeFilters.priceRange = [minVal, maxVal];
+      currentPage = 0;
+      run();
+    }
+  });
+}
+
+// Availability Facet Listeners
+document.querySelectorAll("#avail-options .facet-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const avail = btn.getAttribute("data-avail");
+    if(activeFilters.availability === avail){
+      activeFilters.availability = null;
+    } else {
+      activeFilters.availability = avail;
+    }
+    currentPage = 0;
+    run();
+  });
+});
+
+// Rating Facet Listeners
+document.querySelectorAll("#rating-options .facet-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const stars = Number(btn.getAttribute("data-stars"));
+    if(activeFilters.rating === stars){
+      activeFilters.rating = null;
+    } else {
+      activeFilters.rating = stars;
+    }
+    currentPage = 0;
+    run();
+  });
+});
+
+// Quick Category Strip Listeners
+document.querySelectorAll(".quick-category-strip .qc-pill").forEach(pill => {
+  pill.addEventListener("click", () => {
+    document.querySelectorAll(".quick-category-strip .qc-pill").forEach(p => p.classList.remove("active-qc"));
+    pill.classList.add("active-qc");
+    const target = pill.getAttribute("data-quick");
+    if(target === "all"){
+      activeFilters.department = null;
+      activeFilters.brands = [];
+      activeFilters.priceRange = null;
+      activeFilters.availability = null;
+      $("#q").value = "ceiling fan";
+    } else if(target === "under50"){
+      activeFilters.priceRange = [0, 50];
+    } else if(target === "instock"){
+      activeFilters.availability = "in_stock";
+    } else {
+      $("#q").value = target;
+    }
+    currentPage = 0;
+    run();
+  });
+});
+
+// View Mode Toggle (Grid vs List)
+const vmGridBtn = document.getElementById("vm-grid");
+const vmListBtn = document.getElementById("vm-list");
+if(vmGridBtn && vmListBtn){
+  vmGridBtn.addEventListener("click", () => {
+    currentViewMode = "grid";
+    vmGridBtn.classList.add("active-vm");
+    vmListBtn.classList.remove("active-vm");
+    renderHits(currentRawHits);
+  });
+  vmListBtn.addEventListener("click", () => {
+    currentViewMode = "list";
+    vmListBtn.classList.add("active-vm");
+    vmGridBtn.classList.remove("active-vm");
+    renderHits(currentRawHits);
+  });
+}
+
+// Sort By Selector Listener
+const sortSelect = document.getElementById("sort-select");
+if(sortSelect){
+  sortSelect.addEventListener("change", e => {
+    currentSort = e.target.value;
+    currentPage = 0;
+    run();
+  });
+}
+
+// Page Size Selector Listener
+const pageSizeSelect = document.getElementById("pagesize-select");
+if(pageSizeSelect){
+  pageSizeSelect.addEventListener("change", e => {
+    pageSize = Number(e.target.value) || 24;
+    currentPage = 0;
+    run();
+  });
+}
+
+// Pagination Controls
+const prevPageBtn = document.getElementById("page-prev-btn");
+const nextPageBtn = document.getElementById("page-next-btn");
+if(prevPageBtn && nextPageBtn){
+  prevPageBtn.addEventListener("click", () => {
+    if(currentPage > 0){
+      currentPage--;
+      run();
+      window.scrollTo({top: 0, behavior: "smooth"});
+    }
+  });
+  nextPageBtn.addEventListener("click", () => {
+    const maxPage = Math.ceil(totalHitsCount / pageSize) - 1;
+    if(currentPage < maxPage){
+      currentPage++;
+      run();
+      window.scrollTo({top: 0, behavior: "smooth"});
+    }
+  });
+}
+
+// Modal Document Inspector
+function openDocModal(doc){
+  const modal = document.getElementById("doc-modal");
+  const pre = document.getElementById("doc-modal-json");
+  const title = document.getElementById("doc-modal-title");
+  if(!modal || !pre) return;
+  title.textContent = `Document Inspector · ${doc.title || "Product"}`;
+  pre.textContent = JSON.stringify(doc, null, 2);
+  modal.classList.add("open");
+}
+
+const docModalClose = document.getElementById("doc-modal-close");
+if(docModalClose){
+  docModalClose.addEventListener("click", () => {
+    const modal = document.getElementById("doc-modal");
+    if(modal) modal.classList.remove("open");
+  });
+}
+window.addEventListener("click", e => {
+  const modal = document.getElementById("doc-modal");
+  if(e.target === modal) modal.classList.remove("open");
+});
+
+// Render Product Hits (Grid or List)
+function renderHits(rows){
+  const container = document.getElementById("hits");
+  if(!container) return;
+
+  if(!rows || rows.length === 0){
+    container.innerHTML = `<div class="empty-box">No products matched your search filters. Try adjusting price or brand criteria.</div>`;
+    return;
+  }
+
+  if(currentViewMode === "grid"){
+    const grid = el("div",{cls:"product-cards-grid"}, rows.map(r => {
+      const thumb = el("img",{cls:"product-thumb"});
+      thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
+      thumb.alt = r.title || "product";
+
+      const title = el("div",{cls:"product-title", text: r.title});
+      const skuVal = r.doc_id ? r.doc_id.split("!").pop() : "SKU";
+      const skuEl = el("span",{cls:"product-sku", text: "SKU: " + skuVal, on:{click: e => {
+        e.stopPropagation();
+        navigator.clipboard.writeText(skuVal);
+        skuEl.textContent = "Copied!";
+        setTimeout(() => { skuEl.textContent = "SKU: " + skuVal; }, 1200);
+      }}});
+
+      const tags = el("div",{cls:"product-tags"},[
+        el("span",{cls:"product-brand", text: r.brand || "Catalog Item"}),
+        skuEl,
+        el("span",{cls:"product-avail", text: "🟢 In Stock"})
+      ]);
+
+      const header = el("div",{cls:"product-header"},[title, tags]);
+      const topRow = el("div",{cls:"card-top-row"},[thumb, header]);
+
+      const priceVal = r.price ? `$${Number(r.price).toFixed(2)} USD` : "In Stock";
+      const priceEl = el("div",{cls:"product-price", text: priceVal});
+
+      const inspectBtn = el("button",{
+        cls:"inspect-doc-btn",
+        text:"🔍 Inspect JSON",
+        on:{click: e => { e.stopPropagation(); openDocModal(r); }}
+      });
+
+      const bottomRow = el("div",{cls:"card-bottom-row"},[
+        priceEl,
+        el("div",{cls:"card-actions"},[
+          el("span",{style:"font-size:10px;color:var(--ink-4);font-family:'DM Mono',monospace", text:`score: ${(r.score||0).toFixed(1)}`}),
+          inspectBtn
+        ])
+      ]);
+
+      return el("div",{cls:"product-card"},[topRow, bottomRow]);
+    }));
+    fill(container, [grid]);
+  } else {
+    // Dense List View
+    const list = el("div",{cls:"product-cards-list"}, rows.map(r => {
+      const thumb = el("img",{cls:"row-thumb"});
+      thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
+
+      const skuVal = r.doc_id ? r.doc_id.split("!").pop() : "SKU";
+      const title = el("div",{cls:"row-title", text: r.title});
+      const sku = el("div",{cls:"row-sku", text: skuVal});
+      const brand = el("div",{cls:"row-brand", text: r.brand || "—"});
+      const price = el("div",{cls:"row-price", text: r.price ? `$${Number(r.price).toFixed(2)}` : "In Stock"});
+
+      const inspectBtn = el("button",{
+        cls:"inspect-doc-btn",
+        text:"Inspect ↗",
+        on:{click: e => { e.stopPropagation(); openDocModal(r); }}
+      });
+
+      return el("div",{cls:"product-row-item"},[thumb, title, sku, brand, price, inspectBtn]);
+    }));
+    fill(container, [list]);
+  }
+}
+
+// Stage Waterfall and Notes Diagnostic Panel
 function diagPanel(diag, elapsed){
   const stages = diag.stages || [];
   const worst = Math.max.apply(null, stages.map(s => s.ms || 0).concat([1]));
@@ -1582,21 +2356,58 @@ function diagPanel(diag, elapsed){
     `tenant ${diag.tenant || "?"} · ${stages.length} stages · ${elapsed}ms round trip`;
 }
 
+// Main Search Execution
 async function run(){
-  const q = $("#q").value.trim();
+  const q = ($("#q").value || "").trim();
   if(!q) return;
+
   clear($("#err"));
-  fill($("#total"), [document.createTextNode("searching..."), el("small",{text:"in-vpc"})]);
+  const countDisplay = document.getElementById("results-count-display");
+  if(countDisplay) countDisplay.textContent = "Executing hybrid retrieval...";
+
   fill($("#hits"), [
     el("div",{cls:"empty-box", text:"⚡ Executing concurrent BM25 lexical & Dense Vector k-NN retrieval..."})
   ]);
 
+  // Build filter dictionary for backend
+  const filterDict = {};
+  if(activeFilters.brands && activeFilters.brands.length > 0){
+    filterDict["brand_exact"] = activeFilters.brands.join(",");
+  }
+  if(activeFilters.availability){
+    filterDict["availability_s"] = activeFilters.availability;
+  }
+  if(activeFilters.priceRange){
+    filterDict["price_flt_f_default"] = `[${activeFilters.priceRange[0]} TO ${activeFilters.priceRange[1]}]`;
+  }
+
+  // Build sort stack
+  const sortStack = [];
+  if(currentSort === "price_asc"){
+    sortStack.push({module: "static", field: "price_flt_f_default", direction: "asc"});
+  } else if(currentSort === "price_desc"){
+    sortStack.push({module: "static", field: "price_flt_f_default", direction: "desc"});
+  } else if(currentSort === "title_asc"){
+    sortStack.push({module: "static", field: "title_en", direction: "asc"});
+  }
+
   const body = {
     q,
-    match_mode: $("#mode").value,
-    rows: Math.max(1, Math.min(200, Number($("#rows").value) || 20)),
-    semantic: $("#sem").checked
+    site_id: $("#site_sel").value || "US",
+    match_mode: $("#mode").value || "all_partial",
+    rows: pageSize,
+    start: currentPage * pageSize,
+    semantic: $("#sem").checked,
+    facet_fields: [
+      "brand_exact",
+      "availability_s",
+      "price_flt_f_default",
+      "channel"
+    ],
+    filters: filterDict,
+    sort_stack: sortStack
   };
+
   const t0 = performance.now();
   let d;
   try{
@@ -1614,19 +2425,55 @@ async function run(){
   }
   const elapsed = Math.round(performance.now() - t0);
 
+  currentSearchData = d;
+  currentDiagData = d.diag || {};
+  currentQuery = q;
+  totalHitsCount = d.total || 0;
+
   const main = (d.layout || []).find(s => s.slot === "main");
   let rows = (main && main.results) || [];
-  if(filters.length){
-    rows = rows.filter(r => filters.every(f =>
-      f.field === "brand_exact" ? (r.brand || "") === f.value : true));
+  currentRawHits = rows;
+
+  // Extract brand facets
+  const brandRef = (d.refinements || []).find(r => r.dimension === "brand_exact");
+  if(brandRef && brandRef.values && brandRef.values.length > 0){
+    latestBrandFacets = brandRef.values;
   }
-  fill($("#ftrail"), filters.map((f, i) =>
-    el("span",{cls:"rule-chip", text:`${f.field}: ${f.value} ×`,
-               on:{click:() => { filters.splice(i,1); run(); }}})));
 
-  fill($("#total"), [document.createTextNode(String(d.total)), el("small",{text:"hits"})]);
-  $("#ms").textContent = d.redirect ? ("redirect → " + d.redirect) : "";
+  // Render UI Components
+  renderActiveFilters();
+  renderBrandFacetList();
+  renderHits(rows);
+  diagPanel(currentDiagData, elapsed);
+  updatePipelineStrip(currentDiagData, elapsed, d.total);
 
+  // Update Toolbar Header
+  if(countDisplay){
+    const startNum = d.total > 0 ? (currentPage * pageSize + 1) : 0;
+    const endNum = Math.min(d.total, (currentPage + 1) * pageSize);
+    countDisplay.textContent = `Showing ${startNum}–${endNum} of ${d.total.toLocaleString()} products for "${q}"`;
+  }
+  const latBadge = document.getElementById("results-latency-badge");
+  if(latBadge){
+    latBadge.textContent = `⏱ ${elapsed}ms (Hybrid RRF)`;
+  }
+
+  // Update Pagination
+  const pageBox = document.getElementById("pagination-box");
+  const pageInfo = document.getElementById("page-info-display");
+  if(pageBox && pageInfo){
+    const totalPages = Math.ceil(d.total / pageSize);
+    if(totalPages > 1){
+      pageBox.style.display = "flex";
+      pageInfo.textContent = `Page ${currentPage + 1} of ${totalPages}`;
+      if(prevPageBtn) prevPageBtn.disabled = currentPage === 0;
+      if(nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages - 1;
+    } else {
+      pageBox.style.display = "none";
+    }
+  }
+
+  // Did You Mean Pill
   if(d.did_you_mean){
     fill($("#dym"), [el("div",{cls:"dym"},[
       el("span",{text:"did you mean "}),
@@ -1637,87 +2484,8 @@ async function run(){
   } else {
     clear($("#dym"));
   }
-
-  // Populate hits grid
-  fill($("#hits"), [el("div",{cls:"product-cards-grid"}, rows.length ? rows.map(r => {
-    const thumb = el("img",{cls:"product-thumb"});
-    thumb.src = r.image || "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzE1MTgyMiIvPjwvc3ZnPg==";
-    thumb.alt = r.title || "product";
-
-    const title = el("div",{cls:"product-title", text:r.title});
-    const meta = el("div",{cls:"product-tags"},[
-      el("span",{cls:"product-brand", text:r.brand || "ACME"}),
-      el("span",{cls:"product-sku", text:r.doc_id ? r.doc_id.split("!").pop() : "SKU"})
-    ]);
-    const bottom = el("div",{cls:"product-footer"},[
-      el("span",{cls:"product-price", text: r.price ? `$${Number(r.price).toFixed(2)}` : "In Stock"}),
-      el("span",{cls:"product-score", text:`score: ${(r.score||0).toFixed(1)}`})
-    ]);
-
-    const body = el("div",{cls:"product-info"},[title, meta, bottom]);
-    return el("div",{cls:"product-card"},[thumb, body]);
-  }) : [el("div",{cls:"empty-box", text:"No products matched your criteria"})])]);
-
-  facetPanel(d.refinements);
-  diagPanel(d.diag || {}, elapsed);
-  updatePipelineFlow(d, d.diag || {}, elapsed, q);
 }
 
-$("#go").addEventListener("click", run);
-$("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
-["mode","rows","sem","site_sel","store_sel","geo_sel"].forEach(id => {
-  const elem = $("#"+id);
-  if(elem) elem.addEventListener("change", () => { if($("#q").value.trim()) run(); });
-});
-
-/* API Key Dialog Handlers */
-(function(){
-  var K="anvi.console.apikey", dlg=document.getElementById("keydlg"),
-      inp=document.getElementById("apikey"), btn=document.getElementById("keybtn");
-  function label(){
-    btn.textContent = (inp.value && inp.value !== DEFAULT_KEY) ? "custom key active" : "live key active";
-  }
-  try { inp.value = localStorage.getItem(K) || DEFAULT_KEY; } catch(e) { inp.value = DEFAULT_KEY; }
-  label();
-  btn.addEventListener("click", function(){ dlg.showModal(); inp.focus(); });
-  document.getElementById("keysave").addEventListener("click", function(){
-    try { localStorage.setItem(K, inp.value.trim()); } catch(e) {}
-    label(); dlg.close();
-    run();
-  });
-  document.getElementById("keyclear").addEventListener("click", function(){
-    inp.value = DEFAULT_KEY;
-    try { localStorage.removeItem(K); } catch(e) {}
-    label(); dlg.close();
-    run();
-  });
-
-  document.querySelectorAll(".prompt-btn").forEach(p => {
-    p.addEventListener("click", () => {
-      $("#q").value = p.getAttribute("data-q");
-      run();
-    });
-  });
-
-  // Init Theme
-  initTheme();
-
-  // Parse URL hash for view routing
-  const hash = window.location.hash;
-  if(hash === "#console") {
-    switchView("view-console");
-  } else if(hash === "#arch" || hash.startsWith("#diagram-") || hash.startsWith("#subsystem-")) {
-    switchView("view-arch");
-  } else if(hash === "#overview") {
-    switchView("view-overview");
-  } else {
-    // Default to Flagship Home Page
-    switchView("view-overview");
-  }
-
-  // Pre-load default search query in background
-  if(!$("#q").value) $("#q").value = "ceiling fan";
-  run();
 
 /* ─── INTERACTIVE DIAGRAMS CONTROLLER ─────────────────────────── */
 const ARCH_DATA = {"stages": [{"id": "stage_01", "number": "01", "name": "Request Intake & Context Binding", "sublabel": "Authentication, Scope & Header Sanitization", "latency": "0.2 ms", "category": "intake", "icon": "\ud83d\udee1\ufe0f", "description": "Validates cryptographic API key scopes, strips spoofable tenant headers, and extracts query parameters: q, nav_state, audience segment (profile), site_id, and currency.", "inputs": ["Raw HTTP Request", "Bearer API Token", "Audience Cookie / JWT"], "outputs": ["Sanitized QueryContext Object", "Tenant Boundary", "Security Principal"], "techStack": ["FastAPI Dependency Injection", "Pydantic V2 Schema Validation", "Constant-Time Key Auth"]}, {"id": "stage_02", "number": "02", "name": "Parse & Dimension Splitting", "sublabel": "Unicode Normalization & Alphanumeric Parsing", "latency": "0.4 ms", "category": "intake", "icon": "\u2702\ufe0f", "description": "Performs Unicode case-folding, accent stripping, punctuation normalization, and alphanumeric dimension splitting (e.g. splitting '12v' -> '12 v', '100w' -> '100 w', '1/2in' -> '0.5 in') for technical catalog precision.", "inputs": ["Raw Query String", "Locale Definition"], "outputs": ["Normalized Token Stream", "Dimension Candidates", "Stemmed Lemma Tokens"], "techStack": ["Lucene Tokenizer", "Custom Dimension Regex Grammar", "Unicode NFKC"]}, {"id": "stage_03", "number": "03", "name": "Query-Side Synonyms Expansion", "sublabel": "Equivalence & One-Way Merchandiser Synonyms", "latency": "0.6 ms", "category": "intake", "icon": "\ud83d\udcd6", "description": "Expands merchandiser-configured synonym sets (e.g. 'sofa' <-> 'couch', 'sneakers' -> 'running shoes'). Crucially executed BEFORE rules so business merchandising rules evaluate against expanded semantic concepts rather than raw strings.", "inputs": ["Normalized Tokens", "Active Synonym Dictionary from Postgres"], "outputs": ["Expanded Query Graph", "Alternative Query Branches"], "techStack": ["In-Memory Trie Automata", "Postgres Synonyms Table (Source of Truth)"]}, {"id": "stage_04", "number": "04", "name": "Landing Page & Trigger Resolution", "sublabel": "Multi-Site Inheritance Tree & Depth-Before-Breadth", "latency": "1.1 ms", "category": "rules", "icon": "\ud83c\udfaf", "description": "Evaluates multi-site rule inheritance (Global Enterprise -> Regional EMEA/NA -> Local Site Overrides) using depth-before-breadth priority. Local site rules override regional baselines without requiring merchandisers to duplicate global rules across 20 countries.", "inputs": ["Navigation State", "site_id & Audience Profile", "Expanded Tokens"], "outputs": ["Winning Page Record", "Base Cartridge Slots", "Multi-Site Trigger Flags"], "techStack": ["Multi-Site Trigger Tree", "Wagtail CMS Hierarchy", "Rule Inheritance Evaluator"]}, {"id": "stage_05", "number": "05", "name": "Business Merchandising Rules", "sublabel": "Dynamic Boost, Bury, Pin & Redirection", "latency": "0.9 ms", "category": "rules", "icon": "\u2696\ufe0f", "description": "Evaluates campaign boost and bury multipliers, pinned sponsored products, exclusion filters, and zero-result redirects on top of the winning page baseline. Every rule decision is captured in the audit trace.", "inputs": ["Winning Page Query Plan", "Active Campaign Calendar (Time-Locked)"], "outputs": ["Engine-Agnostic Rule AST", "Pin Overrides (Fixed Slots)", "Score Multipliers"], "techStack": ["Anvi Rule Engine", "Postgres Merchandising Store", "Audit Trail Logger"]}, {"id": "stage_06", "number": "06", "name": "Concurrent Dual-Branch Retrieval", "sublabel": "BM25 + Vector Retrieval with SKU Field Collapse", "latency": "9.7 ms", "category": "retrieval", "icon": "\u26a1", "description": "Executes dual retrieval concurrently: Branch A runs BM25 (Solr edismax) for exact SKU precision; Branch B runs dense vector k-NN (384-dim e5-small). Executes Solr parent-level field collapse: matches child SKU attributes (size, color, spec) while rolling up to 1 clean parent card.", "inputs": ["Rule AST & site_id filter", "Dense Query Vector", "Parent-Child SKU Grouping Spec"], "outputs": ["Top-100 Lexical Candidates + Scores", "Top-100 Vector Candidates + Cosine", "Collapsed Parent Match Groups"], "techStack": ["Solr edismax Lexical Core", "pgvector / Dense HNSW Vector", "Solr Field Collapse Engine"]}, {"id": "stage_07", "number": "07", "name": "Application-Layer RRF Fusion", "sublabel": "RRF Fusion & Contextual Availability Multipliers", "latency": "1.8 ms", "category": "retrieval", "icon": "\ud83d\udd04", "description": "Merges lexical and vector candidates via RRF: RRF(d) = \u03a3 w / (k + rank). Injects 100% In-VPC Contextual Multipliers: Geo-Climate warmth boost (query 'jacket' in NYC boosts down parkas by +300; in Dallas it boosts lightweight fleece), customer order history affinity (loyalty brand +250, size match +150), and installed-base equipment compatibility (+500).", "inputs": ["Lexical Candidates", "Vector Candidates", "Geo-Climate Intent & Customer Affinity Graph"], "outputs": ["Unified Top-50 Fused Candidates", "Personalized & Geo-Weighted Scores", "Sort Stack Guard"], "techStack": ["Calibrated RRF Algorithm (k=60)", "Relationship Availability Multipliers", "Sort Stack Guard"]}, {"id": "stage_08", "number": "08", "name": "Opt-In Neural Cross-Encoder Reranking", "sublabel": "Deep Cross-Attention Relevance Scoring", "latency": "82.5 ms", "category": "refinement", "icon": "\ud83e\udde0", "description": "Optional deep neural reranking via ms-marco-MiniLM-L6-v2 across top-25 candidates (+0.035 nDCG boost on Amazon ESCI benchmarks). Merchandiser pins from Stage 05 are strictly respected and never displaced.", "inputs": ["Top-25 Fused Candidates", "Raw User Query", "Merchandiser Pin Locks"], "outputs": ["Neural Reranked Ordering", "Semantic Relevance Scores"], "techStack": ["ONNX Runtime / PyTorch", "Cross-Attention MiniLM", "Pinned Slot Guard"]}, {"id": "stage_09", "number": "09", "name": "Guided Navigation & Facet Dimension Tree", "sublabel": "Disjunctive Multi-Select Facet Computation", "latency": "3.5 ms", "category": "refinement", "icon": "\ud83d\uddc2\ufe0f", "description": "Computes dynamic multi-select facet counts across active dimensions (Brand, Size, Color, Price). Disjunctive facets are calculated across matched doc sets with parent-child dimension precedence trees.", "inputs": ["Complete Match Set (Bitset)", "Dimension Tree Schema"], "outputs": ["Facet Count Buckets", "Available Refinements", "Selected Dimension State"], "techStack": ["Bitset Disjunctive Engine", "Endeca Dimension Precedence Tree"]}, {"id": "stage_10", "number": "10", "name": "Speller & Zero-Result Constraints Relaxer", "sublabel": "Failsafe Intelligence on Empty Match Sets", "latency": "0.8 ms", "category": "refinement", "icon": "\ud83d\udd0d", "description": "Fires ONLY when primary search yields 0 results: (1) Speller verifies whether vocabulary spell-check suggests valid terms, and (2) Constraint Relaxer analyzes which specific facet filter emptied the result set and suggests relaxing it.", "inputs": ["Match Count (0)", "Index Vocabulary Trie", "Active Filter Bitmasks"], "outputs": ["'Did you mean' Suggestions", "Filter Relaxation Recommendations"], "techStack": ["Index Vocabulary Trie", "Combinatorial Constraint Relaxer"]}, {"id": "stage_11", "number": "11", "name": "Layout Presentation & Diagnostic Egress", "sublabel": "Dynamic Swatch Promotion & Store BOPIS Overlay", "latency": "0.3 ms", "category": "egress", "icon": "\ud83d\ude80", "description": "Assembles final structured JSON response: dynamically promotes matching color swatch thumbnails (e.g. query 'red' activates the red variant image, not default black), overlays store-specific BOPIS clearance prices, and emits telemetry with per-stage latency audits.", "inputs": ["Final Product Ordering", "Query Swatch Activator", "Store In-Memory Bitset Overlay"], "outputs": ["Storefront JSON with Active Swatches", "Prometheus / OTel Metrics", "Per-Stage Latency Audit"], "techStack": ["FastAPI High-Speed JSON Serialization", "Dynamic Swatch Resolver", "OTel Metrics Egress"]}], "lanes": {"lane_kafka_hot": {"id": "lane_kafka_hot", "name": "Lane 1: Real-Time Kafka Hot-Path (CDC)", "cadence": "Sub-20ms Continuous Propagation", "color": "#f59e0b", "topicName": "catalog.inventory-updates & catalog.price-changes", "summary": "Captures instant row-level database mutations (stock drops, flash sale discounts, BOPIS store inventory) and streams them via Kafka into an in-memory document overlay with zero search table locks.", "flowSteps": ["1. Transactional Mutation in ERP / OMS / POS (Debezium CDC)", "2. Partitioned Kafka Topic: catalog.inventory-updates (Key: sku_id)", "3. In-Memory Store Bitset & DocValues Overlay Mutation", "4. Storefront Real-Time Availability & Price Binding (&lt; 20ms total)"], "specs": {"throughput": "25,000 events / sec", "latency": "&lt; 20ms end-to-end", "isolation": "Zero-Lock In-Memory Overlay", "rollback": "Kafka offset rewind"}}, "lane_kafka_warm": {"id": "lane_kafka_warm", "name": "Lane 2: Async Embedding & Text Mutations", "cadence": "Continuous Micro-Batch (1-3s Freshness)", "color": "var(--copper)", "topicName": "catalog.product-mutations & catalog.metadata", "summary": "Asynchronously enqueues SKU attribute updates, product specifications, and copy changes. A dedicated consumer pool generates 384-dim dense embeddings locally on CPU via ONNX, issuing Solr soft-commits without blocking write APIs.", "flowSteps": ["1. PIM / Merchandiser Product Attribute Mutation Event", "2. Partitioned Kafka Topic: catalog.product-mutations (Ordered by sku_id)", "3. Local Worker Pool: 384-dim Vector Embedding (ONNX Runtime, 4.8ms)", "4. Solr / pgvector Soft Commit (commitWithin = 1000ms)"], "specs": {"throughput": "5,000 SKUs / min", "latency": "1.2s end-to-end", "isolation": "Decoupled Consumer Pool", "rollback": "Optimistic version watermark"}}, "lane_kafka_cold": {"id": "lane_kafka_cold", "name": "Lane 3: Shadow Core Baseline & Stream Replay", "cadence": "Stream Replay / Zero-Downtime Swap", "color": "#10b981", "topicName": "catalog.full-baseline-stream (Offset 0 Replay)", "summary": "Replaces brittle 4-hour Endeca ITL batch crawlers. Reads the full catalog stream from Kafka offset 0 into an isolated offline shadow core, runs 1,081 automated parity tests, and executes an atomic blue-green pointer swap with zero downtime.", "flowSteps": ["1. Kafka Log Replay from Offset 0 or Bulk Dump Connector", "2. Offline Shadow Core Indexing (BM25 Inverted + HNSW Vector Graph)", "3. Automated Parity & Latency Benchmark Verification", "4. Atomic Blue-Green Pointer Swap (0ms Downtime \u00b7 Instant Rollback)"], "specs": {"throughput": "60,000 SKUs / min", "latency": "Offline (0 user impact)", "isolation": "100% Isolated Shadow Core", "rollback": "Instant pointer swap revert"}}}, "screens": [{"id": "s1-relevance", "code": "SCREEN S1", "shortLabel": "Relevance Tuning", "title": "Relevance & Availability Weighting", "shortDesc": "Tune sparse BM25 vs dense vector weights, and configure In-VPC Contextual Availability & Compatibility Multipliers.", "path": "/workbench/relevance-tuning", "capabilities": ["Select search paradigm: Pure BM25, Pure Vector, or Hybrid Reciprocal Rank Fusion (RRF)", "Geo-Location & Climate Intent: Query 'jacket' in New York prioritizes heavy down parkas; in Dallas it prioritizes lightweight fleece", "Customer Order History Affinity: Past brand loyalty (e.g. 3 Arc'teryx orders) and saved size (Size 10.5) dynamically boost matching SKUs", "Contextual Availability Multiplier: Boost parts compatible with customer's installed-base equipment (+500 pts)", "B2B Contract Entitlements: Prioritize contract-authorized catalog items and bury unauthorized SKUs", "One-click opt-in toggle for ms-marco-MiniLM-L6-v2 neural cross-encoder (+0.035 nDCG)"], "mechanics": "Postgres persists weighting profiles. Evaluated during Stage 07 (RRF Fusion) by intersecting customer asset context with compatibility graphs inside your VPC.", "endecaParity": "Replaces Dgraph relevance modules while matching Coveo-class availability relationship boosting \u2014 completely on-premise."}, {"id": "s2-rules", "code": "SCREEN S2", "shortLabel": "Rule Engine", "title": "Rule Engine & Multi-Site Hierarchy", "shortDesc": "Multi-site rule composer evaluating Global Enterprise rules, Regional EMEA/NA rules, and Local Site Overrides.", "path": "/workbench/trigger-rules", "capabilities": ["Multi-site inheritance: define global clearance suppression once, inherit across 20 country sites", "Local site override: UK or German storefront can override landing page banners without modifying parent rules", "Trigger condition builder: exact query, phrase, wildcard regex, or category facet bindings", "Depth-before-breadth precedence hierarchy resolving matching rule nodes in 1.1ms"], "mechanics": "Stage 04 walks candidate pages using depth-before-breadth priority (Local Site > Regional > Global Enterprise).", "endecaParity": "100% drop-in parity for Endeca Experience Manager page rules, eliminating painful rule duplication across multi-country catalogs."}, {"id": "s3-boost-bury", "code": "SCREEN S3", "shortLabel": "Merchandising & Swatches", "title": "Visual Merchandising (Swatches & Store BOPIS)", "shortDesc": "Drag-and-drop visual grid with query-aware color swatch promotion, store-specific BOPIS pricing, and margin pins.", "path": "/workbench/visual-merchandising", "capabilities": ["Query-Aware Swatch Activation: Searching 'red' automatically activates and displays the Crimson Red swatch thumbnail", "Store-Level Pricing & BOPIS: Inspect local store inventory (Store #1042 Chicago) and clearance pricing overlays", "Drag-and-drop slotting: pin any SKU to exact positions (Slot 1, Slot 2, Slot 3, Slot 4)", "Automatic inventory burial: demote SKUs with inventory < 5 to the bottom of the result stack"], "mechanics": "Parent-child SKU grouping collapses child variants into 1 parent card while dynamically promoting the query-matched swatch asset.", "endecaParity": "Replaces Endeca Business Rules and ATG BCC slotting with modern swatch activation and real-time store-based overlays."}, {"id": "s4-facets", "code": "SCREEN S4", "shortLabel": "Dynamic Facets", "title": "Dynamic Facet Navigation & Precedence", "shortDesc": "Manage facet dimension trees, multi-select OR logic, dynamic ranking by product count, and facet visibility rules.", "path": "/workbench/facet-navigation", "capabilities": ["Hierarchical facet tree builder (Category \u2192 Brand \u2192 Size \u2192 Color \u2192 Price Range)", "Dynamic facet reordering: automatically float facets with highest result cardinality to top", "Multi-select OR configuration allowing shoppers to filter across multiple brands or sizes", "Dimension collapse thresholds hiding empty facets or truncating lists longer than 8 items"], "mechanics": "Computed in Stage 09 (Facet Dimension Tree) in 3.5ms using Solr / Postgres facet counts, respecting business precedence and active filter states.", "endecaParity": "Direct replacement for Endeca Guided Navigation, Dimension Value ID (DVAL) hierarchies, and dynamic refinement ranking."}, {"id": "s5-preview", "code": "SCREEN S5", "shortLabel": "Multi-Site Preview", "title": "Multi-Site & Production Simulator", "shortDesc": "Side-by-side simulation mode to compare live production vs draft campaigns across multi-site storefronts and stores.", "path": "/workbench/preview-simulator", "capabilities": ["Multi-Site Compare: Side-by-side simulation of US Storefront ($ USD) vs UK Storefront (\u00a3 GBP) for identical queries", "Store BOPIS Simulator: Toggle Store #1042 Chicago vs Store #2091 Dallas to verify local store inventory and clearance tags", "Shopper persona simulator: toggle between 'VIP Tier', 'CAT Equipment Owner', and 'Guest'", "Time-travel date picker: verify exactly what renders on Black Friday at 00:01 AM"], "mechanics": "Simulates multi-site context routing and store bitset filters without deploying draft changes to live production traffic.", "endecaParity": "Surpasses Endeca Experience Manager Preview by adding multi-site comparison, vector similarity, and store inventory overlays."}, {"id": "s6-aiml", "code": "SCREEN S6", "shortLabel": "AI & Embeddings", "title": "AI/ML & Embedding Settings", "shortDesc": "Configure dense vector models, embedding dimensions, HNSW indexing parameters, and contextual chunking prompts.", "path": "/workbench/ai-ml-settings", "capabilities": ["Vector model selection: 384-dimensional e5-small-v2 (CPU-optimized, sub-5ms) or custom embeddings", "HNSW index tuning: configure M (bidirectional links) and efSearch (accuracy vs speed trade-off)", "Contextual prompt template editor: define how SKU attributes, reviews, and specs are synthesized", "Embedding drift monitor alerting merchandisers when catalog updates require vector batch refreshes"], "mechanics": "Model weights run locally on CPU via ONNX Runtime inside your private VPC with zero data transmitted to third-party AI APIs.", "endecaParity": "Provides cutting-edge AI capabilities completely unavailable in legacy Endeca without needing expensive external cloud SaaS."}, {"id": "s7-ab-testing", "code": "SCREEN S7", "shortLabel": "A/B Testing", "title": "A/B Testing & Traffic Splitter", "shortDesc": "Deploy canary traffic splits (e.g. 50% BM25 vs 50% Hybrid RRF) and measure live nDCG@10, conversion, and zero-result rates.", "path": "/workbench/ab-testing", "capabilities": ["Live traffic splitter: allocate 10%, 25%, or 50% of production traffic to experimental pipelines", "Automated relevance benchmark tracking nDCG@10 against Amazon ESCI catalog benchmarks", "Real-time conversion metrics comparing search CTR, add-to-cart rate, and revenue per search", "One-click safe rollback or gradual rollout when an experimental rule set wins statistically"], "mechanics": "Request intake (Stage 01) hashes session cookies to route queries to Variant A or Variant B. Real-time telemetry aggregates metrics into ClickHouse / Postgres.", "endecaParity": "Replaces manual guesswork and risky full-catalog deployments with automated statistical experimentation."}, {"id": "s8-analytics", "code": "SCREEN S8", "shortLabel": "Query Health & CTR", "title": "Analytics, CTR & Query Health", "shortDesc": "Real-time search telemetry leading with zero-result rate, failing query clusters, synonym gaps, and atomic change audit logs.", "path": "/workbench/query-health", "capabilities": ["Zero-result query detector automatically clustering misspelled terms and unmapped SKUs", "One-click synonym creation directly from failing queries into query-side synonym sets", "CTR & Click Rank distribution curves showing where shoppers engage on search results", "Atomic audit trail logging every rule change, timestamp, user ID, and previous vs new value"], "mechanics": "Continuous telemetry egress (Stage 11) asynchronously logs search queries, clicks, and zero-result events without adding storefront latency.", "endecaParity": "Replaces legacy Endeca Log Server and third-party analytics add-ons with integrated operational telemetry."}], "comparisons": [{"legacyName": "Dgraph Engine (C++ In-Memory Index)", "legacyDesc": "Single-threaded query processing bound to proprietary MDEX binary. Vulnerable to memory fragmentation.", "legacyFlaw": "Unpredictable latency spikes under heavy concurrent faceting.", "anviName": "Stateless In-VPC Hybrid Core", "anviDesc": "Concurrent multi-threaded C++ / Rust core executing dual BM25 + Vector HNSW retrieval.", "anviAdvantage": "Sub-10ms predictable p99 latency across millions of SKUs with horizontal auto-scaling."}, {"legacyName": "Forge & Dgidx Pipeline", "legacyDesc": "Brittle XML configuration files running multi-hour monolithic batch crawls.", "legacyFlaw": "Price and inventory updates take 4 to 8 hours to reflect live.", "anviName": "3-Lane Ingestion (Batch + Sub-20ms CDC)", "anviDesc": "Continuous event streaming via Kafka / Debezium with in-memory delta overlays.", "anviAdvantage": "Sub-20 millisecond price and stock freshness with zero batch indexing downtime."}, {"legacyName": "Experience Manager (EAC Cartridges)", "legacyDesc": "Proprietary XML rule engine for boost/bury, slotting, and dimension precedence.", "legacyFlaw": "No explainability when multiple overlapping rules collide.", "anviName": "Dynamic Cartridge Engine + Resolution Inspector", "anviDesc": "1:1 drop-in XML import with real-time audit tracing and explainable rule collision visualizer.", "anviAdvantage": "Preserves 100% of merchandiser rules with full score transparency."}, {"legacyName": "Navigation State Query Protocol (N, Ne, Ntt, Ntk)", "legacyDesc": "Proprietary query parameters embedded in ATG JSP / React storefront form handlers.", "legacyFlaw": "Migrating away historically required full storefront rewrites costing millions.", "anviName": "Drop-In MDEX Query Protocol Translator", "anviDesc": "Transparently accepts legacy Endeca query parameters and maps them to hybrid plans.", "anviAdvantage": "Zero storefront code rewrites. Switch search backends via DNS / load balancer cutover."}]};
@@ -1861,7 +2629,74 @@ renderFlowInspector(ARCH_DATA.stages[0]);
 renderLaneInspector("lane_kafka_hot");
 renderWorkbenchScreen(ARCH_DATA.screens[0].id);
 
-})();
+
+// ─── NAVIGATION, MODALS & ROUTING CONTROLLER ────────────────────
+function handleHashRoute(){
+  const hash = window.location.hash;
+  if(hash === "#console" || hash === "#search" || hash === "#demo"){
+    switchView("view-console");
+  } else if(hash === "#arch" || hash.startsWith("#diagram-") || hash.startsWith("#subsystem-")){
+    switchView("view-arch");
+  } else {
+    switchView("view-overview");
+  }
+}
+window.addEventListener("hashchange", handleHashRoute);
+
+// Tab buttons
+const tabOverview = document.getElementById("tab-overview");
+if(tabOverview) tabOverview.addEventListener("click", () => { window.location.hash = "#overview"; switchView("view-overview"); });
+
+const tabDemo = document.getElementById("tab-demo");
+if(tabDemo) tabDemo.addEventListener("click", () => { window.location.hash = "#console"; switchView("view-console"); });
+
+const tabArch = document.getElementById("tab-arch");
+if(tabArch) tabArch.addEventListener("click", () => { window.location.hash = "#arch"; switchView("view-arch"); });
+
+// Search execution buttons
+const goBtn = document.getElementById("go");
+if(goBtn) goBtn.addEventListener("click", () => { currentPage = 0; run(); });
+
+const qInput = document.getElementById("q");
+if(qInput) qInput.addEventListener("keydown", e => { if(e.key === "Enter"){ currentPage = 0; run(); } });
+
+// Quick prompt pills
+document.querySelectorAll(".prompt-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const q = btn.getAttribute("data-q");
+    if(q){
+      if(qInput) qInput.value = q;
+      currentPage = 0;
+      run();
+    }
+  });
+});
+
+// Homepage Showcase query cards
+document.querySelectorAll(".showcase-query-card").forEach(card => {
+  card.addEventListener("click", () => {
+    const q = card.getAttribute("data-q");
+    if(q){
+      if(qInput) qInput.value = q;
+      window.location.hash = "#console";
+      switchView("view-console");
+      currentPage = 0;
+      run();
+    }
+  });
+});
+
+// Homepage Hero Launch Demo Buttons
+document.querySelectorAll(".launch-console-btn, #btn-hero-demo, #btn-hero-showcase").forEach(btn => {
+  btn.addEventListener("click", () => {
+    window.location.hash = "#console";
+    switchView("view-console");
+  });
+});
+
+// Initialize theme and initial view routing
+initTheme();
+handleHashRoute();
 </script>
 </body>
 </html>
