@@ -1,0 +1,91 @@
+{% extends "workbench/base.html" %}
+{% block title %}Indexing &amp; Projections{% endblock %}
+
+{% block body %}
+<h1>Indexing &amp; Projections</h1>
+<p class="sub">
+  Manage Solr collection topologies, live aliases, blue/green rebuilds, and canonical Postgres records.
+</p>
+
+<div class="tiles">
+  <div class="why tile lead alert">
+    <b>Canonical records</b>
+    <span class="n">{{ record_count }}</span>
+    <div class="k">assembled products in Postgres</div>
+  </div>
+  <div class="why tile">
+    <b>Active aliases</b>
+    <span class="n">{{ aliases|length }}</span>
+    <div class="k">live search endpoints</div>
+  </div>
+  <div class="why tile">
+    <b>Orphan fragments</b>
+    <span class="n">{{ orphan_count }}</span>
+    <div class="k">awaiting catalog root key</div>
+  </div>
+  <div class="why tile">
+    <b>Solr engine</b>
+    <span class="n">Solr 10</span>
+    <div class="k">SolrCloud with ZooKeeper</div>
+  </div>
+</div>
+
+<h3 class="section">Live collection topology &amp; aliases</h3>
+<p class="sub">
+  Active aliases that query traffic routes to. Postgres is the source of truth; collections are disposable projections.
+</p>
+
+<div class="tree">
+  {% for col in collections_info %}
+    <div class="tnode">
+      <span class="name">{{ col.alias }} &rarr; {{ col.target }}</span>
+      <span class="meta">
+        {{ col.total_docs }} document{{ col.total_docs|pluralize }} &middot;
+        {{ col.fields_count }} indexed field{{ col.fields_count|pluralize }} &middot;
+        <span class="badge sched">serving</span>
+      </span>
+    </div>
+  {% empty %}
+    <div class="none">No active Solr aliases found for this tenant.</div>
+  {% endfor %}
+</div>
+
+<h3 class="section">Blue/green projection rebuild</h3>
+<p class="sub">
+  Rebuilds the complete Solr projection into a new generation collection, runs automated document count verification, and swaps the live alias atomically.
+</p>
+
+<form class="controls" method="post" action="{% url 'workbench_indexing_reindex' %}">
+  {% csrf_token %}
+  <label>Target alias
+    <select name="alias">
+      {% for alias, target in aliases.items %}
+        <option value="{{ alias }}">{{ alias }} (currently {{ target }})</option>
+      {% empty %}
+        <option value="catalog_test_v1">catalog_test_v1</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="accent">Trigger Blue/Green Rebuild</button>
+</form>
+
+<h3 class="section">Ingestion lanes architecture</h3>
+<p class="sub">
+  How data moves from source systems into search projections.
+</p>
+
+<div class="tree">
+  <div class="tnode">
+    <span class="name">Lane A &middot; Bulk Ingestion (POST /feed/{domain})</span>
+    <span class="meta">
+      Full or chunked PIM/ERP exports &middot; monotonic sequence guard &middot; hash-gated e5-small embeddings
+    </span>
+  </div>
+  <div class="tnode">
+    <span class="name">Lane B &middot; Fast Lane (POST /price/{domain} &amp; Kafka CDC)</span>
+    <span class="meta">
+      Sub-20ms in-place docValues updates &middot; inventory and price changes &middot; zero reindex cost
+    </span>
+  </div>
+</div>
+{% endblock %}
