@@ -103,6 +103,8 @@
   <field name="desc_en"     type="text_en"    indexed="true" stored="true" multiValued="true"/>
   <field name="brand_exact" type="string"     indexed="true" stored="true"/>
   <field name="brand_text"  type="text_exact" indexed="true" stored="true"/>
+  <field name="manufacturer_exact" type="string"     indexed="true" stored="true"/>
+  <field name="manufacturer_text"  type="text_exact" indexed="true" stored="true"/>
 
   <!-- Currency is a property of the PRICE GROUP, not the document, so a
        document with groups in different currencies carries both. Without this
@@ -135,6 +137,18 @@
   <dynamicField name="price_grp_f_*" type="pfloat" indexed="false" stored="false" docValues="true"/>
   <dynamicField name="price_flt_f_*" type="pfloat" indexed="true"  stored="false" docValues="true"/>
   <field name="inv_total_i"    type="pint"   indexed="false" stored="false" docValues="true"/>
+  <dynamicField name="inv_loc_i_*" type="pint"   indexed="false" stored="false" docValues="true"/>
+  <field name="locations_in_stock" type="string" indexed="true"  stored="true"  multiValued="true"/>
+  <field name="lead_time_days_i"   type="pint"   indexed="true"  stored="true"  docValues="true"/>
+  <field name="country_of_origin_s" type="string" indexed="true" stored="true"/>
+  <field name="state_restrictions"  type="string" indexed="true" stored="true"  multiValued="true"/>
+  <field name="channel_visibility"  type="string" indexed="true" stored="true"  multiValued="true"/>
+  <field name="parent_id"         type="string" indexed="true" stored="true"/>
+  <field name="replaced_by"       type="string" indexed="true" stored="true"/>
+  <field name="children"          type="string" indexed="true" stored="true"  multiValued="true"/>
+  <field name="bundle_components" type="string" indexed="true" stored="true"  multiValued="true"/>
+  <field name="accessories"       type="string" indexed="true" stored="true"  multiValued="true"/>
+  <field name="substitutes"       type="string" indexed="true" stored="true"  multiValued="true"/>
   <!-- Ratings move slowly, so filterability ("4+ stars") is worth more than
        in-place updatability. views_30d_i sits at the opposite end of the same
        axis and keeps the other trade. Velocity decides the shape. -->

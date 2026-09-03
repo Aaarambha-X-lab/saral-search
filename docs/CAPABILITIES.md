@@ -1,6 +1,6 @@
 # Capability manifest
 
-**Generated 2026-08-16 by `tools/gen_capability_manifest.py`. Do not edit.**
+**Generated 2026-09-03 by `tools/gen_capability_manifest.py`. Do not edit.**
 
 Produced by building a canonical product document with every field
 populated, running the real `cpd_to_solr_doc` over it, and asking the live
@@ -13,6 +13,7 @@ still be sorted and faceted if it has docValues.
 
 | Solr field | type | indexed | stored | docValues |
 |---|---|---|---|---|
+| `accessories` | string | yes | yes | yes |
 | `attr_b_boxed` | boolean | yes | yes | no |
 | `attr_f_weight` | pfloat | yes | yes | yes |
 | `attr_i_size` | pint | yes | yes | yes |
@@ -22,10 +23,14 @@ still be sorted and faceted if it has docValues.
 | `badges` | string | yes | yes | yes |
 | `brand_exact` | string | yes | yes | yes |
 | `brand_text` | text_exact | yes | yes | no |
+| `bundle_components` | string | yes | yes | yes |
 | `catalog_id` | string | yes | yes | yes |
 | `category_paths` | string | yes | yes | yes |
 | `channel` | string | yes | yes | yes |
+| `channel_visibility` | string | yes | yes | yes |
+| `children` | string | yes | yes | yes |
 | `content_hash` | string | yes | yes | no |
+| `country_of_origin_s` | string | yes | yes | yes |
 | `currency` | string | yes | yes | yes |
 | `desc_en` | text_en | yes | yes | no |
 | `display_min_s` | string | **no** | yes | no |
@@ -36,10 +41,18 @@ still be sorted and faceted if it has docValues.
 | `gtin` | string | yes | yes | yes |
 | `id` | string | yes | yes | yes |
 | `image_vector` | knn_384 | yes | yes | no |
+| `inv_loc_i_avloc` | pint | **no** | no | yes |
 | `inv_total_i` | pint | **no** | no | yes |
+| `lead_time_days_i` | pint | yes | yes | yes |
+| `legacy_id` | string | yes | yes | yes |
+| `locations_in_stock` | string | yes | yes | yes |
 | `manual_boost_f` | pfloat | **no** | no | yes |
+| `manufacturer_exact` | string | yes | yes | yes |
+| `manufacturer_text` | text_exact | yes | yes | no |
 | `market` | string | yes | yes | yes |
+| `mpn` | string | yes | yes | yes |
 | `nterms_i` | pint | **no** | no | yes |
+| `parent_id` | string | yes | yes | yes |
 | `parent_rep_score_f` | pfloat | **no** | no | yes |
 | `pos_i_txcat` | pint | yes | yes | yes |
 | `price_flt_f_default` | pfloat | yes | no | yes |
@@ -50,12 +63,16 @@ still be sorted and faceted if it has docValues.
 | `product_id` | string | yes | yes | yes |
 | `rating_bayes_f` | pfloat | yes | no | yes |
 | `record_type` | string | yes | yes | yes |
+| `replaced_by` | string | yes | yes | yes |
 | `rollup_key` | string | yes | yes | yes |
 | `site_id` | string | yes | yes | yes |
 | `sku` | string | yes | yes | yes |
+| `state_restrictions` | string | yes | yes | yes |
+| `substitutes` | string | yes | yes | yes |
 | `tenant_id` | string | yes | yes | yes |
 | `text_vector` | knn_384 | yes | yes | no |
 | `title_en` | text_en | yes | yes | no |
+| `upc` | string | yes | yes | yes |
 | `variant_id` | string | yes | yes | yes |
 | `variant_rank_i` | pint | **no** | no | yes |
 | `views_30d_i` | pint | **no** | no | yes |
@@ -70,19 +87,10 @@ and the code gives no sign of it.
 - `attributes[].facetable`
 - `attributes[].is_variant_axis`
 - `attributes[].searchable`
-- `availability.inventory_by_location`
-- `availability.lead_time_days`
 - `content.features`
-- `content.manufacturer`
 - `derived.auto_tags`
 - `derived.completeness_score`
-- `eligibility.channel_visibility`
-- `eligibility.country_of_origin`
 - `eligibility.embargo_until`
-- `eligibility.state_restrictions`
-- `identity.legacy_id`
-- `identity.mpn`
-- `identity.upc`
 - `images[].alt_text`
 - `images[].role`
 - `images[].url`
@@ -93,12 +101,6 @@ and the code gives no sign of it.
 - `meta.media_hash`
 - `meta.provenance`
 - `prices[].list_price`
-- `relationships.accessories`
-- `relationships.bundle_components`
-- `relationships.children`
-- `relationships.parent_id`
-- `relationships.replaced_by`
-- `relationships.substitutes`
 - `scope.locale`
 - `signals.purchases_30d`
 - `signals.rating_avg`

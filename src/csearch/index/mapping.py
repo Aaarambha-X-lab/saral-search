@@ -187,6 +187,21 @@ def cpd_to_solr_doc(
         "views_30d_i": doc.signals.views_30d,
         "content_hash": doc.meta.content_hash,
     }
+    if doc.availability.inventory_by_location:
+        for loc, qty in doc.availability.inventory_by_location.items():
+            out[f"inv_loc_i_{loc}"] = qty
+        in_stock = [loc for loc, qty in doc.availability.inventory_by_location.items() if qty > 0]
+        if in_stock:
+            out["locations_in_stock"] = in_stock
+    if doc.availability.lead_time_days is not None:
+        out["lead_time_days_i"] = doc.availability.lead_time_days
+
+    if doc.eligibility.country_of_origin:
+        out["country_of_origin_s"] = doc.eligibility.country_of_origin
+    if doc.eligibility.state_restrictions:
+        out["state_restrictions"] = doc.eligibility.state_restrictions
+    if doc.eligibility.channel_visibility:
+        out["channel_visibility"] = doc.eligibility.channel_visibility
     # These two were DECLARED in the schema and populated by nothing, so
     # product-level effectivity looked supported at the model, the mapper and
     # the schema while doing nothing at any of them.
@@ -247,6 +262,10 @@ def cpd_to_solr_doc(
         out["brand_exact"] = doc.content.brand
         out["brand_text"] = doc.content.brand
 
+    if doc.content.manufacturer:
+        out["manufacturer_exact"] = doc.content.manufacturer
+        out["manufacturer_text"] = doc.content.manufacturer
+
     if doc.taxonomy.category_paths:
         out["category_paths"] = doc.taxonomy.category_paths
     if doc.taxonomy.primary_category:
@@ -295,6 +314,18 @@ def cpd_to_solr_doc(
         out["variant_rank_i"] = doc.relationships.variant_rank
     if doc.relationships.parent_rep_score is not None:
         out["parent_rep_score_f"] = doc.relationships.parent_rep_score
+    if doc.relationships.parent_id:
+        out["parent_id"] = doc.relationships.parent_id
+    if doc.relationships.replaced_by:
+        out["replaced_by"] = doc.relationships.replaced_by
+    if doc.relationships.children:
+        out["children"] = doc.relationships.children
+    if doc.relationships.bundle_components:
+        out["bundle_components"] = doc.relationships.bundle_components
+    if doc.relationships.accessories:
+        out["accessories"] = doc.relationships.accessories
+    if doc.relationships.substitutes:
+        out["substitutes"] = doc.relationships.substitutes
 
     if doc.signals.rating_bayesian is not None:
         out["rating_bayes_f"] = doc.signals.rating_bayesian

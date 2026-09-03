@@ -33,10 +33,10 @@ from csearch.index.mapping import cpd_to_solr_doc  # noqa: E402
 # Most are display-only or provenance. The interesting ones carry a reason.
 KNOWN_UNINDEXED = {
     # -- display only, carried in display_min_s or fetched from Postgres -------
-    "content.features", "content.manufacturer",
+    "content.features",
     "images[].url", "images[].role", "images[].alt_text",
     "meta.media_hash", "derived.completeness_score",
-    "derived.auto_tags", "availability.lead_time_days",
+    "derived.auto_tags",
     # -- identity.upc / mpn / legacy_id GRADUATED off this list on 2026-08-26.
     #    They sat here as "alternate identifiers nobody searches by yet", which
     #    was true and also self-fulfilling: nothing searched by identifier AT
@@ -50,20 +50,14 @@ KNOWN_UNINDEXED = {
     "signals.purchases_30d", "signals.rating_avg",
     # -- see the notes below: each of these is a REAL capability gap ----------
     "prices[].list_price",
-    "relationships.bundle_components", "relationships.parent_id",
-    "relationships.children", "relationships.accessories",
-    "relationships.substitutes", "relationships.replaced_by",
-    "eligibility.state_restrictions", "scope.locale",
+                "scope.locale",
     # -- found 2026-08-15, when the fixture stopped reusing values. Every one
     #    of these was reported as reaching the index because some OTHER field
     #    carried the same value: "US" for country_of_origin (site_id), ["web"]
     #    for channel_visibility (scope.channel), 5 for inventory_by_location
     #    (inventory_total), 10 for rating_count (attr_i_size) and "Red" for the
     #    swatch (attr_s_colour). All five are real gaps.
-    "availability.inventory_by_location",
-    "eligibility.channel_visibility",
-    "eligibility.country_of_origin",
-    "signals.rating_count",
+                "signals.rating_count",
     "images[].variant_axis_value",
     # -- also found 2026-08-15: booleans were undecidable by value. The emitted
     #    document contains True (attr_b_boxed) AND False (exclude_from_search_b),
