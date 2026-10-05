@@ -470,7 +470,11 @@ def create_app() -> FastAPI:
         _key = PipelineKey(who.tenant_id)
         _res = svc.capabilities(_key)
         started = time.monotonic()
-        out = svc.pipeline(_key).run(ctx)
+        if getattr(svc, "experiments", None) and svc.experiments:
+            session_id = req.context.get("session_id") or req.profile or req.context.get("user_id")
+            out = svc.experiments.run(ctx, session_id=session_id)
+        else:
+            out = svc.pipeline(_key).run(ctx)
         results = out.output.results
         latency_ms = int((time.monotonic() - started) * 1000)
 

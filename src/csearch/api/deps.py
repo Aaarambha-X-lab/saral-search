@@ -32,8 +32,11 @@ from csearch.index.solr import SolrAdapter
 from csearch.model.enums import Domain
 from csearch.observe.querylog import PostgresQueryLog
 from csearch.observe.ratelimit import RateLimiter
+from csearch.query.ab_router import ExperimentRouter
+from csearch.query.art import ARTEngine
 from csearch.query.attributes import discover
 from csearch.query.compose import build_pipeline
+from csearch.query.personalize import PersonalizationEngine
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
 from csearch.query.stages.attributes import AttributeResolveStage
@@ -134,6 +137,9 @@ class Services:
         # Credential verification. Every API request goes through this; the
         # workbench uses its Django session instead (spec D2).
         self.auth = AuthService(PostgresApiKeyStore(self.engine, audit=self.audit))
+        self.art = ARTEngine()
+        self.personalize = PersonalizationEngine()
+        self.experiments: ExperimentRouter | None = None
 
         self._ingest: IngestService | None = None
         # Rolling latency window backing the health gate. Built on first use so
@@ -424,7 +430,12 @@ class Services:
 
         providers: dict[str, object] = {
             "parse": ParseStage(),
-            "retrieve": RetrieveStage(self.adapter, self.settings.collection),
+            "retrieve": RetrieveStage(
+                self.adapter,
+                self.settings.collection,
+                art=self.art,
+                personalize=self.personalize,
+            ),
             "navigate": NavigateStage(),
             "attributes": AttributeResolveStage(
                 self.adapter, self.settings.collection, self.embedder,

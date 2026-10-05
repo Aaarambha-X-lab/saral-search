@@ -89,18 +89,24 @@ class PresentStage:
             top_hit = results.hits[0]
             text_candidates: list[str] = []
             if "desc_en" in top_hit.fields:
-                text_candidates.append(str(top_hit.fields["desc_en"]))
-            if "title_en" in top_hit.fields:
-                text_candidates.append(str(top_hit.fields["title_en"]))
-            raw_display = top_hit.fields.get("display_min_s")
-            if raw_display:
-                try:
-                    d = json.loads(raw_display)
-                    if isinstance(d, dict) and "title" in d:
-                        text_candidates.append(str(d["title"]))
-                except Exception:
-                    pass
-            combined_text = " ".join(text_candidates)
+                desc_val = top_hit.fields["desc_en"]
+                if isinstance(desc_val, list):
+                    text_candidates.extend(str(item) for item in desc_val)
+                else:
+                    text_candidates.append(str(desc_val))
+            if not text_candidates:
+                if "title_en" in top_hit.fields:
+                    text_candidates.append(str(top_hit.fields["title_en"]))
+                else:
+                    raw_display = top_hit.fields.get("display_min_s")
+                    if raw_display:
+                        try:
+                            d = json.loads(raw_display)
+                            if isinstance(d, dict) and "title" in d:
+                                text_candidates.append(str(d["title"]))
+                        except Exception:
+                            pass
+            combined_text = ". ".join(text_candidates)
             snippet = self._qa.extract_snippet(query, top_hit.doc_id, combined_text)
             if snippet:
                 ctx.output.layout.insert(
