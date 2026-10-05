@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from csearch.nav.dne import DNEEngine
 from csearch.nav.model import PrecedenceRule, Refinement, RefinementValue
 
 
@@ -6,11 +9,16 @@ class NavigationEngine:
 
     Pure computation over counts -- no I/O, no engine, no store. That is what
     lets navigation policy be tested exhaustively without a running Solr, and
-    why `nav/` needs no exemption in the layering guard.
+    why  needs no exemption in the layering guard.
     """
 
-    def __init__(self, precedence: list[PrecedenceRule] | None = None) -> None:
+    def __init__(
+        self,
+        precedence: list[PrecedenceRule] | None = None,
+        dne: DNEEngine | None = None,
+    ) -> None:
         self._precedence = precedence or []
+        self._dne = dne or DNEEngine()
 
     def _is_gated(self, dimension: str, selected: list[str]) -> bool:
         """Gated when SOME rule reveals it and NO revealing trigger is selected."""
@@ -22,14 +30,22 @@ class NavigationEngine:
         facets: dict[str, dict[str, int]],
         total: int,
         selected: list[str] | None = None,
+        query: str = "",
+        pinned_dimensions: list[str] | None = None,
     ) -> list[Refinement]:
         selected = selected or []
         out: list[Refinement] = []
 
-        # Dimensions sorted by name, values by count then name. Both tie-breaks
-        # exist so the refinement panel does not reshuffle between two identical
-        # requests -- a moving target is worse than a merely bad order.
-        for dimension in sorted(facets):
+        # Dimension ordering via DNE:
+        # 1. Merchandiser pinned dimensions
+        # 2. Historical query click-graph affinity
+        # 3. Information gain / Shannon entropy
+        # 4. Deterministic alphabetical tie-breaker
+        ordered_dimensions = self._dne.rank_dimensions(
+            facets, query=query, pinned_dimensions=pinned_dimensions
+        )
+
+        for dimension in ordered_dimensions:
             if self._is_gated(dimension, selected):
                 continue
 
