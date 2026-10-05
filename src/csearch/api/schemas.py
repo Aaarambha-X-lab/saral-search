@@ -34,6 +34,7 @@ class SearchRequest(BaseModel):
     # storefront should not break when a field is retired.
     filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
     # all_partial, not all. Measured: `all` (mm=100%) returned ZERO documents
     # for 133 of 191 real shopper queries, because long natural-language queries
     # never contain only title terms. See tests/query/test_match_mode_default.py
@@ -89,6 +90,7 @@ class PageRequest(BaseModel):
     # storefront should not break when a field is retired.
     filters: dict[str, str] = Field(default_factory=dict)
     profile: str | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
     zones: dict[str, list[dict]] = Field(default_factory=dict)
     status: Literal["draft", "active", "archived"] = "draft"
     start_time: datetime | None = None

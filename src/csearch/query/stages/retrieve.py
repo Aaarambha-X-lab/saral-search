@@ -7,7 +7,9 @@ from csearch.model.plan import (
     RetrievalPlan,
     VectorStrategy,
 )
+from csearch.query.art import ARTEngine
 from csearch.query.fusion import fuse
+from csearch.query.personalize import PersonalizationEngine
 
 _TITLE_FIELD = {"en": "title_en", "es": "title_es"}
 
@@ -30,9 +32,17 @@ class RetrieveStage:
 
     name = "retrieve"
 
-    def __init__(self, adapter, collection: str) -> None:
+    def __init__(
+        self,
+        adapter,
+        collection: str,
+        art: ARTEngine | None = None,
+        personalize: PersonalizationEngine | None = None,
+    ) -> None:
         self._adapter = adapter
         self._collection = collection
+        self._art = art or ARTEngine()
+        self._personalize = personalize or PersonalizationEngine()
 
     def run(self, ctx: QueryContext) -> QueryContext:
         lang = ctx.derived.language or "en"
@@ -104,6 +114,19 @@ class RetrieveStage:
             plan.exclude_ids = list(ctx.plan.exclude_ids)
             plan.boosts = list(ctx.plan.boosts)
             plan.filters.extend(ctx.plan.filters)
+
+        # ART (Automatic Relevance Tuning) and In-Journey Personalization boosts
+        query_text = ctx.derived.expanded or ctx.derived.corrected or ctx.input.raw
+        pinned_ids = set(plan.elevate_ids)
+        art_boosts = self._art.get_boosts(query_text, exclude_doc_ids=pinned_ids)
+        if art_boosts:
+            plan.boosts.extend(art_boosts)
+            ctx.diag.notes["art_applied"] = [b.value for b in art_boosts]
+
+        session_boosts = self._personalize.get_session_boosts(getattr(ctx.input, "context", None))
+        if session_boosts:
+            plan.boosts.extend(session_boosts)
+            ctx.diag.notes["personalized"] = True
 
         results = self._adapter.query(plan, self._collection)
 

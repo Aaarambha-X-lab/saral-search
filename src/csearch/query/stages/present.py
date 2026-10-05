@@ -1,5 +1,6 @@
 import json
 
+from csearch.enrich.qa_reader import ExtractiveQAReader
 from csearch.model.context import QueryContext
 
 # Known page regions, in render order.
@@ -10,6 +11,9 @@ class PresentStage:
     """Hydrates display data and emits layout slots rather than a bare result list."""
 
     name = "present"
+
+    def __init__(self, qa_reader: ExtractiveQAReader | None = None) -> None:
+        self._qa = qa_reader or ExtractiveQAReader()
 
     def run(self, ctx: QueryContext) -> QueryContext:
         results = ctx.output.results
@@ -78,4 +82,34 @@ class PresentStage:
                     "refinements": [r.model_dump() for r in ctx.output.refinements],
                 }
             )
+
+        # Smart Snippet extractive QA reader (Phase 3)
+        query = ctx.input.raw if ctx.input else ""
+        if self._qa.is_question_intent(query) and results.hits:
+            top_hit = results.hits[0]
+            text_candidates: list[str] = []
+            if "desc_en" in top_hit.fields:
+                text_candidates.append(str(top_hit.fields["desc_en"]))
+            if "title_en" in top_hit.fields:
+                text_candidates.append(str(top_hit.fields["title_en"]))
+            raw_display = top_hit.fields.get("display_min_s")
+            if raw_display:
+                try:
+                    d = json.loads(raw_display)
+                    if isinstance(d, dict) and "title" in d:
+                        text_candidates.append(str(d["title"]))
+                except Exception:
+                    pass
+            combined_text = " ".join(text_candidates)
+            snippet = self._qa.extract_snippet(query, top_hit.doc_id, combined_text)
+            if snippet:
+                ctx.output.layout.insert(
+                    0,
+                    {
+                        "slot": "top",
+                        "type": "smart_snippet",
+                        "snippet": snippet.to_dict(),
+                    },
+                )
+                ctx.diag.notes["smart_snippet"] = snippet.to_dict()
         return ctx

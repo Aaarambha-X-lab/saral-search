@@ -388,6 +388,7 @@ def create_app() -> FastAPI:
         ctx.input.page_type = req.page_type
         ctx.input.nav_state = tuple(req.nav_state)
         ctx.input.profile = req.profile
+        ctx.input.context = dict(req.context)
         ctx.input.sort_stack = list(req.sort_stack)
         ctx.input.entitlement_tokens = list(req.entitlement_tokens)
         ctx.input.rows = req.rows

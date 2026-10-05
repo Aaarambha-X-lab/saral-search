@@ -84,7 +84,8 @@ def test_public_cannot_access_administrative_endpoints(public_services):
 
 
 def test_invalid_credentials_are_rejected_not_treated_as_anonymous(public_services):
-    """A caller presenting a broken or revoked key must receive 401, not silent anonymous fallback."""
+    """A caller presenting a broken or revoked key must receive 401,
+    not silent anonymous fallback."""
     client = TestClient(app_module.app)
     resp = client.post(
         "/search",

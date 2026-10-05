@@ -28,6 +28,7 @@ class QueryInput(BaseModel):
     page_type: PageType = "search"
     nav_state: tuple[str, ...] = ()
     profile: str | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
     entitlement_tokens: list[str] = Field(default_factory=lambda: ["public"])
     # all_partial, not all: `all` is mm=100% and answered NOTHING for 133 of 191
     # real shopper queries. Two passes -- strict, then loosened only on zero
