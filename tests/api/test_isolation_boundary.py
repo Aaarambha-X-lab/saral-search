@@ -517,22 +517,24 @@ def test_the_attestation_describes_only_the_CALLERS_tenant(client, rival_client,
 
     Both fixtures provision the same set, so a naive check would pass while the
     endpoint returned a global answer. This enables one capability for `acme` ALONE
-    and asserts `rival` cannot see it -- and that each response names its own tenant.
+    (`personalize`, which has no ONNX model file prerequisite so the test exercises
+    tenant isolation identically with or without downloaded model weights) and
+    asserts `rival` cannot see it -- and that each response names its own tenant.
     """
     from csearch.capability.resolve import PipelineKey
     from csearch.capability.store import TenantCapabilityStore
 
-    TenantCapabilityStore(engine).set(
-        PipelineKey("acme"), "rerank", True, actor="isolation-test"
-    )
+    store = TenantCapabilityStore(engine)
+    store.set(PipelineKey("acme"), "personalize", True, actor="isolation-test")
+    store.acknowledge("acme", "personalize", actor="isolation-test")
 
     mine = client.get("/architecture").json()
     theirs = rival_client.get("/architecture").json()
 
     assert mine["tenant"] == "acme"
     assert theirs["tenant"] == "rival"
-    assert "rerank" in mine["capabilities"]["effective"]
-    assert "rerank" not in theirs["capabilities"]["effective"]
+    assert "personalize" in mine["capabilities"]["effective"]
+    assert "personalize" not in theirs["capabilities"]["effective"]
 
 
 def test_the_discovered_schema_is_the_CALLERS_tenants(client, rival_client, db,

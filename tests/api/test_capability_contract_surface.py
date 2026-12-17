@@ -64,12 +64,19 @@ def test_query_modes_follow_the_resolution(observations):
     requirement="R27",
     assertion="the contract served to a caller uses the derived modes",
 )
-def test_the_served_contract_uses_derived_modes(client, observations):
+def test_the_served_contract_uses_derived_modes(client, services, observations):
     """The unit above proves the function; this proves it is actually WIRED."""
+    import pathlib
+
+    from csearch.capability.probes import probe_model_dir
+
     modes = client.get("/capabilities").json()["query_modes"]
     observations["modes"] = modes
     assert "lexical" in modes
-    assert "semantic" in modes          # the fixture provisions `semantic`
+    if probe_model_dir(pathlib.Path(services.settings.model_dir)).ok:
+        assert "semantic" in modes      # the fixture provisions `semantic` when ONNX is present
+    else:
+        assert modes == ["lexical"]     # runtime probe gate withholds `semantic` without ONNX
 
 
 @spec_assertion(

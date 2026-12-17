@@ -34,11 +34,14 @@ HEALTH_OPTIONAL_TABLES = frozenset(
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
 _WEB_OUT = _REPO_ROOT / "web" / "out"
+_WEB_PUBLIC = _REPO_ROOT / "web" / "public"
 _WEB_OUT_INDEX = _WEB_OUT / "index.html"
 _WEB_OUT_MANIFEST = _WEB_OUT / "manifest.webmanifest"
 _WEB_OUT_FAVICON = _WEB_OUT / "favicon.ico"
 _WEB_OUT_ROBOTS = _WEB_OUT / "robots.txt"
+_WEB_PUBLIC_ROBOTS = _WEB_PUBLIC / "robots.txt"
 _WEB_OUT_SITEMAP = _WEB_OUT / "sitemap.xml"
+_WEB_PUBLIC_SITEMAP = _WEB_PUBLIC / "sitemap.xml"
 _API_STATIC = pathlib.Path(__file__).resolve().parent.parent / "static"
 _CONSOLE = _API_STATIC / "console.html"
 _INSPECTOR = _API_STATIC / "inspector.html"
@@ -96,15 +99,17 @@ def register_health_routes(app) -> None:
 
     @app.get("/robots.txt")
     def robots_txt() -> FileResponse:
-        if not _WEB_OUT_ROBOTS.exists():
+        target = _WEB_OUT_ROBOTS if _WEB_OUT_ROBOTS.exists() else _WEB_PUBLIC_ROBOTS
+        if not target.exists():
             raise HTTPException(status_code=404, detail="robots.txt not deployed")
-        return FileResponse(_WEB_OUT_ROBOTS, media_type="text/plain; charset=utf-8")
+        return FileResponse(target, media_type="text/plain; charset=utf-8")
 
     @app.get("/sitemap.xml")
     def sitemap_xml() -> FileResponse:
-        if not _WEB_OUT_SITEMAP.exists():
+        target = _WEB_OUT_SITEMAP if _WEB_OUT_SITEMAP.exists() else _WEB_PUBLIC_SITEMAP
+        if not target.exists():
             raise HTTPException(status_code=404, detail="sitemap.xml not deployed")
-        return FileResponse(_WEB_OUT_SITEMAP, media_type="application/xml; charset=utf-8")
+        return FileResponse(target, media_type="application/xml; charset=utf-8")
 
     @app.get("/license")
     def license_status() -> dict:

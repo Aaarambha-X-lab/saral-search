@@ -38,6 +38,7 @@ SCOPED_METHODS = {
     ("PostgresPageStore", "delete"): "test_a_delete_cannot_cross_tenants",
     ("RuleStore", "get"): "test_rules_are_scoped",
     ("RuleStore", "list_active"): "test_rules_are_scoped",
+    ("RuleStore", "rollback"): "test_rule_rollback_cannot_cross_tenants",
     ("SynonymStore", "list_active"): "test_synonyms_are_scoped",
     ("SynonymStore", "list_all"): "test_synonyms_are_scoped",
     ("SynonymStore", "get"): "test_synonyms_are_scoped",
@@ -147,6 +148,32 @@ def test_rules_are_scoped(db):
     assert store.get("acme", "shared-id").effects[0].doc_ids == ["acme"]
     assert store.get("rival", "shared-id").effects[0].doc_ids == ["rival"]
     assert [r.tenant_id for r in store.list_active("acme")] == ["acme"]
+
+
+def test_rule_rollback_cannot_cross_tenants(db):
+    from csearch.audit.log import PostgresAuditLog
+
+    audit = PostgresAuditLog(db)
+    store = RuleStore(db, audit=audit)
+    store.put(_rule("acme"), actor=ACTOR)
+    store.put(
+        Rule(
+            rule_id="shared-id",
+            tenant_id="acme",
+            conditions=[{"kind": "always"}],
+            effects=[{"kind": "pin", "doc_ids": ["acme-v2"]}],
+        ),
+        actor=ACTOR,
+    )
+    store.put(_rule("rival"), actor=ACTOR)
+
+    with pytest.raises(LookupError):
+        store.rollback("rival", "shared-id", actor=ACTOR)
+    assert store.get("acme", "shared-id").effects[0].doc_ids == ["acme-v2"]
+    assert store.get("rival", "shared-id").effects[0].doc_ids == ["rival"]
+    restored = store.rollback("acme", "shared-id", actor=ACTOR)
+    assert restored.effects[0].doc_ids == ["acme"]
+    assert store.get("rival", "shared-id").effects[0].doc_ids == ["rival"]
 
 
 def test_synonyms_are_scoped(db):

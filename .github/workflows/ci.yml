@@ -104,5 +104,5 @@ jobs:
           ./ops/bin/init-workbench.sh
           .venv/bin/python manage.py collectstatic --noinput
           .venv/bin/python ./ops/bin/seed-quickstart-catalog.py
-          curl -fsS "http://localhost:8983/solr/admin/collections?action=CREATEALIAS&name=catalog_esci_v1&collections=catalog_test_v1" >/dev/null
+          curl -fsS "http://localhost:8983/solr/admin/collections?action=CREATE&name=catalog_esci_v1&numShards=1&replicationFactor=1&collection.configName=catalog&wt=json" >/dev/null
           uv run pytest -m "not spike" -k "not semantic and not embedder and not rerank and not esci and not identifier_search_live and not vector_tried_before_fallback and not redact" -q
