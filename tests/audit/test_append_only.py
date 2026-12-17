@@ -86,7 +86,9 @@ def test_the_production_wiring_uses_a_REAL_audit_log_not_the_null_one(db):
     from csearch.api.deps import Services
     from csearch.audit.log import NullAuditLog, PostgresAuditLog
 
-    services = Services(Settings(dsn=str(db.url), semantic=False))
+    services = Services(
+        Settings(dsn=db.url.render_as_string(hide_password=False), semantic=False)
+    )
     assert isinstance(services.audit, PostgresAuditLog)
     assert not isinstance(services.audit, NullAuditLog)
     # And the page store received it, rather than defaulting.

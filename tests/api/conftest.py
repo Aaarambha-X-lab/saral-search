@@ -24,7 +24,7 @@ def services(db, solr_url) -> Services:
     of these tests is that the wiring works, and wiring is exactly what a mock
     replaces."""
     svc = Services(Settings(
-            dsn=str(db.url),
+            dsn=db.url.render_as_string(hide_password=False),
             solr_url=solr_url,
             collection=COLLECTION,
             # Behavioural capture is off without one, so the event tests would

@@ -28,7 +28,7 @@ COLLECTION = "catalog_test_v1"
 def public_services(db, solr_url) -> Services:
     svc = Services(
         Settings(
-            dsn=str(db.url),
+            dsn=db.url.render_as_string(hide_password=False),
             solr_url=solr_url,
             collection=COLLECTION,
             event_pepper="test-pepper",
