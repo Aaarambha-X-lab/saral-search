@@ -1,4 +1,3 @@
-import os
 import pathlib
 
 from sqlalchemy import create_engine
@@ -231,7 +230,7 @@ class Services:
         tripped = {"rerank", "semantic"} if self._health.tripped() else set()
         return resolve_capabilities(
             key=key,
-            deployment=os.environ.get("CSEARCH_CAPABILITIES"),
+            deployment=self.settings.capabilities,
             tenant_enabled=store.enabled_for(key),
             probes=probes,
             privacy_acked=store.privacy_acked(key.tenant_id),

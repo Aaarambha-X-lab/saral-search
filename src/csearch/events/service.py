@@ -85,8 +85,8 @@ class EventService:
             return False
         if not raw_subject:
             # No identifier means nothing to pseudonymise. Recording it under a
-            # placeholder would create a fake shared subject that no DSAR could
-            # ever untangle.
+            # synthetic shared key would create a fake shared subject that no DSAR
+            # could ever untangle.
             return False
 
         event = Event(

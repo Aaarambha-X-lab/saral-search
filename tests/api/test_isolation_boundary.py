@@ -23,8 +23,12 @@ pytestmark = pytest.mark.live
 # with any credential -- or none -- reveals nothing about a tenant.
 NO_TENANT_DATA = {
     ("GET", "/"),  # the search console: static HTML, no data
+    ("GET", "/manifest.webmanifest"),  # PWA manifest: static JSON, no data
+    ("GET", "/favicon.ico"),  # static favicon, no data
     ("GET", "/inspector"),  # ditto
     ("GET", "/health"),  # table names and dependency status, no tenant content
+    ("GET", "/health/live"),  # process liveness probe, no tenant content
+    ("GET", "/health/ready"),  # readiness probe, no tenant content
     ("GET", "/docs"),
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/redoc"),

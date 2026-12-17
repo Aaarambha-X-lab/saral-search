@@ -1,7 +1,10 @@
 import json
+import logging
 
 from csearch.enrich.qa_reader import ExtractiveQAReader
 from csearch.model.context import QueryContext
+
+_log = logging.getLogger(__name__)
 
 # Known page regions, in render order.
 _ZONE_ORDER = ("top", "above_results", "sidebar", "below_results", "bottom")
@@ -104,8 +107,12 @@ class PresentStage:
                             d = json.loads(raw_display)
                             if isinstance(d, dict) and "title" in d:
                                 text_candidates.append(str(d["title"]))
-                        except Exception:
-                            pass
+                        except (ValueError, TypeError) as exc:
+                            _log.warning(
+                                "present.smart_snippet_display_parse_failed doc_id=%s err=%s",
+                                top_hit.doc_id,
+                                exc,
+                            )
             combined_text = ". ".join(text_candidates)
             snippet = self._qa.extract_snippet(query, top_hit.doc_id, combined_text)
             if snippet:

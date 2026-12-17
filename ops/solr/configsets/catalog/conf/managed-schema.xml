@@ -83,6 +83,7 @@
   <copyField source="mpn"        dest="identifiers"/>
   <copyField source="gtin"       dest="identifiers"/>
   <copyField source="upc"        dest="identifiers"/>
+  <copyField source="legacy_id"  dest="identifiers"/>
 
   <field name="entitlement_tokens" type="string" indexed="true" stored="true" multiValued="true"/>
   <field name="effective_from" type="pdate" indexed="true" stored="true"/>

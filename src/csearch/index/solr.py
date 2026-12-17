@@ -387,7 +387,8 @@ class SolrAdapter:
             # function; if(query(...),factor,1) leaves non-matching documents
             # untouched instead of zeroing them.
             params["boost"] = " ".join(
-                f'if(query({{!v="{"id" if b.field == "doc_id" else b.field}:{b.value}"}}),{b.factor},1)'
+                f'if(query({{!v="{("id" if b.field == "doc_id" else b.field)}:{b.value}"}}),'
+                f"{b.factor},1)"
                 for b in plan.boosts
             )
 

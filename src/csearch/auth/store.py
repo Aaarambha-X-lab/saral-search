@@ -1,6 +1,8 @@
+import logging
 from datetime import datetime
 
 from sqlalchemy import Engine, select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from csearch.audit.log import NullAuditLog, record_change
 from csearch.audit.log import now as _now
@@ -110,5 +112,7 @@ class PostgresApiKeyStore:
         try:
             with self._engine.begin() as conn:
                 conn.execute(stmt)
-        except Exception:  # pragma: no cover -- exercised by database failure
-            pass
+        except SQLAlchemyError as exc:  # pragma: no cover -- exercised by database failure
+            logging.getLogger(__name__).warning(
+                "api_key.touch_failed key_id=%s err=%s", key_id, exc
+            )

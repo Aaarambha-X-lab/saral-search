@@ -1,0 +1,191 @@
+@import 'tailwindcss';
+
+@import './additional-styles/utility-patterns.css' layer(components);
+@import './additional-styles/theme.css';
+
+@plugin "@tailwindcss/forms" {
+  strategy: base;
+}
+
+@theme {
+  --font-inter: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-nacelle: var(--font-nacelle), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-instrument), Georgia, serif;
+
+  /* Knob 1: Anvi Brass & Warm Charcoal Token Swap on cruip-open-dark */
+  --color-indigo-50: #fffbeb;
+  --color-indigo-100: #fef3c7;
+  --color-indigo-200: #fde68a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #f59e0b;
+  --color-indigo-600: #d97706;
+  --color-indigo-700: #b45309;
+  --color-indigo-800: #92400e;
+  --color-indigo-900: #78350f;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5715;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.45;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.35;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 3.35rem;
+  --text-5xl--line-height: 1.05;
+
+  --animate-shine: shine 5s ease-in-out 500ms infinite;
+  --animate-gradient: gradient 6s linear infinite;
+
+  @keyframes shine {
+    0% { top: 0; transform: scaleY(5); opacity: 0; }
+    10% { opacity: 0.8; }
+    20% { top: 100%; transform: scaleY(10); opacity: 0; }
+    100% { top: 100%; transform: scaleY(1); opacity: 0; }
+  }
+  @keyframes gradient {
+    to { background-position: 200% center; }
+  }
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --anvi-bg: #090a0f;
+  --anvi-surface: #0f1118;
+  --anvi-sunk: #151822;
+  --anvi-border: #232738;
+  --anvi-border-strong: #333a52;
+  --anvi-ink: #f8fafc;
+  --anvi-ink-2: #cbd5e1;
+  --anvi-ink-3: #94a3b8;
+  --anvi-accent: #f59e0b;
+  --anvi-accent-soft: rgba(245, 158, 11, 0.14);
+  --anvi-hit: #10b981;
+  --anvi-hit-soft: rgba(16, 185, 129, 0.14);
+  --anvi-err: #ef4444;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --anvi-bg: #faf7f0;
+  --anvi-surface: #ffffff;
+  --anvi-sunk: #f3efe4;
+  --anvi-border: #e2dac9;
+  --anvi-border-strong: #cfc5b0;
+  --anvi-ink: #1c1a17;
+  --anvi-ink-2: #4a463f;
+  --anvi-ink-3: #6b655a;
+  --anvi-accent: #b45309;
+  --anvi-accent-soft: rgba(180, 83, 9, 0.1);
+  --anvi-hit: #0a7f5f;
+  --anvi-hit-soft: rgba(10, 127, 95, 0.1);
+  --anvi-err: #b3261e;
+}
+
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--anvi-border, currentColor);
+  }
+  body {
+    background-color: var(--anvi-bg);
+    color: var(--anvi-ink);
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+}
+
+/* Knob 11: Mobile PWA App Shell + Swipeable Off-Canvas Drawer */
+.pwa-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  min-height: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--anvi-surface);
+  border-top: 1px solid var(--anvi-border);
+}
+
+@media (min-width: 768px) {
+  .pwa-bottom-nav {
+    display: none;
+  }
+}
+
+.Drawer {
+  --drawer-width: min(20em, 82dvw);
+  --drawer-backdrop: 0;
+  width: auto;
+  height: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+}
+
+.Drawer::backdrop {
+  background: #000;
+  opacity: 0.55;
+}
+
+.Drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.Drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+}
+
+.Drawer-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100svh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--anvi-surface);
+  color: var(--anvi-ink);
+  border-right: 1px solid var(--anvi-border);
+  overflow-y: auto;
+  scroll-snap-align: start;
+}
+
+[popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

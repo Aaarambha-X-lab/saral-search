@@ -36,17 +36,38 @@ WRITERS = {"mapping.py", "reference_document.py"}
 # Reachable through /search and /mcp filters, and deliberately not used by the
 # system itself. A client decides whether it wants them; we do not.
 CLIENT_ONLY = {
+    "accessories": "relationship graph ids exposed for storefront cross-sell "
+                   "filters and PDP widgets",
     "badges": "merchandising labels a storefront renders and filters on",
+    "bundle_components": "component sku ids exposed for storefront bundle "
+                         "availability filters and Lane C dependencies",
     "channel": "scope a client narrows by; the server filters tenant and site",
+    "channel_visibility": "client-supplied channel filter gate projected from "
+                          "eligibility.channel_visibility",
+    "children": "variant child sku ids exposed for storefront parent-variant "
+                "filters and PDP resolution",
+    "country_of_origin_s": "compliance/origin attribute exposed for B2B and "
+                           "tariff-aware storefront filters",
+    "lead_time_days_i": "fulfilment SLA days exposed for storefront delivery "
+                        "window range filters",
+    "locations_in_stock": "store ids with positive stock exposed for BOPIS / "
+                          "Click-and-Collect storefront filters",
+    "manufacturer_exact": "OEM manufacturer facet/filter distinct from retail "
+                          "brand_exact on industrial catalogues",
+    "manufacturer_text": "OEM manufacturer lexical field available to tenant "
+                         "AttributePolicy.search_fields overrides",
     "market": "the market a storefront narrows by, like channel; the server "
               "scopes tenant and site and has no opinion about market",
-    # `currency` GRADUATED off this list on 2026-08-16 and the guard is what
-    # noticed. It was "a storefront filters by it", which was true and also
-    # meant nothing on the server ever read it -- so the agent surface handed
-    # out bare numbers and an agent compared 60 EUR against 60 USD. It is now
-    # read by `capability/tools.py`, so it is no longer client-only.
+    "parent_id": "variant parent group id exposed for storefront variant "
+                 "collapse and family queries",
     "rating_bayes_f": "made filterable by the field audit so a client can ask "
                       "for 4+ stars; the server has no opinion about ratings",
+    "replaced_by": "superseding sku id exposed for discontinued-part storefront "
+                   "lookup and aftermarket routing",
+    "state_restrictions": "jurisdiction restriction codes exposed for regional "
+                          "checkout/storefront exclusion filters",
+    "substitutes": "equivalent sku ids exposed for out-of-stock substitute "
+                   "filters on industrial storefronts",
 }
 
 # Indexed, and read by nothing, on purpose. Each needs a reason.
@@ -65,6 +86,7 @@ CLIENT_ONLY = {
 # copyField source stops being populated, which is the failure this entry would
 # otherwise hide.
 COPYFIELD_SOURCES = {
+    "legacy_id": "copied into `identifiers`, so pre-migration Endeca ids remain searchable",
     "mpn": "copied into `identifiers`, which identifier search queries",
     "upc": "copied into `identifiers`, which identifier search queries",
 }

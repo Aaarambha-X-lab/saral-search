@@ -163,3 +163,8 @@ WAGTAILSEARCH_BACKENDS = {"default": {"BACKEND": "wagtail.search.backends.databa
 WAGTAILDOCS_EXTENSIONS = ["csv", "pdf", "txt", "xlsx"]
 
 LOGIN_URL = "wagtailadmin_login"
+
+
+def bootstrap_settings_module() -> None:
+    """Register csearch.workbench.settings as DJANGO_SETTINGS_MODULE when unset."""
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "csearch.workbench.settings")

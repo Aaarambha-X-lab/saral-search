@@ -86,3 +86,11 @@ class Settings:
     semantic: bool = field(
         default_factory=lambda: os.environ.get("CSEARCH_SEMANTIC", "1") != "0"
     )
+    capabilities: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_CAPABILITIES")
+    )
+
+
+def ensure_django_settings_env() -> None:
+    """Ensure DJANGO_SETTINGS_MODULE points to the workbench settings."""
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "csearch.workbench.settings")

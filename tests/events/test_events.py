@@ -182,8 +182,13 @@ def test_retention_purge_deletes_old_events(store, svc):
         subject_id=pseudonymise("user-42", "acme", PEPPER),
         event_type=EventType.SEARCH, at=datetime.now(UTC) - timedelta(days=400),
     )
+    fresh = Event(
+        tenant_id="acme", site_id="US",
+        subject_id=pseudonymise("user-42", "acme", PEPPER),
+        event_type=EventType.SEARCH, at=datetime.now(UTC),
+    )
     store.record(old)
-    _capture(svc)
+    store.record(fresh)
     assert store.purge_older_than(days=90) == 1
 
 

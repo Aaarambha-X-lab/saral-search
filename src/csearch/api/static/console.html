@@ -923,7 +923,7 @@ footer{
           <span>Enterprise In-VPC Search Platform · Sub-50ms Hybrid Inference</span>
         </div>
         <h1 class="hero-h1">The In-VPC Search Engine for <em>Mission-Critical</em> Catalogs</h1>
-        <p class="hero-p">Dual-core lexical BM25 precision meets dense vector k-NN semantics, fused with Reciprocal Rank Fusion. Zero data leaves your VPC. Built on SolrCloud 9, ONNX Runtime, and PostgreSQL.</p>
+        <p class="hero-p">Dual-core lexical BM25 precision meets dense vector k-NN semantics, fused with Reciprocal Rank Fusion. Zero data leaves your VPC. Built on SolrCloud 10, ONNX Runtime, and PostgreSQL.</p>
         <div class="hero-cta-row">
           <button type="button" class="cta-primary" id="hero-btn-demo">⚡ Launch Interactive Demo →</button>
           <button type="button" class="cta-secondary" id="hero-btn-arch">🏗️ Architecture Specs →</button>
@@ -1018,9 +1018,9 @@ footer{
               <span class="p-num">PILLAR 01</span>
             </div>
             <div class="p-title">Hybrid Dual-Core Retrieval (BM25 + Dense k-NN)</div>
-            <div class="p-text">SolrCloud 9 Lucene EDisMax precision handles SKU exact matches, part numbers, and phrase boosts, while embedded ONNX dense vector k-NN catches natural language intent. Merged at runtime using mathematical Reciprocal Rank Fusion (RRF).</div>
+            <div class="p-text">SolrCloud 10 Lucene EDisMax precision handles SKU exact matches, part numbers, and phrase boosts, while embedded ONNX dense vector k-NN catches natural language intent. Merged at runtime using mathematical Reciprocal Rank Fusion (RRF).</div>
             <div class="p-chips">
-              <span class="p-badge">SolrCloud 9</span>
+              <span class="p-badge">SolrCloud 10</span>
               <span class="p-badge">EDisMax BM25</span>
               <span class="p-badge">ONNX CPU (384-d)</span>
               <span class="p-badge">RRF (k=60)</span>
@@ -2706,7 +2706,7 @@ async function run(){
   renderHits(rows);
   renderZones(d.layout);
   diagPanel(currentDiagData, elapsed);
-  updatePipelineStrip(currentDiagData, elapsed, d.total);
+  updatePipelineFlow(d, currentDiagData, elapsed, q);
 
   // Update Toolbar Header
   if(countDisplay){
@@ -2798,7 +2798,7 @@ function renderFlowInspector(stage){
         ${stage.techStack.map(t => `<span class="fi-chip" style="color:var(--amber)">${t}</span>`).join("")}
       </div>
     </div>
-  `;
+  `);
 }
 
 document.querySelectorAll(".flow-stage-btn").forEach(btn => {
@@ -2835,7 +2835,7 @@ function renderLaneInspector(laneId){
     <div class="lane-flow-list">
       ${lane.flowSteps.map(step => `<div class="lane-flow-item">${step}</div>`).join("")}
     </div>
-  `;
+  `);
 }
 
 document.querySelectorAll(".lane-select-card").forEach(card => {
@@ -2881,7 +2881,7 @@ function renderWorkbenchScreen(screenId){
         <div style="font-size:12px;line-height:1.55;color:var(--ink-2)">${screen.endecaParity}</div>
       </div>
     </div>
-  `;
+  `);
 }
 
 document.querySelectorAll(".wb-tab-btn").forEach(btn => {

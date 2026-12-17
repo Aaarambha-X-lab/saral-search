@@ -1,6 +1,6 @@
-import os
+from csearch.workbench.settings import bootstrap_settings_module
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "csearch.workbench.settings")
+bootstrap_settings_module()
 
 from django.core.asgi import get_asgi_application  # noqa: E402
 
