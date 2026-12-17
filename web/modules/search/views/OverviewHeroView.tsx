@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import Spotlight from "@/components/spotlight";
-import { DEMO_SHOWCASE_QUERIES } from "@/modules/search/models/architecture.data";
+import { EditorialPhotoFigure } from "@/modules/search/views/EditorialPhotoFigure";
+import { OverviewChaptersView } from "@/modules/search/views/OverviewChaptersView";
+import { OverviewStoriesSectionView } from "@/modules/search/views/OverviewStoriesSectionView";
 
 export interface OverviewHeroViewProps {
   readonly onLaunchQuery: (query: string) => void;
@@ -10,211 +11,153 @@ export interface OverviewHeroViewProps {
   readonly onOpenArchitecture: () => void;
 }
 
-const KPI_CARDS = [
-  {
-    value: "Solr 10",
-    label: "Hybrid BM25 + 384-d HNSW",
-    sub: "EDisMax lexical precision fused with local ONNX e5-small via RRF (k=60).",
-  },
-  {
-    value: "+0.035",
-    label: "Measured ESCI nDCG@10 Gain",
-    sub: "0.527 lexical → 0.537 RRF → 0.569 with MiniLM-L6 cross-encoder.",
-  },
-  {
-    value: "0%",
-    label: "External Data Exfiltration",
-    sub: "100% air-gapped in-VPC runtime, self-hosted fonts, zero third-party AI calls.",
-  },
-  {
-    value: "11 Stages",
-    label: "Capability-Resolved Pipeline",
-    sub: "Per-tenant skeleton with atomic Postgres source-of-truth & blue/green reindex.",
-  },
-] as const;
-
-const PILLARS = [
-  {
-    num: "PILLAR 01",
-    title: "Endeca Migration Parity + Measured RRF",
-    body: "Drop-in match modes (all_partial default), sort stacks, guided navigation, DNE, and dedicated identifier lookup without regressing multi-word queries.",
-    tags: ["Apache Solr 10", "EDisMax", "RRF k=60", "SKU copyField"],
-  },
-  {
-    num: "PILLAR 02",
-    title: "Cross-Lingual Semantic & Neural Reranking",
-    body: "Spanish or regional queries match English SKUs via 384-d multilingual-e5-small ONNX vectors (158 docs/s on CPU), topped by opt-in MiniLM-L6 reranking.",
-    tags: ["ONNX Runtime CPU", "Cross-Lingual", "Pin-Safe Rerank", "Smart Snippets"],
-  },
-  {
-    num: "PILLAR 03",
-    title: "Explainable Wagtail Merchandiser Workbench",
-    body: "Mounted in the same FastAPI process at /workbench/: inspect why a page trigger won, author Lego cartridges, pin SKUs, and audit every write atomically.",
-    tags: ["Wagtail Shell", "Depth-Before-Breadth", "Atomic Audit Trail", "A/B Router"],
-  },
-  {
-    num: "PILLAR 04",
-    title: "Postgres Source of Truth & Crypto-Shredding",
-    body: "Solr is a disposable projection rebuilt via verify-before-swap aliases. Behavioral signals stay in partitioned Postgres tables with GDPR/DPDP ledger erasure.",
-    tags: ["PostgreSQL 17", "Blue/Green Swap", "GDPR Erasure", "Bearer Tenancy"],
-  },
-] as const;
-
 export function OverviewHeroView({
   onLaunchQuery,
   onOpenConsole,
   onOpenArchitecture,
 }: OverviewHeroViewProps) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-16">
-      <section className="pb-12 text-center md:pb-16">
-        <div className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-indigo-500/35 bg-indigo-500/10 px-4 py-1.5 font-mono text-xs font-medium text-indigo-400">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>ENDECA MIGRATION INSTRUMENT · APACHE SOLR 10 + ONNX</span>
-        </div>
-
-        <h1
-          className="animate-[gradient_6s_linear_infinite] bg-[linear-gradient(to_right,var(--anvi-ink),var(--color-indigo-300),var(--anvi-ink),var(--color-indigo-400),var(--anvi-ink))] bg-[length:200%_auto] bg-clip-text pb-4 font-nacelle font-semibold text-transparent"
-          style={{ fontSize: "clamp(2rem, 1.35rem + 3vw, 3.5rem)", lineHeight: 1.08 }}
+    <div>
+      <section className="relative pt-24 pb-14 md:pt-28 md:pb-20">
+        <div
+          className="pointer-events-none absolute top-0 left-1/2 -z-10 -translate-x-1/2"
+          aria-hidden="true"
         >
-          In-VPC Hybrid Commerce Search That Explains Every Rank
-        </h1>
-
-        <p className="mx-auto mb-8 max-w-3xl text-base leading-relaxed text-[var(--anvi-ink-2)] sm:text-lg">
-          Move off legacy Oracle Endeca with measured nDCG parity, cross-lingual
-          ONNX vector retrieval, extractive Smart Snippets, and an explainable
-          merchandiser workbench — with PostgreSQL as your single source of truth.
-        </p>
-
-        <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={onOpenConsole}
-            className="btn min-h-12 bg-linear-to-t from-indigo-600 to-indigo-500 px-6 font-semibold text-gray-950 shadow-md hover:brightness-110"
-          >
-            ⚡ Launch Live Search Console →
-          </button>
-          <button
-            type="button"
-            onClick={onOpenArchitecture}
-            className="btn min-h-12 border bg-[var(--anvi-surface)] px-6 font-medium text-[var(--anvi-ink)] hover:border-indigo-500/60"
-          >
-            🏗️ Inspect 11-Stage Pipeline →
-          </button>
-          <a
-            href="/workbench/"
-            className="btn min-h-12 border bg-[var(--anvi-surface)] px-6 font-medium text-[var(--anvi-ink)] hover:border-indigo-500/60"
-          >
-            🎛️ Merchandiser Workbench ↗
-          </a>
+          <img
+            src="/images/stripes.svg"
+            width={768}
+            height={432}
+            alt=""
+            className="max-w-none opacity-80"
+          />
         </div>
-      </section>
-
-      <Spotlight className="group mb-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {KPI_CARDS.map((kpi) => (
-          <div
-            key={kpi.label}
-            className="relative overflow-hidden rounded-2xl border bg-[var(--anvi-surface)] p-5 shadow-sm transition hover:border-indigo-500/50"
-          >
-            <div className="font-serif text-3xl font-normal text-indigo-400">
-              {kpi.value}
-            </div>
-            <div className="mt-2 text-sm font-semibold text-[var(--anvi-ink)]">
-              {kpi.label}
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--anvi-ink-3)]">
-              {kpi.sub}
-            </p>
-          </div>
-        ))}
-      </Spotlight>
-
-      <section className="mb-14 rounded-2xl border bg-[var(--anvi-surface)] p-5 shadow-sm sm:p-8">
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-400">
-              Live ESCI 4,998-Product Corpus
-            </div>
-            <h2 className="mt-1 font-nacelle text-2xl font-semibold">
-              Test Real Hybrid, Cross-Lingual &amp; SKU Queries
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenConsole}
-            className="btn-sm min-h-11 rounded-lg bg-indigo-500 px-4 font-semibold text-gray-950"
-          >
-            Open Full Console →
-          </button>
+        <div
+          className="pointer-events-none absolute -top-24 left-1/2 -z-10 ml-96 -translate-x-1/2"
+          aria-hidden="true"
+        >
+          <div className="anvi-ambient-orb h-72 w-72 rounded-full" />
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {DEMO_SHOWCASE_QUERIES.map((item) => (
-            <button
-              key={item.query}
-              type="button"
-              onClick={() => onLaunchQuery(item.query)}
-              className="flex min-h-28 flex-col justify-between rounded-xl border bg-[var(--anvi-sunk)] p-4 text-left transition hover:-translate-y-0.5 hover:border-indigo-500/60"
-            >
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-indigo-400">
-                    {item.badge}
-                  </span>
-                  <span className="font-mono text-xs opacity-60">Run →</span>
-                </div>
-                <div className="font-mono text-sm font-semibold text-[var(--anvi-ink)]">
-                  &ldquo;{item.query}&rdquo;
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--anvi-ink-3)]">
-                  {item.desc}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-8 text-center">
-          <div className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-400">
-            Verified Engineering Architecture
-          </div>
-          <h2 className="mt-1 font-nacelle text-2xl font-semibold sm:text-3xl">
-            Four Sovereign Pillars of Anvi Search
-          </h2>
-        </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          {PILLARS.map((p) => (
-            <div
-              key={p.num}
-              className="flex flex-col justify-between rounded-2xl border bg-[var(--anvi-surface)] p-6"
-            >
-              <div>
-                <div className="font-mono text-xs font-semibold text-indigo-400">
-                  {p.num}
-                </div>
-                <h3 className="mt-1.5 font-nacelle text-lg font-semibold">
-                  {p.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--anvi-ink-2)]">
-                  {p.body}
-                </p>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {p.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-md border bg-[var(--anvi-sunk)] px-2.5 py-1 font-mono text-xs text-[var(--anvi-ink-3)]"
-                  >
-                    {tag}
-                  </span>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mx-auto max-w-4xl pb-9 text-center md:pb-11">
+            <div className="anvi-hairline-y mb-4 flex flex-wrap items-center justify-center gap-3 py-2">
+              <div className="flex -space-x-2.5">
+                {["01", "02", "03", "04", "05", "06"].map((num) => (
+                  <img
+                    key={num}
+                    src={`/images/avatar-${num}.jpg`}
+                    width={28}
+                    height={28}
+                    alt=""
+                    className="box-content h-7 w-7 rounded-full border-2 border-canvas object-cover"
+                  />
                 ))}
               </div>
+              <span className="text-xs font-medium text-ink-secondary sm:text-sm">
+                Built for Enterprise Retail CTOs, Search Architects &amp;
+                Merchandising Teams
+              </span>
             </div>
-          ))}
+
+            <h1 className="anvi-hero-h1 anvi-hairline-y mb-4 py-3">
+              Move off legacy Endeca. Run explainable commerce search inside
+              your own VPC.
+            </h1>
+
+            <p className="anvi-lead mx-auto mb-6 max-w-2xl">
+              Rented search clouds leak shopper intent and charge per query;
+              legacy Endeca traps teams in brittle keyword rules. Anvi pairs
+              Apache Solr 10 hybrid vector retrieval with a self-explaining
+              merchandiser workbench — backed by PostgreSQL 17 as your single
+              source of truth.
+            </p>
+
+            <div className="anvi-hairline-y flex flex-col items-center justify-center gap-3 py-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={onOpenConsole}
+                className="anvi-btn-primary min-h-12 w-full cursor-pointer px-6 py-3 sm:w-auto"
+              >
+                <span>Explore Live Search Showroom</span>
+                <span>→</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenArchitecture}
+                className="anvi-btn-secondary min-h-12 w-full cursor-pointer px-6 py-3 sm:w-auto"
+              >
+                <span>Inspect 11-Stage Architecture</span>
+              </button>
+              <a
+                href="/workbench/"
+                className="anvi-btn-secondary min-h-12 w-full px-5 py-3 sm:w-auto"
+              >
+                <span>Merchandiser Workbench ↗</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="mx-auto max-w-5xl">
+            <div className="anvi-crosshair-frame">
+              <EditorialPhotoFigure
+                slug="hero-commerce-studio"
+                alt="Retail merchandising director and principal search engineer reviewing a live commerce storefront and fabric swatches at a sunlit walnut table"
+                width={1280}
+                height={720}
+                priority={true}
+                aspectClass="aspect-[16/9]"
+                sizes="(max-width: 1024px) 100vw, 1024px"
+                caption="Anvi Commerce Search Studio — Merchandising and platform teams validating hybrid BM25 + 384-d vector rankings, campaign pins, and seasonal facet rules against the live 4,998-product ESCI catalog."
+              />
+            </div>
+
+            <div className="anvi-surface-card mt-10 grid grid-cols-2 gap-4 p-5 tabular-nums md:grid-cols-4">
+              <div>
+                <div className="font-display text-2xl font-bold text-ink">
+                  +0.035 nDCG
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Measured ESCI Gain (0.527 → 0.569)
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold text-ink">
+                  100% In-VPC
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Zero External API or Font Egress
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold text-ink">
+                  11 Stages
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Explainable Per-Query Waterfall
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold text-ink">
+                  PG17 → Solr 10
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Blue/Green Verify-Before-Swap
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
+
+      <OverviewStoriesSectionView
+        onLaunchQuery={onLaunchQuery}
+        onOpenArchitecture={onOpenArchitecture}
+      />
+
+      <OverviewChaptersView
+        onLaunchQuery={onLaunchQuery}
+        onOpenConsole={onOpenConsole}
+      />
     </div>
   );
 }

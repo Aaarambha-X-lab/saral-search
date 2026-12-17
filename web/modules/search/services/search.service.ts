@@ -165,3 +165,37 @@ export function formatProductPrice(hit: SearchProductHitDto): string | null {
     return `$${hit.price.toFixed(2)}`;
   }
 }
+
+export function resolveCatalogPreviewImage(
+  hit: SearchProductHitDto,
+  index = 0,
+): { readonly webp: string; readonly jpg: string } {
+  if (hit.image) {
+    return { webp: hit.image, jpg: hit.image };
+  }
+  const hay = `${hit.title ?? ""} ${hit.brand ?? ""}`.toLowerCase();
+  let slug = "prod-home-appliance";
+  if (/exhaust|bath|whisper|vent/.test(hay)) {
+    slug = "prod-bath-vent";
+  } else if (/fan|ventilador|air|blade/.test(hay)) {
+    slug = "prod-ceiling-fan";
+  } else if (/drill|dewalt|makita|saw|tool|impact|driver/.test(hay)) {
+    slug = "prod-power-drill";
+  } else if (/lamp|light|chandelier|pendant|bulb|sconce/.test(hay)) {
+    slug = "prod-pendant-lamp";
+  } else if (/headphone|speaker|audio|earbud|sound|mic/.test(hay)) {
+    slug = "prod-smart-audio";
+  } else {
+    const rotation = [
+      "prod-home-appliance",
+      "prod-pendant-lamp",
+      "prod-smart-audio",
+      "prod-ceiling-fan",
+    ] as const;
+    slug = rotation[index % rotation.length];
+  }
+  return {
+    webp: `/images/catalog/${slug}.webp`,
+    jpg: `/images/catalog/${slug}.jpg`,
+  };
+}

@@ -14,16 +14,43 @@ export interface SearchToolbarViewProps {
   readonly search: ReturnType<typeof useAnviSearch>;
   readonly mobileFacetsOpen: boolean;
   readonly onToggleMobileFacets: () => void;
+  readonly xrayOpen: boolean;
+  readonly onToggleXray: () => void;
 }
 
 export function SearchToolbarView({
   search,
   mobileFacetsOpen,
   onToggleMobileFacets,
+  xrayOpen,
+  onToggleXray,
 }: SearchToolbarViewProps) {
   return (
-    <section className="border-b bg-[var(--anvi-surface)] px-4 py-4 sm:px-6">
-      <div className="mx-auto max-w-7xl space-y-3">
+    <section className="border-b border-line bg-surface pt-24 pb-5 md:pt-28">
+      <div className="mx-auto max-w-7xl space-y-4 px-4 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="anvi-eyebrow">
+              Live Commerce Showroom · 4,998-Product ESCI Catalog
+            </div>
+            <h1 className="mt-0.5 text-2xl sm:text-3xl">
+              Search, filter, and inspect every rank in real time
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleXray}
+            className={`min-h-10 cursor-pointer rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              xrayOpen
+                ? "anvi-badge-accent"
+                : "border-line-strong bg-canvas text-ink-secondary hover:bg-elevated"
+            }`}
+          >
+            {xrayOpen ? "● Rank X-Ray On" : "○ Inspect Rank X-Ray"}
+          </button>
+        </div>
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -32,18 +59,18 @@ export function SearchToolbarView({
           }}
           className="relative flex flex-col gap-2.5 sm:flex-row"
         >
-            <div className="relative flex-1">
-              <input
-                id="q"
-                type="search"
-                value={search.query}
-                onChange={(e) => search.requestSuggestions(e.target.value)}
-                placeholder="Search products, Spanish queries, or exact SKUs (e.g. B07DK4XR2J)..."
-                aria-label="Search catalog"
-                className="min-h-12 w-full rounded-xl border bg-[var(--anvi-bg)] px-4 text-base font-medium focus:border-indigo-500 focus:outline-none"
-              />
+          <div className="relative flex-1">
+            <input
+              id="q"
+              type="search"
+              value={search.query}
+              onChange={(e) => search.requestSuggestions(e.target.value)}
+              placeholder="Search products, Spanish queries, or exact SKUs (e.g. B07DK4XR2J)..."
+              aria-label="Search catalog"
+              className="anvi-input min-h-12 w-full px-4 font-medium"
+            />
             {search.suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-xl border bg-[var(--anvi-surface)] p-1.5 shadow-2xl">
+              <div className="anvi-surface-card absolute top-full right-0 left-0 z-40 mt-1.5 p-1.5">
                 {search.suggestions.map((item) => (
                   <button
                     key={`${item.text}-${item.doc_id}`}
@@ -54,11 +81,11 @@ export function SearchToolbarView({
                       search.setPage(0);
                       void search.executeSearch(item.text, 0);
                     }}
-                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-indigo-500/15"
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-left text-sm text-ink hover:bg-elevated"
                   >
                     <span className="truncate">{item.text}</span>
                     {item.doc_id && (
-                      <span className="ml-2 shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs opacity-70">
+                      <span className="ml-2 shrink-0 rounded border border-line bg-canvas px-1.5 py-0.5 anvi-mono text-ink-muted">
                         {item.doc_id.split("!").pop()}
                       </span>
                     )}
@@ -70,41 +97,46 @@ export function SearchToolbarView({
           <button
             id="go"
             type="submit"
-            className="min-h-12 rounded-xl bg-indigo-500 px-7 font-nacelle text-sm font-semibold uppercase tracking-wider text-gray-950 shadow-sm hover:brightness-110"
+            className="anvi-btn-primary min-h-12 cursor-pointer px-7"
           >
-            Search
+            Search Catalog
           </button>
         </form>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-mono text-xs font-semibold uppercase text-indigo-400">
-            Prompts:
-          </span>
-          {DEMO_SHOWCASE_QUERIES.map((p) => (
-            <button
-              key={p.query}
-              type="button"
-              onClick={() => {
-                search.setQuery(p.query);
-                search.setPage(0);
-                void search.executeSearch(p.query, 0);
-              }}
-              className="min-h-9 rounded-lg border bg-[var(--anvi-sunk)] px-3 text-xs font-medium transition hover:border-indigo-500"
-            >
-              {p.query}
-            </button>
-          ))}
+          <span className="anvi-eyebrow mr-1">Try:</span>
+          {DEMO_SHOWCASE_QUERIES.map((p) => {
+            const active = search.query.trim() === p.query;
+            return (
+              <button
+                key={p.query}
+                type="button"
+                onClick={() => {
+                  search.setQuery(p.query);
+                  search.setPage(0);
+                  void search.executeSearch(p.query, 0);
+                }}
+                className={`min-h-8 cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? "anvi-badge-accent font-semibold"
+                    : "border-line-strong bg-canvas text-ink-secondary hover:bg-elevated hover:text-ink"
+                }`}
+              >
+                {p.query}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-          <label className="flex items-center gap-1.5 font-mono">
-            <span className="opacity-70">MATCH</span>
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-3 text-xs">
+          <label className="flex items-center gap-1.5 anvi-mono text-ink-muted">
+            <span>MATCH</span>
             <select
               value={search.matchMode}
               onChange={(e) =>
                 search.setMatchMode(e.target.value as SearchMatchModeType)
               }
-              className="min-h-10 rounded-lg border bg-[var(--anvi-sunk)] px-2.5 py-1 font-mono text-xs"
+              className="min-h-9 rounded-lg border border-line-strong bg-canvas py-1 pr-8 pl-2.5 anvi-mono text-ink"
             >
               <option value={SearchMatchMode.ALL_PARTIAL}>all_partial</option>
               <option value={SearchMatchMode.ALL}>all</option>
@@ -113,18 +145,22 @@ export function SearchToolbarView({
             </select>
           </label>
 
-          <label className="flex items-center gap-1.5 font-mono">
-            <span className="opacity-70">SORT</span>
+          <label className="flex items-center gap-1.5 anvi-mono text-ink-muted">
+            <span>SORT</span>
             <select
               value={search.sort}
               onChange={(e) =>
                 search.setSort(e.target.value as SearchSortOptionType)
               }
-              className="min-h-10 rounded-lg border bg-[var(--anvi-sunk)] px-2.5 py-1 font-mono text-xs"
+              className="min-h-9 rounded-lg border border-line-strong bg-canvas py-1 pr-8 pl-2.5 anvi-mono text-ink"
             >
               <option value={SearchSortOption.RELEVANCE}>RRF Relevance</option>
-              <option value={SearchSortOption.PRICE_ASC}>Price: Low → High</option>
-              <option value={SearchSortOption.PRICE_DESC}>Price: High → Low</option>
+              <option value={SearchSortOption.PRICE_ASC}>
+                Price: Low → High
+              </option>
+              <option value={SearchSortOption.PRICE_DESC}>
+                Price: High → Low
+              </option>
               <option value={SearchSortOption.TITLE_ASC}>Title: A → Z</option>
             </select>
           </label>
@@ -132,10 +168,10 @@ export function SearchToolbarView({
           <button
             type="button"
             onClick={() => search.setSemantic((v) => !v)}
-            className={`min-h-10 rounded-lg border px-3 font-mono text-xs font-medium ${
+            className={`min-h-9 cursor-pointer rounded-lg border px-3 anvi-mono font-medium transition-colors ${
               search.semantic
-                ? "border-indigo-500/60 bg-indigo-500/15 text-indigo-400"
-                : "bg-[var(--anvi-sunk)] opacity-75"
+                ? "anvi-badge-accent"
+                : "border-line bg-canvas text-ink-muted"
             }`}
           >
             384-d Vector: {search.semantic ? "ON" : "OFF"}
@@ -144,10 +180,10 @@ export function SearchToolbarView({
           <button
             type="button"
             onClick={() => search.setRerank((v) => !v)}
-            className={`min-h-10 rounded-lg border px-3 font-mono text-xs font-medium ${
+            className={`min-h-9 cursor-pointer rounded-lg border px-3 anvi-mono font-medium transition-colors ${
               search.rerank
-                ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-400"
-                : "bg-[var(--anvi-sunk)] opacity-75"
+                ? "anvi-badge-hit"
+                : "border-line bg-canvas text-ink-muted"
             }`}
           >
             MiniLM Rerank: {search.rerank ? "ON" : "OFF"}
@@ -156,9 +192,9 @@ export function SearchToolbarView({
           <button
             type="button"
             onClick={onToggleMobileFacets}
-            className="ml-auto min-h-10 rounded-lg border bg-[var(--anvi-sunk)] px-3 font-mono text-xs font-semibold lg:hidden"
+            className="anvi-btn-secondary ml-auto min-h-9 px-3 py-1 text-xs lg:hidden"
           >
-            {mobileFacetsOpen ? "Hide Filters" : "Filters & Facets"}
+            {mobileFacetsOpen ? "Hide Filters" : "Filters"}
           </button>
         </div>
       </div>

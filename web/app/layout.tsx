@@ -3,21 +3,32 @@ import "./css/style.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
-const geistSans = localFont({
-  src: [{ path: "../public/fonts/geist-sans.woff2", weight: "100 900", style: "normal" }],
-  variable: "--font-geist",
+const plusJakarta = localFont({
+  src: [
+    {
+      path: "../public/fonts/plus-jakarta-sans.woff2",
+      weight: "500 800",
+      style: "normal",
+    },
+  ],
+  variable: "--font-jakarta",
   display: "swap",
+  adjustFontFallback: "Arial",
+  preload: true,
 });
 
-const nacelle = localFont({
+const dmSans = localFont({
   src: [
-    { path: "../public/fonts/nacelle-regular.woff2", weight: "400", style: "normal" },
-    { path: "../public/fonts/nacelle-italic.woff2", weight: "400", style: "italic" },
-    { path: "../public/fonts/nacelle-semibold.woff2", weight: "600", style: "normal" },
-    { path: "../public/fonts/nacelle-semibolditalic.woff2", weight: "600", style: "italic" },
+    {
+      path: "../public/fonts/dm-sans.woff2",
+      weight: "400 700",
+      style: "normal",
+    },
   ],
-  variable: "--font-nacelle",
+  variable: "--font-dm-sans",
   display: "swap",
+  adjustFontFallback: "Arial",
+  preload: true,
 });
 
 const dmMono = localFont({
@@ -27,21 +38,13 @@ const dmMono = localFont({
   ],
   variable: "--font-dm-mono",
   display: "swap",
-});
-
-const instrumentSerif = localFont({
-  src: [
-    { path: "../public/fonts/instrument-serif-400.woff2", weight: "400", style: "normal" },
-    { path: "../public/fonts/instrument-serif-400-italic.woff2", weight: "400", style: "italic" },
-  ],
-  variable: "--font-instrument",
-  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  title: "Anvi Search · Enterprise In-VPC Solr 10 Hybrid Search Platform",
+  title: "Anvi Search · Enterprise In-VPC Commerce Search & Endeca Migration Platform",
   description:
-    "Endeca migration instrument & cross-lingual semantic commerce search built on Apache Solr 10, PostgreSQL 17, and local ONNX Runtime.",
+    "Human-crafted enterprise commerce search, cross-lingual retrieval, and self-explaining merchandising built on Apache Solr 10, PostgreSQL 17, and local ONNX Runtime.",
   manifest: "/manifest.webmanifest",
 };
 
@@ -49,7 +52,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  colorScheme: "dark light",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({
@@ -58,13 +61,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark">
+    <html
+      lang="en"
+      data-theme="light"
+      className={`${plusJakarta.variable} ${dmSans.variable} ${dmMono.variable}`}
+    >
       <head>
         <meta name="text-scale" content="scale" />
       </head>
-      <body
-        className={`${geistSans.variable} ${nacelle.variable} ${dmMono.variable} ${instrumentSerif.variable} font-inter text-base antialiased`}
-      >
+      <body className="antialiased">
         <div className="flex min-h-dvh flex-col overflow-x-clip">
           {children}
         </div>

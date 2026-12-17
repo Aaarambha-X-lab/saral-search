@@ -50,17 +50,15 @@ export function FacetSidebarView({
   return (
     <aside
       aria-label="Guided Navigation Facets"
-      className="space-y-6 rounded-2xl border bg-[var(--anvi-surface)] p-4"
+      className="anvi-surface-card space-y-6 p-4"
     >
-      <div className="flex items-center justify-between border-b pb-3">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-400">
-          Guided Navigation
-        </span>
+      <div className="flex items-center justify-between border-b border-line pb-3">
+        <span className="anvi-eyebrow">Refine Catalog</span>
         {hasActive && (
           <button
             type="button"
             onClick={onClearAll}
-            className="min-h-8 font-mono text-xs text-red-400 underline"
+            className="min-h-8 cursor-pointer anvi-mono font-semibold text-danger underline"
           >
             Clear All
           </button>
@@ -68,7 +66,7 @@ export function FacetSidebarView({
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--anvi-ink-2)]">
+        <div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink">
           Price Range
         </div>
         <div className="space-y-1">
@@ -80,17 +78,15 @@ export function FacetSidebarView({
               <button
                 key={b.label}
                 type="button"
-                onClick={() =>
-                  onSelectPriceRange(isActive ? null : b.range)
-                }
-                className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 text-left text-xs font-medium transition ${
+                onClick={() => onSelectPriceRange(isActive ? null : b.range)}
+                className={`flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 text-left text-xs font-medium transition-colors ${
                   isActive
-                    ? "border border-indigo-500/50 bg-indigo-500/15 text-indigo-400"
-                    : "hover:bg-[var(--anvi-sunk)]"
+                    ? "anvi-badge-accent font-semibold"
+                    : "text-ink-secondary hover:bg-elevated hover:text-ink"
                 }`}
               >
                 <span>{b.label}</span>
-                <span className="font-mono text-xs">{isActive ? "✓" : ""}</span>
+                <span className="anvi-mono">{isActive ? "✓" : ""}</span>
               </button>
             );
           })}
@@ -98,7 +94,7 @@ export function FacetSidebarView({
       </div>
 
       <div>
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--anvi-ink-2)]">
+        <div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink">
           Brand ({brands.length})
         </div>
         <input
@@ -106,11 +102,11 @@ export function FacetSidebarView({
           value={brandFilter}
           onChange={(e) => setBrandFilter(e.target.value)}
           placeholder="Filter brands..."
-          className="mb-2 min-h-10 w-full rounded-lg border bg-[var(--anvi-sunk)] px-3 text-xs"
+          className="anvi-input mb-2 min-h-9 w-full px-3 py-1.5 text-xs"
         />
         <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
           {displayedBrands.length === 0 && (
-            <div className="py-2 font-mono text-xs text-[var(--anvi-ink-3)]">
+            <div className="py-2 anvi-mono text-ink-muted">
               No brands in current set
             </div>
           )}
@@ -121,14 +117,14 @@ export function FacetSidebarView({
                 key={b.value}
                 type="button"
                 onClick={() => onToggleBrand(b.value)}
-                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs transition ${
+                className={`flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs transition-colors ${
                   selected
-                    ? "border border-indigo-500/50 bg-indigo-500/15 font-semibold text-indigo-400"
-                    : "hover:bg-[var(--anvi-sunk)]"
+                    ? "anvi-badge-accent font-semibold"
+                    : "text-ink-secondary hover:bg-elevated hover:text-ink"
                 }`}
               >
                 <span className="truncate">{b.value}</span>
-                <span className="rounded border bg-[var(--anvi-bg)] px-1.5 py-0.5 font-mono text-xs">
+                <span className="rounded border border-line bg-canvas px-1.5 py-0.5 anvi-mono text-ink-muted">
                   {b.count}
                 </span>
               </button>
@@ -139,7 +135,7 @@ export function FacetSidebarView({
           <button
             type="button"
             onClick={() => setShowAllBrands((v) => !v)}
-            className="mt-2 min-h-9 font-mono text-xs font-semibold text-indigo-400"
+            className="mt-2 min-h-9 cursor-pointer anvi-mono font-semibold text-accent hover:underline"
           >
             {showAllBrands
               ? "Show fewer"
@@ -150,14 +146,14 @@ export function FacetSidebarView({
 
       {colors.length > 0 && (
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--anvi-ink-2)]">
-            Indexed Finish / Color
+          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-ink">
+            Finish &amp; Color
           </div>
           <div className="flex flex-wrap gap-1.5">
             {colors.slice(0, 10).map((c) => (
               <span
                 key={c.value}
-                className="rounded-md border bg-[var(--anvi-sunk)] px-2 py-1 font-mono text-xs"
+                className="rounded-md border border-line bg-elevated px-2 py-1 anvi-mono text-ink-secondary"
               >
                 {c.value} ({c.count})
               </span>

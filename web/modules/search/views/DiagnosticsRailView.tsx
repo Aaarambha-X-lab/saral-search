@@ -19,14 +19,12 @@ export function DiagnosticsRailView({
   return (
     <aside
       aria-label="Live Pipeline Diagnostics"
-      className="space-y-5 rounded-2xl border bg-[var(--anvi-surface)] p-4"
+      className="anvi-surface-card space-y-5 p-4"
     >
-      <div className="border-b pb-3">
-        <div className="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-400">
-          Stage Waterfall
-        </div>
+      <div className="border-b border-line pb-3">
+        <div className="anvi-eyebrow">Rank X-Ray Waterfall</div>
         {queryId && (
-          <div className="mt-1 truncate font-mono text-xs text-[var(--anvi-ink-3)]">
+          <div className="mt-1 truncate anvi-mono text-ink-muted">
             query_id: {queryId.slice(0, 16)}…
           </div>
         )}
@@ -34,7 +32,7 @@ export function DiagnosticsRailView({
 
       <div className="space-y-2.5">
         {stages.length === 0 && (
-          <div className="font-mono text-xs text-[var(--anvi-ink-3)]">
+          <div className="anvi-mono text-ink-muted">
             Execute a query to inspect per-stage timings.
           </div>
         )}
@@ -42,15 +40,13 @@ export function DiagnosticsRailView({
           const pct = Math.min(100, Math.max(4, (st.ms / maxMs) * 100));
           return (
             <div key={st.name}>
-              <div className="mb-1 flex items-center justify-between font-mono text-xs">
+              <div className="mb-1 flex items-center justify-between anvi-mono text-ink">
                 <span>{st.name}</span>
-                <span className="text-[var(--anvi-ink-3)]">
-                  {st.ms.toFixed(2)}ms
-                </span>
+                <span className="text-ink-muted">{st.ms.toFixed(2)}ms</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--anvi-sunk)]">
+              <div className="h-1.5 overflow-hidden rounded-full bg-elevated">
                 <div
-                  className="h-full rounded-full bg-indigo-500"
+                  className="h-full rounded-full bg-accent"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -59,20 +55,18 @@ export function DiagnosticsRailView({
         })}
       </div>
 
-      <div className="border-t pt-4">
-        <div className="mb-2 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--anvi-ink-3)]">
-          Rules Fired
-        </div>
+      <div className="border-t border-line pt-4">
+        <div className="anvi-eyebrow mb-2">Merchandising Rules Fired</div>
         <div className="flex flex-wrap gap-1.5">
           {(diag?.rules_fired ?? []).length === 0 ? (
-            <span className="font-mono text-xs text-[var(--anvi-ink-3)]">
-              none matched
+            <span className="anvi-mono text-ink-muted">
+              none matched (organic RRF order)
             </span>
           ) : (
             diag?.rules_fired.map((r) => (
               <span
                 key={r}
-                className="rounded border border-indigo-500/40 bg-indigo-500/10 px-2 py-0.5 font-mono text-xs text-indigo-400"
+                className="anvi-badge-accent px-2 py-0.5 anvi-mono font-medium"
               >
                 {r}
               </span>
@@ -81,21 +75,19 @@ export function DiagnosticsRailView({
         </div>
       </div>
 
-      <div className="border-t pt-4">
-        <div className="mb-2 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--anvi-ink-3)]">
-          Diagnostic Notes
-        </div>
-        <div className="space-y-1.5 font-mono text-xs">
+      <div className="border-t border-line pt-4">
+        <div className="anvi-eyebrow mb-2">Pipeline Notes</div>
+        <div className="space-y-1.5 anvi-mono">
           {notesEntries.length === 0 && (
-            <div className="text-[var(--anvi-ink-3)]">none</div>
+            <div className="text-ink-muted">none</div>
           )}
           {notesEntries.slice(0, 10).map(([k, v]) => (
             <div
               key={k}
-              className="flex items-start justify-between gap-2 border-b border-dashed pb-1"
+              className="flex items-start justify-between gap-2 border-b border-dashed border-line pb-1"
             >
-              <span className="text-[var(--anvi-ink-3)]">{k}</span>
-              <span className="max-w-36 truncate text-right">
+              <span className="text-ink-muted">{k}</span>
+              <span className="max-w-36 truncate text-right text-ink">
                 {typeof v === "object" ? JSON.stringify(v) : String(v)}
               </span>
             </div>

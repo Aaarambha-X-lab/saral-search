@@ -7,17 +7,32 @@ import {
   AnviTabId,
   type AnviTabIdType,
 } from "@/modules/search/models/search.model";
+import { AnviFooterView } from "@/modules/search/views/AnviFooterView";
 import { ArchitectureSpecView } from "@/modules/search/views/ArchitectureSpecView";
 import { OverviewHeroView } from "@/modules/search/views/OverviewHeroView";
 import { SearchConsoleView } from "@/modules/search/views/SearchConsoleView";
 
+const THEME_STORAGE_KEY = "anvi-optical-theme";
+
 export function AnviPortalView() {
   const search = useAnviSearch();
   const [activeTab, setActiveTab] = useState<AnviTabIdType>(AnviTabId.OVERVIEW);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [healthModalOpen, setHealthModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "dark" || saved === "light") {
+        setTheme(saved);
+        document.documentElement.setAttribute("data-theme", saved);
+      } else {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    } catch {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+
     const applyHash = () => {
       const h = window.location.hash;
       if (h === "#console" || h === "#search" || h === "#demo") {
@@ -46,9 +61,19 @@ export function AnviPortalView() {
   };
 
   const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
+    const next = theme === "light" ? "dark" : "light";
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // storage blocked in private mode
+    }
+  };
+
+  const openHealth = () => {
+    void search.refreshHealth();
+    setHealthModalOpen(true);
   };
 
   return (
@@ -58,10 +83,7 @@ export function AnviPortalView() {
       theme={theme}
       onToggleTheme={toggleTheme}
       health={search.health}
-      onOpenHealthModal={() => {
-        void search.refreshHealth();
-        setHealthModalOpen(true);
-      }}
+      onOpenHealthModal={openHealth}
     >
       {activeTab === AnviTabId.OVERVIEW && (
         <OverviewHeroView
@@ -77,52 +99,54 @@ export function AnviPortalView() {
       )}
 
       <div className={activeTab === AnviTabId.CONSOLE ? "block" : "hidden"}>
-        <SearchConsoleView search={search} isActive={activeTab === AnviTabId.CONSOLE} />
+        <SearchConsoleView
+          search={search}
+          isActive={activeTab === AnviTabId.CONSOLE}
+        />
       </div>
 
-      {activeTab === AnviTabId.ARCHITECTURE && <ArchitectureSpecView />}
+      {activeTab === AnviTabId.ARCHITECTURE && (
+        <ArchitectureSpecView
+          onOpenConsole={() => selectTab(AnviTabId.CONSOLE)}
+        />
+      )}
 
-      <footer className="border-t bg-[var(--anvi-surface)] px-4 py-4 font-mono text-xs text-[var(--anvi-ink-3)] sm:px-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <span>
-            Anvi Search · In-VPC Apache Solr 10 + PostgreSQL 17 + ONNX Runtime
-          </span>
-          <span>
-            Collection: {search.health?.collection || "catalog_live"} · 0%
-            External Egress
-          </span>
-        </div>
-      </footer>
+      <AnviFooterView
+        collectionName={search.health?.collection || "catalog_live"}
+        onSelectTab={selectTab}
+        onOpenHealthModal={openHealth}
+      />
 
       {healthModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-sm"
           onClick={() => setHealthModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border bg-[var(--anvi-surface)] p-5 shadow-2xl"
+            className="anvi-surface-card w-full max-w-md p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between border-b pb-3">
-              <span className="font-nacelle text-lg font-semibold">
+            <div className="mb-3 flex items-center justify-between border-b border-line pb-3">
+              <span className="font-display text-base font-bold text-ink">
                 In-VPC Cluster Health (/health)
               </span>
               <button
                 type="button"
                 onClick={() => setHealthModalOpen(false)}
-                className="min-h-10 min-w-10 rounded-lg border font-mono text-xs"
+                aria-label="Close health modal"
+                className="anvi-btn-secondary min-h-9 min-w-9 px-2.5 anvi-mono"
               >
                 ✕
               </button>
             </div>
             {search.healthError ? (
-              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 font-mono text-xs text-red-400">
+              <div className="anvi-badge-danger p-3 anvi-mono">
                 {search.healthError}
               </div>
             ) : (
-              <pre className="overflow-auto rounded-xl border bg-[var(--anvi-sunk)] p-4 font-mono text-xs leading-relaxed">
+              <pre className="overflow-auto rounded-xl border border-line bg-elevated p-4 anvi-mono leading-relaxed text-ink">
                 {JSON.stringify(search.health, null, 2)}
               </pre>
             )}

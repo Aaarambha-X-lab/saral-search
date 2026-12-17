@@ -20,8 +20,12 @@ export interface SearchConsoleViewProps {
   readonly isActive?: boolean;
 }
 
-export function SearchConsoleView({ search, isActive = true }: SearchConsoleViewProps) {
+export function SearchConsoleView({
+  search,
+  isActive = true,
+}: SearchConsoleViewProps) {
   const [mobileFacetsOpen, setMobileFacetsOpen] = useState<boolean>(false);
+  const [xrayOpen, setXrayOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (isActive && search.status === "IDLE") {
@@ -56,16 +60,26 @@ export function SearchConsoleView({ search, isActive = true }: SearchConsoleView
         search={search}
         mobileFacetsOpen={mobileFacetsOpen}
         onToggleMobileFacets={() => setMobileFacetsOpen((v) => !v)}
+        xrayOpen={xrayOpen}
+        onToggleXray={() => setXrayOpen((v) => !v)}
       />
 
-      <PipelineStripView
-        diag={search.response?.diag ?? null}
-        elapsedMs={search.elapsedMs}
-        totalHits={search.response?.total ?? 0}
-        collectionName={search.health?.collection || "catalog_live"}
-      />
+      {xrayOpen && (
+        <PipelineStripView
+          diag={search.response?.diag ?? null}
+          elapsedMs={search.elapsedMs}
+          totalHits={search.response?.total ?? 0}
+          collectionName={search.health?.collection || "catalog_live"}
+        />
+      )}
 
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_290px]">
+      <div
+        className={`mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 ${
+          xrayOpen
+            ? "lg:grid-cols-[250px_1fr] xl:grid-cols-[250px_1fr_295px]"
+            : "lg:grid-cols-[250px_1fr]"
+        }`}
+      >
         <div className={`${mobileFacetsOpen ? "block" : "hidden"} lg:block`}>
           <FacetSidebarView
             brands={brands}
@@ -89,6 +103,7 @@ export function SearchConsoleView({ search, isActive = true }: SearchConsoleView
           didYouMean={search.response?.did_you_mean ?? null}
           smartSnippet={snippet}
           promoBanners={promos}
+          xrayOpen={xrayOpen}
           onRetry={() => void search.executeSearch()}
           onClearFilters={search.clearAllFilters}
           onApplySuggestion={(sug) => {
@@ -99,12 +114,14 @@ export function SearchConsoleView({ search, isActive = true }: SearchConsoleView
           onPageChange={(next) => search.setPage(next)}
         />
 
-        <div className="hidden xl:block">
-          <DiagnosticsRailView
-            diag={search.response?.diag ?? null}
-            queryId={search.response?.query_id ?? null}
-          />
-        </div>
+        {xrayOpen && (
+          <div>
+            <DiagnosticsRailView
+              diag={search.response?.diag ?? null}
+              queryId={search.response?.query_id ?? null}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

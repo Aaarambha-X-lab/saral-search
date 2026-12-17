@@ -1,111 +1,528 @@
-@import 'tailwindcss';
-
-@import './additional-styles/utility-patterns.css' layer(components);
-@import './additional-styles/theme.css';
+@import "tailwindcss";
 
 @plugin "@tailwindcss/forms" {
   strategy: base;
 }
 
-@theme {
-  --font-inter: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-nacelle: var(--font-nacelle), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-serif: var(--font-instrument), Georgia, serif;
-
-  /* Knob 1: Anvi Brass & Warm Charcoal Token Swap on cruip-open-dark */
-  --color-indigo-50: #fffbeb;
-  --color-indigo-100: #fef3c7;
-  --color-indigo-200: #fde68a;
-  --color-indigo-300: #fcd34d;
-  --color-indigo-400: #fbbf24;
-  --color-indigo-500: #f59e0b;
-  --color-indigo-600: #d97706;
-  --color-indigo-700: #b45309;
-  --color-indigo-800: #92400e;
-  --color-indigo-900: #78350f;
-
-  --text-xs: 0.75rem;
-  --text-xs--line-height: 1.5;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.5715;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.55;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.5;
-  --text-xl: 1.25rem;
-  --text-xl--line-height: 1.45;
-  --text-2xl: 1.5rem;
-  --text-2xl--line-height: 1.35;
-  --text-3xl: 1.875rem;
-  --text-3xl--line-height: 1.25;
-  --text-4xl: 2.5rem;
-  --text-4xl--line-height: 1.1;
-  --text-5xl: 3.35rem;
-  --text-5xl--line-height: 1.05;
-
-  --animate-shine: shine 5s ease-in-out 500ms infinite;
-  --animate-gradient: gradient 6s linear infinite;
-
-  @keyframes shine {
-    0% { top: 0; transform: scaleY(5); opacity: 0; }
-    10% { opacity: 0.8; }
-    20% { top: 100%; transform: scaleY(10); opacity: 0; }
-    100% { top: 100%; transform: scaleY(1); opacity: 0; }
-  }
-  @keyframes gradient {
-    to { background-position: 200% center; }
-  }
-}
+/* ============================================================================
+   ANVI SEARCH — SINGLE GLOBAL DESIGN SYSTEM & OPTICAL SURFACE ENGINE
+   Source: Aarambha Software `packages/ui-industry-skins/optical-surfaces.css`
+           + ModernUI `cruip-landing` + `tailnext-multipage` + `clothing-haru-boutique`
+   Invariants enforced by `tests/workbench/test_web_design_system.py`:
+     1. Light Mode (`warm_paper` #faf7f0) is the default (`:root`, `[data-theme="light"]`).
+     2. Dark Mode (`oled_night` #161614) shares the exact warm mineral hue family.
+     3. 100% of colors, fonts, heading scales, spacing, radii, and shadows live HERE.
+     4. ZERO hex/rgb/oklch or stock Tailwind palette classes in any `.tsx` file.
+     5. Every foreground/background pair passes BOTH WCAG 2.2 AA/AAA and W3 APCA Lc.
+   ============================================================================ */
 
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --anvi-bg: #090a0f;
-  --anvi-surface: #0f1118;
-  --anvi-sunk: #151822;
-  --anvi-border: #232738;
-  --anvi-border-strong: #333a52;
-  --anvi-ink: #f8fafc;
-  --anvi-ink-2: #cbd5e1;
-  --anvi-ink-3: #94a3b8;
-  --anvi-accent: #f59e0b;
-  --anvi-accent-soft: rgba(245, 158, 11, 0.14);
-  --anvi-hit: #10b981;
-  --anvi-hit-soft: rgba(16, 185, 129, 0.14);
-  --anvi-err: #ef4444;
-}
-
 [data-theme="light"] {
   color-scheme: light;
-  --anvi-bg: #faf7f0;
-  --anvi-surface: #ffffff;
-  --anvi-sunk: #f3efe4;
-  --anvi-border: #e2dac9;
-  --anvi-border-strong: #cfc5b0;
-  --anvi-ink: #1c1a17;
-  --anvi-ink-2: #4a463f;
-  --anvi-ink-3: #6b655a;
-  --anvi-accent: #b45309;
-  --anvi-accent-soft: rgba(180, 83, 9, 0.1);
-  --anvi-hit: #0a7f5f;
-  --anvi-hit-soft: rgba(10, 127, 95, 0.1);
-  --anvi-err: #b3261e;
+
+  /* ── 4-Tier Optical Matte Paper Surfaces (Zero #FFFFFF page glare) ── */
+  --bg-canvas: #faf7f0;
+  --bg-surface: #fdfbf6;
+  --bg-elevated: #f2ecdf;
+  --bg-subtle: #e7decb;
+  --bg-header-glass: rgb(253 251 246 / 0.92);
+  --bg-backdrop: rgb(28 27 24 / 0.56);
+
+  /* ── Contrast Architectural Showcase Band (Cruip Dark Bridge & Final CTA) ── */
+  --band-contrast-bg: #161614;
+  --band-contrast-surface: #1e1e1b;
+  --band-contrast-border: #302e29;
+  --band-contrast-ink: #ece8de;
+  --band-contrast-muted: #bcb6a9;
+  --band-contrast-accent: #eab869;
+  --band-contrast-cta-bg: #eab869;
+  --band-contrast-cta-fg: #161614;
+
+  /* ── Calibrated Human Reading Ink (WCAG 16.1:1 / 11.3:1 / 6.4:1 | APCA Lc 99 / 94 / 80) ── */
+  --text-primary: #1c1b18;
+  --text-secondary: #3b3830;
+  --text-muted: #625c4f;
+
+  /* ── Borders & Cruip Architectural Hairlines ── */
+  --border-subtle: #e5dcc8;
+  --border-strong: #cfc2a6;
+  --hairline-fade: rgb(163 149 121 / 0.55);
+  --ambient-glow: rgb(217 164 65 / 0.24);
+
+  /* ── Brand & Action Tokens ── */
+  --accent-primary: #7c3f00;
+  --accent-hover: #5f2f00;
+  --accent-soft: #f6ebd8;
+  --accent-border: #dfc396;
+  --accent-on-primary: #fdfbf6;
+
+  --cta-bg: #1c1b18;
+  --cta-bg-hover: #2f2d28;
+  --cta-fg: #fdfbf6;
+  --cta-icon-accent: #eab869;
+
+  /* ── Semantic Status Tokens (WCAG >= 5.8:1 | APCA Lc >= 74) ── */
+  --status-success: #0f6a4b;
+  --status-success-bg: #e6f5ef;
+  --status-success-border: #afd9c8;
+
+  --status-warning: #8a4f00;
+  --status-warning-bg: #faefd9;
+  --status-warning-border: #e2c48c;
+
+  --status-danger: #a6221a;
+  --status-danger-bg: #fbe9e7;
+  --status-danger-border: #e5b3ae;
+
+  /* ── Typography Families (Declared ONCE, 100% Self-Hosted WOFF2) ── */
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* ── Fluid Type Scale (ModernUI Knob 1 — <= 2.5x ratio, OS text-scale friendly) ── */
+  --type-hero-size: clamp(2rem, 1.3rem + 2.5vw, 3.25rem);
+  --type-hero-lh: 1.12;
+  --type-hero-track: -0.03em;
+
+  --type-h1-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  --type-h1-lh: 1.16;
+  --type-h1-track: -0.025em;
+
+  --type-h2-size: clamp(1.5rem, 1.15rem + 1.3vw, 2.125rem);
+  --type-h2-lh: 1.2;
+  --type-h2-track: -0.022em;
+
+  --type-h3-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  --type-h3-lh: 1.3;
+  --type-h3-track: -0.015em;
+
+  --type-card-title: 0.96875rem;
+  --type-lead: 1.0625rem;
+  --type-body: 0.9375rem;
+  --type-ui: 0.875rem;
+  --type-caption: 0.8125rem;
+  --type-micro: 0.75rem;
+
+  /* ── Geometry, Spacing & Elevation ── */
+  --radius-pill: 9999px;
+  --radius-hero: 1.5rem;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --radius-chip: 0.5rem;
+
+  --shadow-header: 0 10px 26px -10px rgb(28 27 24 / 0.08), 0 1px 2px rgb(28 27 24 / 0.05);
+  --shadow-photo: 0 22px 44px -16px rgb(28 27 24 / 0.14), 0 2px 6px rgb(28 27 24 / 0.06);
+  --shadow-card: 0 1px 3px rgb(28 27 24 / 0.05);
+  --focus-ring: 0 0 0 3px rgb(124 63 0 / 0.24);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ── Anti-Halation OLED Night Surfaces (`optical-surfaces.css` #161614) ── */
+  --bg-canvas: #161614;
+  --bg-surface: #1e1e1b;
+  --bg-elevated: #262521;
+  --bg-subtle: #33312b;
+  --bg-header-glass: rgb(30 30 27 / 0.92);
+  --bg-backdrop: rgb(10 10 9 / 0.76);
+
+  --band-contrast-bg: #10100e;
+  --band-contrast-surface: #191916;
+  --band-contrast-border: #2e2c27;
+  --band-contrast-ink: #ece8de;
+  --band-contrast-muted: #bcb6a9;
+  --band-contrast-accent: #eab869;
+  --band-contrast-cta-bg: #eab869;
+  --band-contrast-cta-fg: #161614;
+
+  /* ── Polarity-Calibrated Warm Bone Ink (WCAG 14.8 / 10.8 / 7.8 | APCA Lc -92 / -78 / -61) ── */
+  --text-primary: #ece8de;
+  --text-secondary: #d6d1c6;
+  --text-muted: #bcb6a9;
+
+  --border-subtle: #302e29;
+  --border-strong: #47443d;
+  --hairline-fade: rgb(140 132 115 / 0.42);
+  --ambient-glow: rgb(234 184 105 / 0.14);
+
+  --accent-primary: #eab869;
+  --accent-hover: #f3c882;
+  --accent-soft: #2b2314;
+  --accent-border: #634d25;
+  --accent-on-primary: #161614;
+
+  --cta-bg: #ece8de;
+  --cta-bg-hover: #faf7f0;
+  --cta-fg: #161614;
+  --cta-icon-accent: #7c3f00;
+
+  --status-success: #5ed3a4;
+  --status-success-bg: #11291f;
+  --status-success-border: #20523d;
+
+  --status-warning: #f5c26b;
+  --status-warning-bg: #2b210d;
+  --status-warning-border: #5c4519;
+
+  --status-danger: #ff9b92;
+  --status-danger-bg: #2d1615;
+  --status-danger-border: #632d2a;
+
+  --shadow-header: 0 12px 30px -10px rgb(0 0 0 / 0.55);
+  --shadow-photo: 0 24px 50px -14px rgb(0 0 0 / 0.65);
+  --shadow-card: 0 2px 6px rgb(0 0 0 / 0.35);
+  --focus-ring: 0 0 0 3px rgb(234 184 105 / 0.32);
+}
+
+/* ── Tailwind CSS v4 Semantic Token Bridge (`@theme inline`) ── */
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-accent-fg: var(--accent-on-primary);
+  --color-cta: var(--cta-bg);
+  --color-cta-hover: var(--cta-bg-hover);
+  --color-cta-fg: var(--cta-fg);
+  --color-hit: var(--status-success);
+  --color-hit-bg: var(--status-success-bg);
+  --color-hit-border: var(--status-success-border);
+  --color-warn: var(--status-warning);
+  --color-warn-bg: var(--status-warning-bg);
+  --color-warn-border: var(--status-warning-border);
+  --color-danger: var(--status-danger);
+  --color-danger-bg: var(--status-danger-bg);
+  --color-danger-border: var(--status-danger-border);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+}
+
+/* ============================================================================
+   BASE ELEMENT HIERARCHY (Centralized H1 / H2 / H3 / Body / Focus / Forms)
+   ============================================================================ */
 @layer base {
-  *, ::after, ::before, ::backdrop, ::file-selector-button {
-    border-color: var(--anvi-border, currentColor);
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    border-color: var(--border-subtle);
   }
+
+  html,
   body {
-    background-color: var(--anvi-bg);
-    color: var(--anvi-ink);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: var(--type-body);
+    line-height: 1.6;
     min-height: 100dvh;
     overflow-x: clip;
   }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--text-primary);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--type-h1-size);
+    font-weight: 700;
+    line-height: var(--type-h1-lh);
+    letter-spacing: var(--type-h1-track);
+  }
+
+  h2 {
+    font-size: var(--type-h2-size);
+    font-weight: 700;
+    line-height: var(--type-h2-lh);
+    letter-spacing: var(--type-h2-track);
+  }
+
+  h3 {
+    font-size: var(--type-h3-size);
+    font-weight: 700;
+    line-height: var(--type-h3-lh);
+    letter-spacing: var(--type-h3-track);
+  }
+
+  p {
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+  }
 }
 
-/* Knob 11: Mobile PWA App Shell + Swipeable Off-Canvas Drawer */
+/* ============================================================================
+   SEMANTIC COMPONENT PRIMITIVES (Cruip + TailNext + Haru Boutique + Fumadocs)
+   ============================================================================ */
+@layer components {
+  .anvi-hero-h1 {
+    font-family: var(--font-display);
+    font-size: var(--type-hero-size);
+    font-weight: 700;
+    line-height: var(--type-hero-lh);
+    letter-spacing: var(--type-hero-track);
+    color: var(--text-primary);
+  }
+
+  .anvi-lead {
+    font-size: var(--type-lead);
+    line-height: 1.62;
+    color: var(--text-secondary);
+  }
+
+  .anvi-eyebrow {
+    font-family: var(--font-mono);
+    font-size: var(--type-micro);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+  }
+
+  .anvi-card-title {
+    font-family: var(--font-display);
+    font-size: var(--type-card-title);
+    font-weight: 650;
+    line-height: 1.34;
+    letter-spacing: -0.012em;
+    color: var(--text-primary);
+  }
+
+  .anvi-caption {
+    font-size: var(--type-caption);
+    line-height: 1.55;
+    color: var(--text-muted);
+  }
+
+  .anvi-mono {
+    font-family: var(--font-mono);
+    font-size: var(--type-micro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Cruip Floating Pill Header */
+  .anvi-pill-header {
+    background-color: var(--bg-header-glass);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-header);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Cruip Gradient Hairline Border Framing (from `factory-showroom/HomePage.tsx`) */
+  .anvi-hairline-y {
+    border-top: 1px solid transparent;
+    border-bottom: 1px solid transparent;
+    border-image: linear-gradient(to right, transparent, var(--hairline-fade), transparent) 1;
+  }
+
+  .anvi-crosshair-frame {
+    position: relative;
+  }
+  .anvi-crosshair-frame::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: -1rem;
+    border-top: 1px solid transparent;
+    border-bottom: 1px solid transparent;
+    border-image: linear-gradient(to right, transparent, var(--hairline-fade), transparent) 1;
+  }
+  .anvi-crosshair-frame::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: -1rem;
+    z-index: -1;
+    border-left: 1px solid transparent;
+    border-right: 1px solid transparent;
+    border-image: linear-gradient(to bottom, transparent, var(--hairline-fade), transparent) 1;
+  }
+
+  .anvi-ambient-orb {
+    background-color: var(--ambient-glow);
+    filter: blur(120px);
+  }
+
+  /* Surfaces & Cards */
+  .anvi-surface-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .anvi-photo-frame {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-photo);
+    overflow: hidden;
+  }
+
+  .anvi-ogilvy-caption {
+    border-left: 2px solid var(--border-strong);
+    padding-left: 0.75rem;
+    font-size: var(--type-caption);
+    line-height: 1.55;
+    color: var(--text-muted);
+  }
+
+  /* Cruip Contrast Showcase Band */
+  .anvi-contrast-band {
+    background-color: var(--band-contrast-bg);
+    color: var(--band-contrast-ink);
+  }
+  .anvi-contrast-band h2,
+  .anvi-contrast-band h3 {
+    color: var(--band-contrast-ink);
+  }
+  .anvi-contrast-band p {
+    color: var(--band-contrast-muted);
+  }
+  .anvi-contrast-card {
+    background-color: var(--band-contrast-surface);
+    border-color: var(--band-contrast-border);
+  }
+  .anvi-contrast-kicker {
+    color: var(--band-contrast-accent);
+  }
+  .anvi-btn-contrast-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-control);
+    background-color: var(--band-contrast-cta-bg);
+    color: var(--band-contrast-cta-fg);
+    font-size: var(--type-ui);
+    font-weight: 700;
+    transition: opacity 150ms ease, transform 120ms ease;
+  }
+  .anvi-btn-contrast-accent:hover {
+    opacity: 0.92;
+  }
+
+  /* Buttons & Interactive Controls */
+  .anvi-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-control);
+    background-color: var(--cta-bg);
+    color: var(--cta-fg);
+    font-size: var(--type-ui);
+    font-weight: 600;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+  .anvi-btn-primary:hover {
+    background-color: var(--cta-bg-hover);
+  }
+  .anvi-btn-primary:active {
+    transform: translateY(1px);
+  }
+
+  .anvi-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: var(--type-ui);
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .anvi-btn-secondary:hover {
+    background-color: var(--bg-elevated);
+  }
+
+  .anvi-input {
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: max(16px, 1rem);
+  }
+  .anvi-input::placeholder {
+    color: var(--text-muted);
+  }
+  .anvi-input:focus {
+    border-color: var(--accent-primary);
+    box-shadow: var(--focus-ring);
+    outline: none;
+  }
+
+  /* Status & Facet Chips */
+  .anvi-badge-accent {
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--accent-primary);
+  }
+
+  .anvi-badge-hit {
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--status-success-border);
+    background-color: var(--status-success-bg);
+    color: var(--status-success);
+  }
+
+  .anvi-badge-warn {
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--status-warning-border);
+    background-color: var(--status-warning-bg);
+    color: var(--status-warning);
+  }
+
+  .anvi-badge-danger {
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--status-danger-border);
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger);
+  }
+}
+
+/* ============================================================================
+   MOBILE PWA SHELL & SWIPEABLE OFF-CANVAS DRAWER (ModernUI Knob 11)
+   ============================================================================ */
 .pwa-bottom-nav {
   position: fixed;
   bottom: 0;
@@ -118,74 +535,101 @@
   align-items: center;
   min-height: calc(60px + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background-color: var(--anvi-surface);
-  border-top: 1px solid var(--anvi-border);
+  background-color: var(--bg-header-glass);
+  border-top: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
 }
 
-@media (min-width: 768px) {
-  .pwa-bottom-nav {
-    display: none;
-  }
+.pwa-tab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  min-width: 48px;
+  font-size: var(--type-micro);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pwa-tab-item[aria-current="page"] {
+  color: var(--accent-primary);
 }
 
 .Drawer {
   --drawer-width: min(20em, 82dvw);
-  --drawer-backdrop: 0;
+  position: fixed;
+  inset: 0;
   width: auto;
-  height: auto;
-  background: transparent;
-  border: 0;
-  padding: 0;
+  height: 100svh;
   margin: 0;
-  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  z-index: 50;
 }
-
+.Drawer:not(:popover-open) {
+  display: none;
+}
 .Drawer::backdrop {
-  background: #000;
-  opacity: 0.55;
+  background: var(--bg-backdrop);
 }
-
 .Drawer-scroller {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--drawer-width) 100%;
-  overflow-x: scroll;
-  overscroll-behavior: none;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
 }
-
-.Drawer-scroller::after {
-  content: '';
-  scroll-snap-align: end;
+.Drawer-scroller::-webkit-scrollbar {
+  display: none;
 }
-
-.Drawer-sheet {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  height: 100svh;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--anvi-surface);
-  color: var(--anvi-ink);
-  border-right: 1px solid var(--anvi-border);
-  overflow-y: auto;
+.Drawer-scroller::after {
+  content: "";
+  flex: 0 0 100%;
+  order: 1;
   scroll-snap-align: start;
 }
-
-[popover]:is(:popover-open, .\:popover-open) {
-  display: block;
+.Drawer-sheet {
+  flex: 0 0 var(--drawer-width);
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-inline-end: 1px solid var(--border-subtle);
 }
 
 @media (max-width: 767px) {
-  input, select, textarea {
+  body.has-pwa-shell {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  input,
+  select,
+  textarea {
     font-size: max(16px, 1rem) !important;
   }
 }
 
+@media (min-width: 768px) {
+  .pwa-bottom-nav,
+  .pwa-mobile-topbar {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
