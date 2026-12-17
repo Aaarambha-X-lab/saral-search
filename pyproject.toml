@@ -21,7 +21,7 @@ dependencies = [
     # and its classifiers claim 5.2 and 6.0 only. Django 6.1 is released and
     # would be resolved without this cap -- taking the newest Django here is the
     # obvious move and the wrong one.
-    "django>=5.2,<6.1",
+    "django>=6.0.11,<6.1",
     "wagtail>=7.4,<8",
 ]
 
