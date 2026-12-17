@@ -1,0 +1,104 @@
+ANVI SEARCH SOURCE-AVAILABLE EVALUATION & COMMERCIAL LICENSE
+Version 1.0 — December 2026
+
+Copyright (c) 2026 AarambhaX Lab ("Licensor"). All rights reserved.
+Repository: https://github.com/Aaarambha-X-lab/saral-search
+Live Demo:  https://search.aarambhax.net
+
+================================================================================
+PLAIN-LANGUAGE SUMMARY (Non-Binding Overview)
+================================================================================
+- FREE FOR DEMO, EVALUATION & BENCHMARKING: Anyone may clone, inspect, build,
+  benchmark, and run this software locally or in a non-production sandbox to
+  evaluate Anvi Search, test catalog recall, or demonstrate its capabilities.
+- COMMERCIAL LICENSE REQUIRED FOR PRODUCTION OR BUSINESS USE: You MAY NOT use
+  this software (in whole or in part) in production, for internal commercial
+  operations, to serve live storefront/customer traffic, or as part of any
+  paid/SaaS/hosted/consulting offering without a valid paid Commercial License
+  executed in writing with AarambhaX Lab.
+
+================================================================================
+1. DEFINITIONS
+================================================================================
+1.1 "Software" means the Anvi Search (`csearch`) source code, Next.js web
+    portal (`web/`), Wagtail Merchandiser Workbench (`csearch.workbench`),
+    configuration schemas, scripts, diagrams, and documentation included in
+    this repository, and any derivatives or modifications thereof.
+
+1.2 "Permitted Demo & Evaluation Use" means running, testing, benchmarking, or
+    modifying the Software solely in a non-production environment for:
+    (a) personal learning, academic study, or technical evaluation;
+    (b) internal proof-of-concept (PoC) or benchmark testing against sample or
+        non-live catalog datasets prior to purchasing a Commercial License; or
+    (c) demonstrating the Software's architecture without receiving direct or
+        indirect commercial compensation.
+
+1.3 "Commercial Use" means any use of the Software outside Permitted Demo &
+    Evaluation Use, including without limitation:
+    (a) running the Software in a production or staging-for-production
+        environment serving live shoppers, employees, partners, or B2B buyers;
+    (b) offering the Software (or any derivative work) as a managed service,
+        hosted SaaS, search API, agency deliverable, or bundled commercial
+        product to third parties;
+    (c) using the Software in revenue-generating business operations; or
+    (d) removing, obscuring, or tampering with copyright, license attestation,
+        edition watermarks, or attribution headers.
+
+================================================================================
+2. GRANT OF DEMO & EVALUATION LICENSE
+================================================================================
+Subject to strict compliance with all terms of this License, Licensor grants
+you a worldwide, royalty-free, non-exclusive, non-transferable, revocable
+license to copy, build, and execute the Software solely for Permitted Demo &
+Evaluation Use.
+
+All copies, forks, or redistributions of the Software for Permitted Demo &
+Evaluation Use MUST retain this `LICENSE` file, the `NOTICE` file, and all
+in-code copyright and license attestation notices unmodified.
+
+================================================================================
+3. COMMERCIAL LICENSE REQUIREMENT
+================================================================================
+Commercial Use of the Software is STRICTLY PROHIBITED without a separate,
+signed Commercial License Agreement and cryptographically signed Commercial
+License Token issued by AarambhaX Lab.
+
+To obtain a Commercial License for In-VPC production deployment, multi-node
+high availability, enterprise SLA support, or OEM/partner distribution, contact:
+
+  AarambhaX Lab — Enterprise Licensing
+  Website: https://search.aarambhax.net
+  GitHub:  https://github.com/Aaarambha-X-lab/saral-search/issues
+
+================================================================================
+4. INTELLECTUAL PROPERTY & RESERVATION OF RIGHTS
+================================================================================
+The Software is licensed, not sold. Except for the limited Permitted Demo &
+Evaluation Use expressly granted in Section 2, Licensor retains all right,
+title, and interest (including all patent, copyright, trade secret, and
+trademark rights) in and to the Software and the "Anvi" / "Anvi Search" /
+"AarambhaX" marks. This License is NOT an "Open Source" license as defined by
+the Open Source Initiative (OSI).
+
+Third-party open-source dependencies (such as Apache Solr, PostgreSQL, FastAPI,
+Django, Wagtail, Next.js, and ONNX Runtime) remain governed by their respective
+upstream open-source licenses.
+
+================================================================================
+5. TERMINATION
+================================================================================
+Your rights under this License terminate automatically and immediately without
+notice if you breach any term of this License (including engaging in unauthorized
+Commercial Use). Upon termination, you must immediately cease all use of the
+Software and destroy all copies in your possession or control.
+
+================================================================================
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+================================================================================
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS, COPYRIGHT HOLDERS, OR LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.

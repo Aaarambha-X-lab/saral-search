@@ -1,0 +1,13 @@
+Anvi Search (`csearch`)
+Copyright (c) 2026 AarambhaX Lab. All rights reserved.
+
+This product includes proprietary source-available software developed by
+AarambhaX Lab (https://search.aarambhax.net | https://github.com/Aaarambha-X-lab/saral-search).
+
+LICENSING NOTICE:
+- Non-production Demo, Evaluation & Benchmarking Use: Permitted under the
+  Anvi Search Source-Available Evaluation & Commercial License (`LICENSE`).
+- Commercial or Production Use: Requires a valid paid Commercial License from
+  AarambhaX Lab. Running Anvi Search without a signed `CSEARCH_LICENSE_KEY`
+  operates in `demo-evaluation` edition and emits evaluation license headers
+  on API responses and runtime attestations.

@@ -21,8 +21,42 @@ from csearch.api.security import services
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
+class _LicenseAttestationAsgiMiddleware:
+    """Pure ASGI middleware attaching license edition headers without touching `receive`.
+
+    Using pure ASGI instead of Starlette `BaseHTTPMiddleware` preserves mounted
+    Django/Wagtail ASGI sub-applications (`/workbench/`), which listen directly
+    for `http.disconnect` on `receive`.
+    """
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_license_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                lic = services().license_attestation
+                headers = list(message.get("headers", []))
+                headers.append(
+                    (b"x-anvi-license-mode", lic.edition.encode("ascii"))
+                )
+                if lic.license_id:
+                    headers.append(
+                        (b"x-anvi-license-id", lic.license_id.encode("ascii"))
+                    )
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_license_headers)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Anvi", version="0.1.0")
+    app.add_middleware(_LicenseAttestationAsgiMiddleware)
 
     api_static = pathlib.Path(__file__).parent / "static"
     if api_static.is_dir():

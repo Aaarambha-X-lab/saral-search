@@ -248,7 +248,7 @@ def test_given_web_sources_when_scanned_for_external_urls_then_zero_outbound_cdn
         rel = path.relative_to(REPO_ROOT)
         for m in external_url.finditer(path.read_text(encoding="utf-8")):
             url = m.group(0)
-            if "www.w3.org/2000/svg" in url:
+            if "www.w3.org/2000/svg" in url or "schema.org" in url:
                 continue
             violations.append(f"{rel}: external URL `{url}`")
     assert not violations, "Outbound URL violations:\n  " + "\n  ".join(violations)

@@ -92,9 +92,9 @@ advice for "smallest thing that is genuinely good", not "correct at Google".
   with high head/tail skew and lots of brand + attribute queries.
 
 INFRASTRUCTURE WE ALREADY OWN (Hostinger KVM VPS, India/EU region):
-- VPS1 "DATA box" 88.222.213.151 — PostgreSQL (shared with other products),
+- VPS1 "DATA box" `<DATA_HOST>` — PostgreSQL (shared with other products),
   pgvector, and a llama-server running on :8088 for local embeddings/inference.
-- VPS2 "APPS box" 69.62.74.125 — all web apps, cron, deploys via git push.
+- VPS2 "APPS box" `<APPS_HOST>` — all web apps, cron, deploys via git push.
 - Both are modest KVM boxes, NOT big-memory machines. No GPU. Budget matters —
   adding a third box is possible but adding four is not.
 

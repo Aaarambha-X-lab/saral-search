@@ -204,6 +204,8 @@ class HealthResponse(BaseModel):
     solr: bool
     semantic: bool
     collection: str
+    license_edition: str = "demo-evaluation"
+    license_id: str | None = None
     # Named explicitly rather than folded into `postgres: false`, because
     # "cannot connect" and "connected but the schema was never created" need
     # completely different fixes.

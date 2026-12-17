@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 
 from csearch.api.config import Settings
 from csearch.audit.log import PostgresAuditLog
+from csearch.auth.licensing import LicenseAttestation, verify_license_token
 from csearch.auth.service import AuthService
 from csearch.auth.store import PostgresApiKeyStore
 from csearch.capability.declare import SKELETON
@@ -136,6 +137,9 @@ class Services:
         # Credential verification. Every API request goes through this; the
         # workbench uses its Django session instead (spec D2).
         self.auth = AuthService(PostgresApiKeyStore(self.engine, audit=self.audit))
+        self.license_attestation: LicenseAttestation = verify_license_token(
+            self.settings.license_key
+        )
         self.art = ARTEngine()
         self.personalize = PersonalizationEngine()
         self.experiments: ExperimentRouter | None = None

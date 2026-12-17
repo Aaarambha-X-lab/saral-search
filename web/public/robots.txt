@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /workbench/
+Disallow: /admin/
+Disallow: /privacy/
+
+Sitemap: https://search.aarambhax.net/sitemap.xml

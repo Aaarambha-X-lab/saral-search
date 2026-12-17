@@ -1,7 +1,9 @@
 [project]
 name = "csearch"
 version = "0.1.0"
-description = "Commerce search platform core"
+description = "Anvi Search — Sovereign In-VPC Hybrid Commerce Search & Merchandising Platform"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "pydantic>=2.9",

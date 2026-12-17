@@ -188,7 +188,7 @@ insert**, so partitions must exist ahead of the months being written.
 `./ops/bin/init-db.sh` provisions three months ahead every time it runs, so a
 normal deploy is covered. **What is NOT yet in place is the recurring job.**
 
-🟢 **INSTALLED on VPS3, 2026-08-21.** `crontab -l` on `root@2.25.146.97`:
+🟢 **INSTALLED on VPS3, 2026-08-21.** `crontab -l` on `root@<SEARCH_HOST>`:
 
 ```cron
 5 3 1 * * cd /opt/saral-search && set -a && . ./.env && set +a && \
@@ -210,9 +210,7 @@ That distinction matters — cron uses `/bin/sh` with almost no environment, so 
 command that works interactively can still fail at 03:05 on the 1st, and the
 only symptom would be partitions quietly running out months later.
 
-⚠️ The existing `*/2 * * * * /opt/aarambha-algo-us/auto-deploy.sh` entry was
-backed up to `/root/crontab.backup-20260821` first and verified still present
-afterwards. Never edit this crontab without checking that line survives.
+⚠️ Back up any existing host crontab entries first (`crontab -l > /root/crontab.backup`) and verify they remain intact afterwards.
 
 ⚠️ Partitions are ALSO provisioned by hand out to **2029-02**, so a silently
 broken cron has years of runway rather than months. That is belt-and-braces, not
@@ -266,12 +264,12 @@ changes the deploy is supposed to introduce.
 ## 🔴 The box has no GitHub credentials — ship a bundle, don't add a PAT
 
 `/root/.git-credentials` is empty (the stored token expired 2026-08-17), so
-`git pull` fails with "could not read Username". Putting a fresh PAT on a
-server is how the aarambhax-legal token leaked. Ship the commits instead:
+`git pull` fails with "could not read Username". Never store a GitHub PAT on a
+production server. Ship the commits via git bundle instead:
 
 ```bash
 git bundle create /tmp/x.bundle <remote-head>..master     # on the laptop
-scp /tmp/x.bundle root@2.25.146.97:/root/
+scp /tmp/x.bundle root@<SEARCH_HOST>:/root/
 # on the box:
 git fetch /root/x.bundle master:refs/remotes/origin/master --force
 git merge --ff-only origin/master && rm /root/x.bundle

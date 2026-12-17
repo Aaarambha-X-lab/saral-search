@@ -37,6 +37,8 @@ _WEB_OUT = _REPO_ROOT / "web" / "out"
 _WEB_OUT_INDEX = _WEB_OUT / "index.html"
 _WEB_OUT_MANIFEST = _WEB_OUT / "manifest.webmanifest"
 _WEB_OUT_FAVICON = _WEB_OUT / "favicon.ico"
+_WEB_OUT_ROBOTS = _WEB_OUT / "robots.txt"
+_WEB_OUT_SITEMAP = _WEB_OUT / "sitemap.xml"
 _API_STATIC = pathlib.Path(__file__).resolve().parent.parent / "static"
 _CONSOLE = _API_STATIC / "console.html"
 _INSPECTOR = _API_STATIC / "inspector.html"
@@ -64,6 +66,8 @@ def build_health_response() -> HealthResponse:
         solr=solr_ok,
         semantic=svc.embedder is not None,
         collection=svc.settings.collection,
+        license_edition=svc.license_attestation.edition,
+        license_id=svc.license_attestation.license_id,
         missing_tables=sorted(missing),
     )
 
@@ -89,6 +93,22 @@ def register_health_routes(app) -> None:
         if not _WEB_OUT_FAVICON.exists():
             raise HTTPException(status_code=404, detail="favicon not deployed")
         return FileResponse(_WEB_OUT_FAVICON, media_type="image/x-icon")
+
+    @app.get("/robots.txt")
+    def robots_txt() -> FileResponse:
+        if not _WEB_OUT_ROBOTS.exists():
+            raise HTTPException(status_code=404, detail="robots.txt not deployed")
+        return FileResponse(_WEB_OUT_ROBOTS, media_type="text/plain; charset=utf-8")
+
+    @app.get("/sitemap.xml")
+    def sitemap_xml() -> FileResponse:
+        if not _WEB_OUT_SITEMAP.exists():
+            raise HTTPException(status_code=404, detail="sitemap.xml not deployed")
+        return FileResponse(_WEB_OUT_SITEMAP, media_type="application/xml; charset=utf-8")
+
+    @app.get("/license")
+    def license_status() -> dict:
+        return services().license_attestation.as_dict()
 
     @app.get("/inspector", response_class=HTMLResponse)
     def inspector() -> HTMLResponse:

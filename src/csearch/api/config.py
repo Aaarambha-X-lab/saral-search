@@ -89,6 +89,9 @@ class Settings:
     capabilities: str | None = field(
         default_factory=lambda: os.environ.get("CSEARCH_CAPABILITIES")
     )
+    license_key: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_LICENSE_KEY")
+    )
 
 
 def ensure_django_settings_env() -> None:

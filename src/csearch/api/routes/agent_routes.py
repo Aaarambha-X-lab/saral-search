@@ -113,6 +113,7 @@ def register_agent_routes(app: FastAPI) -> None:
         return {
             "engine": "Anvi/csearch",
             "commit": git_commit(),
+            "license": svc.license_attestation.as_dict(),
             "tenant": who.tenant_id,
             "pipeline": {
                 "skeleton": [

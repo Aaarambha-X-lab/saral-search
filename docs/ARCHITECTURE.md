@@ -221,7 +221,7 @@ flowchart TB
     CF["Cloudflare (proxied)"]:::ext
     AP["Apache · search.aarambhax.net<br/><b>Basic auth = the ONLY public door</b>"]:::built
 
-    subgraph BOX["VPS3 · 2.25.146.97"]
+    subgraph BOX["VPS3 · <SEARCH_HOST>"]
         subgraph PROC["ONE uvicorn process · 127.0.0.1:8097"]
             FAST["FastAPI<br/>/ · /search · /pages · /rules · /feed"]:::built
             MOUNT["Django + Wagtail ASGI<br/>mounted at /workbench<br/><i>root_path → SCRIPT_NAME</i>"]:::built

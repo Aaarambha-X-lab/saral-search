@@ -25,6 +25,9 @@ NO_TENANT_DATA = {
     ("GET", "/"),  # the search console: static HTML, no data
     ("GET", "/manifest.webmanifest"),  # PWA manifest: static JSON, no data
     ("GET", "/favicon.ico"),  # static favicon, no data
+    ("GET", "/robots.txt"),  # static crawler policy, no tenant data
+    ("GET", "/sitemap.xml"),  # static XML sitemap, no tenant data
+    ("GET", "/license"),  # process-wide software license edition, no tenant data
     ("GET", "/inspector"),  # ditto
     ("GET", "/health"),  # table names and dependency status, no tenant content
     ("GET", "/health/live"),  # process liveness probe, no tenant content

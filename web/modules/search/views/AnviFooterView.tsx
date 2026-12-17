@@ -101,11 +101,12 @@ export function AnviFooterView({
           </div>
 
           <div className="space-y-2">
-            <div className="anvi-eyebrow">Truth Invariant</div>
+            <div className="anvi-eyebrow">Truth &amp; License</div>
             <p className="text-xs leading-relaxed text-ink-muted">
-              PostgreSQL 17 is the single source of truth. Apache Solr 10 (
-              {collectionName}) is a disposable blue/green projection with zero
-              outbound network egress.
+              PostgreSQL 17 is the single source of truth; Apache Solr 10 (
+              {collectionName}) is a disposable blue/green projection. Free for
+              non-production demo &amp; evaluation; Commercial License required
+              from AarambhaX Lab for production use.
             </p>
           </div>
         </div>
