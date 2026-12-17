@@ -371,4 +371,4 @@ Not engineering choices — these need a person:
 [SECURITY.md](SECURITY.md) — gap analysis and the seven items ·
 [HARDENING.md](HARDENING.md) — the self-hosted customer's guide ·
 [PRIVACY.md](PRIVACY.md) — behavioural data, consent and subject rights ·
-`CLAUDE.md` — the working hub, including every trap this repo has paid for.
+[ENGINEERING_TRAPS.md](ENGINEERING_TRAPS.md) — working hub, including every trap this repo has paid for.

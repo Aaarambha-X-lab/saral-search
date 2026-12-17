@@ -76,10 +76,7 @@ markers = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
-# docs/CONSULTS/scripts/ holds archived LLM-consult artifacts kept for provenance,
-# not maintained project code. Scoped narrowly so future Python under docs/ is linted.
 extend-exclude = [
-    "docs/CONSULTS/scripts",
     # Django writes these; their long help_text lines are not ours to reformat,
     # and reformatting them would make the next `makemigrations` diff noisy.
     "src/csearch/workbench/migrations",
@@ -90,10 +87,3 @@ force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-
-[tool.ruff.lint.per-file-ignores]
-# consult_context.py is PROMPT TEXT, not code: one big raw string sent to an LLM.
-# Four of its lines are markdown table rows, and wrapping a table row breaks the
-# table for the reader it is written for. E501 only, only this file -- everything
-# else in tools/ is linted normally.
-"tools/consult_context.py" = ["E501"]

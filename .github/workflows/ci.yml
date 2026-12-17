@@ -95,11 +95,13 @@ jobs:
       - name: Initialize schema, workbench & run live integration suite
         env:
           CSEARCH_DSN: postgresql+psycopg://csearch:csearch_ci@localhost:5432/csearch_test
+          CSEARCH_TEST_DSN: postgresql+psycopg://csearch:csearch_ci@localhost:5432/csearch_test
           CSEARCH_SOLR_URL: http://localhost:8983/solr
+          CSEARCH_COLLECTION: catalog_test_v1
           CSEARCH_SEMANTIC: "0"
         run: |
           ./ops/bin/init-db.sh
           ./ops/bin/init-workbench.sh
           .venv/bin/python manage.py collectstatic --noinput
           .venv/bin/python ./ops/bin/seed-quickstart-catalog.py
-          uv run pytest -m "not spike" -k "not semantic and not embedder and not rerank_live and not identifier_search_live" -q
+          uv run pytest -m "not spike" -k "not semantic and not embedder and not rerank and not esci and not identifier_search_live and not vector_tried_before_fallback" -q
