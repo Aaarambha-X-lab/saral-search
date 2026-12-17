@@ -1,5 +1,7 @@
 # Anvi Search — Sovereign In-VPC Hybrid Commerce Search & Explainable Merchandising
 
+[![CI](https://github.com/Aaarambha-X-lab/saral-search/actions/workflows/ci.yml/badge.svg)](https://github.com/Aaarambha-X-lab/saral-search/actions/workflows/ci.yml) [![Security & SBOM](https://github.com/Aaarambha-X-lab/saral-search/actions/workflows/security.yml/badge.svg)](https://github.com/Aaarambha-X-lab/saral-search/actions/workflows/security.yml)
+
 **Live Interactive Showroom:** [https://search.aarambhax.net](https://search.aarambhax.net) · **License:** [Free for Demo & Evaluation / Commercial License Required for Production](LICENSE)
 
 **Anvi Search** (from Sanskrit **अन्वेषण** *anveshaṇa*: search, seeking, investigation) is a self-hosted, **In-VPC hybrid e-commerce search, cross-lingual vector retrieval, and explainable merchandising platform** built on **Apache Solr 10.0 (Lucene 10.3)**, **PostgreSQL 17**, **local CPU ONNX Runtime**, and a mounted **Wagtail Merchandiser Workbench**.
@@ -90,17 +92,45 @@ People discover Anvi Search on Google through **two coordinated crawl surfaces**
 
 ---
 
-## Quickstart (Local Demo & Evaluation)
+## Quickstart — Run Locally in Under 2 Minutes (Demo & Evaluation)
+
+### Option A · Zero-Dependency Docker Compose (Linux, macOS, Windows)
+
+Boots PostgreSQL 17, Apache Solr 10.0, builds the Warm-Paper Next.js showroom, seeds 18 multi-source bilingual showcase products + merchandising rules/pages/synonyms, and starts the single-process API + Wagtail Workbench:
 
 ```bash
-./ops/bin/start-dev.sh          # Start local PostgreSQL 17 + Apache Solr 10
-./ops/bin/init-db.sh            # Create application schema (re-run after pytest)
-./ops/bin/init-workbench.sh     # Migrate Django + Wagtail Merchandiser Workbench
-uv run pytest                   # Run 1,500+ automated verification tests
-uv run uvicorn csearch.api.app:app --port 8080
+docker compose up --build
 ```
 
-Open `http://localhost:8080/` for the **Anvi Search Showroom**, `http://localhost:8080/workbench/` for the **Wagtail Merchandiser Workbench**, `http://localhost:8080/docs` for the **OpenAPI Specification**, and `http://localhost:8080/license` to inspect the active license attestation.
+### Option B · Local Native Setup (`make demo`)
+
+```bash
+cp .env.example .env
+make demo                       # Installs deps, builds web UI, initializes PG17 + Solr 10 & seeds instant bilingual demo catalog
+make serve                      # Starts FastAPI + Next.js Showroom + Wagtail Workbench on :8080
+```
+
+Open:
+- **Search Showroom:** `http://localhost:8080/`
+- **Wagtail Merchandiser Workbench:** `http://localhost:8080/workbench/` *(demo login: `demo` / `demo-anvi-2026`)*
+- **OpenAPI Specification:** `http://localhost:8080/docs`
+- **Offline License Attestation:** `http://localhost:8080/license`
+
+### Verify Migration Coverage From Algolia, Coveo, or Endeca
+
+```bash
+uv run python tools/migration_coverage.py --vendor algolia --rules rules.json --synonyms synonyms.json
+uv run python tools/migration_coverage.py --vendor coveo   --pipeline qpl.json
+uv run python tools/migration_coverage.py --vendor endeca  --dimensions dimensions.xml --thesaurus thesaurus.xml
+```
+
+### Run the Full 1,500+ Automated Verification Suite
+
+```bash
+make lint                       # Ruff + architectural style checks
+make test                       # Live Postgres 17 + Solr 10 suite (auto-restores dev schema afterwards)
+make sbom                       # CycloneDX 1.6 runtime SBOM + pip-audit CVE scan
+```
 
 ---
 

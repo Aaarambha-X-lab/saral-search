@@ -66,3 +66,45 @@ class ARTEngine:
             capped_factor = max(1.0, min(factor, self._max_boost))
             boosts.append(Boost(field="doc_id", value=doc_id, factor=capped_factor))
         return boosts
+
+
+def train_art_boost_map(
+    aggregates: Sequence[Mapping[str, object]],
+    *,
+    min_impressions: int = 5,
+    prior_alpha: float = 5.0,
+    prior_beta: float = 100.0,
+    max_boost: float = 3.0,
+    top_k_per_query: int = 10,
+) -> dict[str, list[tuple[str, float]]]:
+    """Convert anonymous (query_norm, doc_id, clicks, impressions) rows into ART boosts.
+
+    Baseline prior CTR is `prior_alpha / prior_beta` (default 5%). Any candidate
+    whose smoothed Bayesian CTR exceeds the prior by >=10% receives a capped
+    multiplicative boost proportional to `smoothed_ctr / baseline_ctr`.
+    """
+    baseline_ctr = prior_alpha / prior_beta
+    grouped: dict[str, list[tuple[str, float]]] = {}
+    for row in aggregates:
+        q_norm = str(row.get("query_norm") or "").strip().lower()
+        doc_id = str(row.get("doc_id") or "").strip()
+        impressions = int(row.get("impressions") or 0)
+        clicks = int(row.get("clicks") or 0)
+        if not q_norm or not doc_id or impressions < min_impressions or clicks <= 0:
+            continue
+        smoothed = compute_bayesian_ctr(
+            clicks=clicks,
+            impressions=impressions,
+            prior_alpha=prior_alpha,
+            prior_beta=prior_beta,
+        )
+        lift = smoothed / baseline_ctr
+        if lift < 1.10:
+            continue
+        factor = round(min(max_boost, max(1.05, lift)), 3)
+        grouped.setdefault(q_norm, []).append((doc_id, factor))
+
+    for q_norm, items in grouped.items():
+        items.sort(key=lambda pair: (-pair[1], pair[0]))
+        grouped[q_norm] = items[:top_k_per_query]
+    return grouped

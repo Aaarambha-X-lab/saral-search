@@ -209,5 +209,34 @@ class PostgresEventStore:
             row["ctr"] = (row["clicks"] / shown) if shown else 0.0
         return rows
 
+    def query_doc_click_rates(self, tenant_id: str, since: datetime) -> list[dict]:
+        """Per-(query, doc_id) impression and click aggregates for ART training.
+
+        Carries zero `subject_id` (privacy invariant §7): downstream ranking only
+        ever sees anonymous aggregate interaction counts.
+        """
+        impressions = func.count().filter(events.c.event_type == "impression")
+        clicks = func.count().filter(
+            events.c.event_type.in_(("click", "add_to_cart"))
+        )
+        stmt = (
+            select(
+                func.lower(func.trim(events.c.query)).label("query_norm"),
+                events.c.doc_id,
+                impressions.label("impressions"),
+                clicks.label("clicks"),
+            )
+            .where(
+                events.c.tenant_id == tenant_id,
+                events.c.at >= since,
+                events.c.query != "",
+                events.c.doc_id != "",
+            )
+            .group_by(func.lower(func.trim(events.c.query)), events.c.doc_id)
+            .order_by(clicks.desc())
+        )
+        with self._engine.connect() as conn:
+            return [dict(r) for r in conn.execute(stmt).mappings()]
+
 
 __all__ = ["PostgresEventStore", "events"]

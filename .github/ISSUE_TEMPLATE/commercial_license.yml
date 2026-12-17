@@ -1,0 +1,40 @@
+name: Commercial License & Enterprise PoC Inquiry
+description: Request a Commercial License, In-VPC production deployment support, or guided migration PoC (Endeca / Coveo / Algolia -> Anvi)
+title: "[Commercial License / PoC]: "
+labels: ["commercial-licensing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Anvi Search** is free for non-production demos and evaluation. Use this form to request a **Commercial License** (`CSEARCH_LICENSE_KEY`), enterprise SLA support, or a guided migration benchmark on your catalog.
+  - type: input
+    id: organization
+    attributes:
+      label: Company / Organization Name
+      placeholder: "Acme Retail Corp"
+    validations:
+      required: true
+  - type: dropdown
+    id: current_stack
+    attributes:
+      label: Current Search / Merchandising Stack
+      options:
+        - Algolia / Coveo / Constructor (Rented Search SaaS)
+        - Oracle Endeca / ATG / WebSphere
+        - Custom Apache Solr / Elasticsearch / OpenSearch
+        - New Greenfield Storefront
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: catalog_scale
+    attributes:
+      label: Approximate SKU Count & Monthly Query Volume
+      placeholder: "e.g. 250,000 SKUs · 15M queries/month · 2 locales (EN/ES)"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Deployment Target & Contact Details
+      description: Share your target cloud VPC (AWS / GCP / Azure / On-Prem) and preferred business email if you would like a direct reply.
+    validations:
+      required: true

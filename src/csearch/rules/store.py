@@ -85,6 +85,62 @@ class RuleStore:
         with self._engine.connect() as conn:
             return [Rule.model_validate(r[0]) for r in conn.execute(stmt)]
 
+    def rollback(self, tenant_id: str, rule_id: str, actor: Actor) -> Rule:
+        """Restore `rule_id` to the `before` snapshot of its most recent mutation.
+
+        Uses the atomic `audit_log` trail directly (R29–R32) and records the
+        rollback itself as an audited mutation in the same transaction.
+        """
+        entries = self._audit.history(
+            tenant_id=tenant_id, object_type="rule", object_id=rule_id, limit=20
+        )
+        target_snapshot = next(
+            (ev.before for ev in entries if ev.before is not None), None
+        )
+        if target_snapshot is None:
+            raise LookupError(
+                f"no previous revision with a 'before' snapshot for rule {rule_id!r}"
+            )
+        restored = Rule.model_validate({**target_snapshot, "tenant_id": tenant_id})
+        payload = restored.model_dump(mode="json")
+        stmt = (
+            insert(rules)
+            .values(
+                tenant_id=tenant_id,
+                rule_id=restored.rule_id,
+                payload=payload,
+                priority=restored.priority,
+                enabled=restored.enabled,
+            )
+            .on_conflict_do_update(
+                index_elements=["tenant_id", "rule_id"],
+                set_={
+                    "payload": payload,
+                    "priority": restored.priority,
+                    "enabled": restored.enabled,
+                },
+            )
+        )
+        with self._engine.begin() as conn:
+            current_row = conn.execute(
+                select(rules.c.payload).where(
+                    rules.c.tenant_id == tenant_id, rules.c.rule_id == rule_id
+                )
+            ).first()
+            conn.execute(stmt)
+            record_change(
+                self._audit,
+                conn,
+                actor=actor,
+                tenant_id=tenant_id,
+                object_type="rule",
+                object_id=rule_id,
+                before=current_row[0] if current_row else None,
+                after=payload,
+                note="rollback",
+            )
+        return restored
+
 
 class SynonymStore:
     """Merchandiser-managed synonym sets.

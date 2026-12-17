@@ -1,0 +1,27 @@
+name: Bug Report
+description: Report a reproducible defect in Anvi Search (`csearch`), the ModernUI showroom (`web/`), or Wagtail Workbench
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Observed vs. Expected Behavior
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      placeholder: |
+        1. Run `docker compose up` (or `make demo`)
+        2. Send `POST /search` with `{"q": "..."}`
+        3. Inspect `diag` / response...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python / Docker Version & Commit SHA
+      placeholder: "Ubuntu 24.04 / macOS 15 · Docker 27 · commit 92d7b2f"

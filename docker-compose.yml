@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: csearch
+      POSTGRES_PASSWORD: csearch_dev_only
+      POSTGRES_DB: csearch_test
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U csearch -d csearch_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - anvi_pgdata:/var/lib/postgresql/data
+
+  solr:
+    image: solr:10.0
+    command: ["solr-fg", "-Dsolr.modules=extraction"]
+    ports:
+      - "8983:8983"
+    volumes:
+      - ./ops/solr/configsets/catalog:/opt/anvi-configsets/catalog:ro
+      - anvi_solrdata:/var/solr
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8983/solr/admin/info/system >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  solr-init:
+    image: solr:10.0
+    depends_on:
+      solr:
+        condition: service_healthy
+    volumes:
+      - ./ops/solr/configsets/catalog:/opt/anvi-configsets/catalog:ro
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        solr zk upconfig -n catalog -d /opt/anvi-configsets/catalog -z solr:9983
+        echo "Uploaded 'catalog' configset to SolrCloud ZooKeeper."
+
+  anvi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      solr-init:
+        condition: service_completed_successfully
+    environment:
+      CSEARCH_DSN: postgresql+psycopg://csearch:csearch_dev_only@postgres:5432/csearch_test
+      CSEARCH_SOLR_URL: http://solr:8983/solr
+      CSEARCH_COLLECTION: catalog_demo_v1
+      CSEARCH_ALLOW_ANONYMOUS_SEARCH: "true"
+      CSEARCH_ENV: dev
+      WORKBENCH_SECRET_KEY: dev-only-docker-quickstart-secret
+      WORKBENCH_BASE_URL: http://localhost:8080/workbench
+    ports:
+      - "8080:8080"
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        ./ops/bin/init-db.sh
+        ./ops/bin/init-workbench.sh
+        .venv/bin/python ./ops/bin/seed-quickstart-catalog.py
+        exec .venv/bin/uvicorn csearch.api.app:app --host 0.0.0.0 --port 8080
+
+volumes:
+  anvi_pgdata:
+  anvi_solrdata:

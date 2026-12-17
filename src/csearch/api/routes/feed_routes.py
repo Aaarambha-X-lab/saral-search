@@ -95,7 +95,11 @@ def register_feed_routes(app: FastAPI) -> None:
         req: ReindexRequest, who: Annotated[Principal, Depends(administrator)]
     ) -> dict:
         report = services().ingest().reindex(
-            who.tenant_id, alias=req.alias, configset=req.configset
+            who.tenant_id,
+            alias=req.alias,
+            configset=req.configset,
+            max_drop_ratio=req.max_drop_ratio,
+            allow_shrink=req.allow_shrink,
         )
         if not report.swapped:
             raise HTTPException(status_code=409, detail=report.model_dump())

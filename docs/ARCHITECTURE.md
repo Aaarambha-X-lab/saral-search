@@ -226,8 +226,8 @@ flowchart TB
             FAST["FastAPI<br/>/ · /search · /pages · /rules · /feed"]:::built
             MOUNT["Django + Wagtail ASGI<br/>mounted at /workbench<br/><i>root_path → SCRIPT_NAME</i>"]:::built
         end
-        SOLRU["saral-solr · 127.0.0.1:8983<br/><b>no auth at all</b>"]:::warn
-        PGU[("Postgres · saral_search")]:::built
+        SOLRU["saral-solr · 127.0.0.1:8983<br/><b>BasicAuth via enable-solr-auth.sh</b>"]:::built
+        PGU[("Postgres 17 · Source of Truth")]:::built
     end
 
     NET --> CF --> AP --> FAST
@@ -241,15 +241,14 @@ flowchart TB
     classDef ext fill:#eef4fb,stroke:#2b5f9e,color:#1c3b5e
 ```
 
-Both Solr and the API bind to **127.0.0.1 only**; Apache is the sole public door. Solr has no
-authentication whatsoever — anything that reaches `:8983` can delete every collection.
+Both Solr and the API bind to **127.0.0.1 only** behind the reverse proxy, and `ops/bin/enable-solr-auth.sh` provisions Solr `BasicAuthPlugin` (`blockUnknown: true`) paired with `CSEARCH_SOLR_USER` / `CSEARCH_SOLR_PASSWORD`.
 
-**Two identity systems, deliberately different:**
+**Two identity systems, deliberately different and non-spoofable:**
 
 | Surface | Tenancy from | Spoofable? |
 |---|---|---|
-| `POST /search` and the rest of the API | `X-Tenant-Id` header | **Yes** — a placeholder for real auth; must be set by an authenticating gateway |
-| `/workbench/` | the Django **session**, via `WorkbenchProfile` | No — a `?tenant=` in the URL is ignored, and a login with no profile is 403 |
+| `POST /search` and all REST endpoints | `Authorization: Bearer sk_live_<key_id>_<secret>` (`X-Tenant-Id` header deleted; scopes `search` / `admin` strictly separated) | **No** — verified against SHA-256 hash in `api_keys`; `tests/api/test_isolation_boundary.py` proves route-by-route tenant isolation |
+| `/workbench/` | the Django **session**, via `WorkbenchProfile` | **No** — `?tenant=` in the URL is ignored, and a login with no `WorkbenchProfile` returns `403` |
 
 ---
 

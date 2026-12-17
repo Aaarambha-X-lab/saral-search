@@ -197,6 +197,8 @@ class ReindexRequest(BaseModel):
 
     alias: str
     configset: str = "catalog"
+    max_drop_ratio: float = Field(default=0.15, ge=0.0, le=1.0)
+    allow_shrink: bool = False
 
 
 class HealthResponse(BaseModel):

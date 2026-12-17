@@ -73,6 +73,37 @@ def register_merchandising_routes(app: FastAPI) -> None:
         rule.enabled = False
         svc.rules.put(rule, actor=Actor.api_key(who.key_id or "unknown"))
 
+    @app.get("/rules/{rule_id}/history", dependencies=[Depends(requires("rules"))])
+    def rule_history(
+        rule_id: str, who: Annotated[Principal, Depends(administrator)]
+    ) -> list[dict]:
+        events = services().audit.history(
+            tenant_id=who.tenant_id,
+            object_type="rule",
+            object_id=rule_id,
+            limit=50,
+        )
+        if not events and services().rules.get(who.tenant_id, rule_id) is None:
+            raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
+        return [e.model_dump(mode="json") for e in events]
+
+    @app.post("/rules/{rule_id}/rollback", dependencies=[Depends(requires("rules"))])
+    def rollback_rule(
+        rule_id: str, who: Annotated[Principal, Depends(administrator)]
+    ) -> dict:
+        svc = services()
+        if svc.rules.get(who.tenant_id, rule_id) is None:
+            raise HTTPException(status_code=404, detail=f"no rule {rule_id!r}")
+        try:
+            restored = svc.rules.rollback(
+                tenant_id=who.tenant_id,
+                rule_id=rule_id,
+                actor=Actor.api_key(who.key_id or "unknown"),
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return restored.model_dump(mode="json")
+
     @app.put("/pages", status_code=204, dependencies=[Depends(requires("cms"))])
     def put_page(
         req: PageRequest, who: Annotated[Principal, Depends(administrator)]

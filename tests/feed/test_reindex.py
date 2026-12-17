@@ -97,3 +97,41 @@ def test_reindex_leaves_the_live_collection_untouched_until_the_swap(svc):
         __import__("csearch.model.plan", fromlist=["RetrievalPlan"]).RetrievalPlan(), LIVE
     ).total
     assert after == before
+
+
+def test_reindex_quarantines_catastrophic_shrink_unless_allow_shrink_is_true(db, svc):
+    """§1.3 Delete-Ratio Quarantine Floor: if a live alias holds 5 records and a
+    truncated DB state drops to 2 records (60% drop > 15% floor), reindex must
+    quarantine and keep the live alias serving all 5 until explicitly overridden."""
+    from sqlalchemy import delete
+
+    from csearch.fragments.schema import fragments
+    from csearch.model.plan import RetrievalPlan
+
+    first = svc.reindex("acme", alias="catalog_quarantine_live", configset="catalog")
+    assert first.swapped is True
+    assert svc._adapter.query(RetrievalPlan(), "catalog_quarantine_live").total == 5
+
+    # Simulate upstream wipe removing 3 of 5 records in Postgres (60% drop)
+    with db.begin() as conn:
+        conn.execute(
+            delete(fragments).where(
+                fragments.c.tenant_id == "acme",
+                fragments.c.resolution_key.in_(["GTIN:0", "GTIN:1", "GTIN:2"]),
+            )
+        )
+
+    blocked = svc.reindex("acme", alias="catalog_quarantine_live", configset="catalog")
+    assert blocked.quarantined is True
+    assert blocked.swapped is False
+    assert blocked.previous_live_records == 5
+    # Live alias MUST still serve all 5 documents!
+    assert svc._adapter.query(RetrievalPlan(), "catalog_quarantine_live").total == 5
+
+    # Explicit operator override swaps cleanly
+    forced = svc.reindex(
+        "acme", alias="catalog_quarantine_live", configset="catalog", allow_shrink=True
+    )
+    assert forced.quarantined is False
+    assert forced.swapped is True
+    assert svc._adapter.query(RetrievalPlan(), "catalog_quarantine_live").total == 2

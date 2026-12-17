@@ -92,6 +92,12 @@ class Settings:
     license_key: str | None = field(
         default_factory=lambda: os.environ.get("CSEARCH_LICENSE_KEY")
     )
+    art_rules_path: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_ART_RULES_PATH")
+    )
+    experiment_spec: str | None = field(
+        default_factory=lambda: os.environ.get("CSEARCH_EXPERIMENT_SPEC")
+    )
 
 
 def ensure_django_settings_env() -> None:

@@ -45,6 +45,8 @@ class ReindexReport(BaseModel):
     collection: str
     records: int = 0
     projected: int = 0
+    previous_live_records: int = 0
+    quarantined: bool = False
     verified: bool = False
     swapped: bool = False
     reason: str | None = None
@@ -299,6 +301,8 @@ class IngestService:
         alias: str,
         configset: str = "catalog",
         batch_size: int = 500,
+        max_drop_ratio: float = 0.15,
+        allow_shrink: bool = False,
     ) -> ReindexReport:
         """Rebuild the whole projection into a NEW collection, then swap.
 
@@ -306,9 +310,11 @@ class IngestService:
         the new collection has been verified -- swapping to a build that failed
         is an outage delivered by the tool meant to prevent one.
 
-        `build_projection` and `swap_alias` have existed and been tested since
-        the core was written and had ZERO callers outside the test suite, which
-        meant blue/green rebuild was untriggerable in practice.
+        Quarantine Delete-Ratio Floor (§1.3): If `alias` already points to a
+        live collection holding documents for `tenant_id`, and the new build
+        shrinks that tenant's document count by more than `max_drop_ratio`
+        (default 15%) without `allow_shrink=True`, the swap is QUARANTINED so a
+        truncated upstream export never wipes out live storefront search.
         """
         target = f"{alias}_{self._next_generation(alias)}"
         report = ReindexReport(alias=alias, collection=target)
@@ -318,6 +324,19 @@ class IngestService:
         if not keys:
             report.reason = "no records for this tenant; refusing to build an empty index"
             return report
+
+        live_count = self._live_tenant_count(alias, tenant_id)
+        report.previous_live_records = live_count
+        if live_count > 0 and not allow_shrink:
+            drop_ratio = (live_count - len(keys)) / live_count
+            if drop_ratio > max_drop_ratio:
+                report.quarantined = True
+                report.reason = (
+                    f"quarantined: tenant {tenant_id!r} shrank from {live_count} to "
+                    f"{len(keys)} records ({drop_ratio:.1%} drop > {max_drop_ratio:.1%} "
+                    "max_drop_ratio). Pass allow_shrink=True to override."
+                )
+                return report
 
         self._adapter.build_projection(target, configset)
 
@@ -345,6 +364,17 @@ class IngestService:
         report.swapped = True
         return report
 
+    def _live_tenant_count(self, alias: str, tenant_id: str) -> int:
+        """Count current live documents for `tenant_id` if `alias` already exists."""
+        from csearch.model.plan import Filter, RetrievalPlan
+
+        if not hasattr(self._adapter, "aliases"):
+            return 0
+        if alias not in self._adapter.aliases():
+            return 0
+        plan = RetrievalPlan(rows=0, filters=[Filter(field="tenant_id", eq=tenant_id)])
+        return self._adapter.query(plan, alias).total
+
     def _verify(self, collection: str, expected: int) -> bool:
         """Count what is actually there. A build that reported success while
         writing nothing is exactly the failure this exists to catch."""
@@ -356,7 +386,7 @@ class IngestService:
             return False
 
     def _next_generation(self, alias: str) -> int:
-        """Monotonic suffix so a rebuild never reuses a live collection name."""
+        """Monotonic millisecond suffix so back-to-back rebuilds never collide."""
         import time
 
-        return int(time.time())
+        return int(time.time() * 1000)

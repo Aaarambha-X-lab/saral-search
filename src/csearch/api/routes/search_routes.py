@@ -105,13 +105,14 @@ def register_search_routes(app: FastAPI) -> None:
         key = PipelineKey(who.tenant_id)
         res = svc.capabilities(key)
         started = time.monotonic()
-        if getattr(svc, "experiments", None) and svc.experiments:
+        router = svc.experiment_router_for(who.tenant_id)
+        if router is not None:
             session_id = (
                 req.context.get("session_id")
                 or req.profile
                 or req.context.get("user_id")
             )
-            out = svc.experiments.run(ctx, session_id=session_id)
+            out = router.run(ctx, session_id=session_id)
         else:
             out = svc.pipeline(key).run(ctx)
         results = out.output.results

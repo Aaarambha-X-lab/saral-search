@@ -1,0 +1,105 @@
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-and-architecture-gates:
+    name: Next.js Static UI + Layering + License & Design Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 + pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Warm-Paper Next.js Static Portal (web/out)
+        working-directory: web
+        env:
+          NEXT_PUBLIC_API_URL: ""
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.1 --activate
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync Python 3.12 dependencies
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check src/ tests/ ops/bin/license.py ops/bin/seed-quickstart-catalog.py
+
+      - name: Architectural layering, reachability, licensing & WCAG/APCA design gates
+        run: |
+          uv run pytest \
+            tests/test_layering.py \
+            tests/test_module_reachability.py \
+            tests/test_capability_manifest.py \
+            tests/auth/test_licensing.py \
+            tests/workbench/test_web_design_system.py \
+            tests/migrate/ \
+            -v
+
+  live-postgres-solr-suite:
+    name: Live PostgreSQL 17 + Apache Solr 10 Integration Suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: csearch
+          POSTGRES_PASSWORD: csearch_ci
+          POSTGRES_DB: csearch_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U csearch -d csearch_test"
+          --health-interval=3s
+          --health-timeout=3s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Apache Solr 10.0 in SolrCloud mode & upload catalog configset
+        run: |
+          docker run -d --name anvi-solr -p 8983:8983 -p 9983:9983 \
+            -v "${PWD}/ops/solr/configsets/catalog:/opt/catalog:ro" \
+            solr:10.0 solr-fg
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8983/solr/admin/info/system >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec anvi-solr solr zk upconfig -n catalog -d /opt/catalog -z localhost:9983
+
+      - name: Install uv & sync dependencies
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+      - name: Initialize schema, workbench & run live integration suite
+        env:
+          CSEARCH_DSN: postgresql+psycopg://csearch:csearch_ci@localhost:5432/csearch_test
+          CSEARCH_SOLR_URL: http://localhost:8983/solr
+          CSEARCH_SEMANTIC: "0"
+        run: |
+          ./ops/bin/init-db.sh
+          ./ops/bin/init-workbench.sh
+          .venv/bin/python manage.py collectstatic --noinput
+          .venv/bin/python ./ops/bin/seed-quickstart-catalog.py
+          uv run pytest -m "not spike" -k "not semantic and not embedder and not rerank_live and not identifier_search_live" -q

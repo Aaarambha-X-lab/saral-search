@@ -32,10 +32,11 @@ from csearch.index.solr import SolrAdapter
 from csearch.model.enums import Domain
 from csearch.observe.querylog import PostgresQueryLog
 from csearch.observe.ratelimit import RateLimiter
-from csearch.query.ab_router import ExperimentRouter
+from csearch.query.ab_router import Experiment, ExperimentRouter, Variant
 from csearch.query.art import ARTEngine
 from csearch.query.attributes import discover
 from csearch.query.compose import build_pipeline
+from csearch.query.experiment_engine import parse_experiment_spec
 from csearch.query.personalize import PersonalizationEngine
 from csearch.query.runner import PipelineRunner
 from csearch.query.spell import Vocabulary
@@ -140,7 +141,7 @@ class Services:
         self.license_attestation: LicenseAttestation = verify_license_token(
             self.settings.license_key
         )
-        self.art = ARTEngine()
+        self.art = self._load_art_engine()
         self.personalize = PersonalizationEngine()
         self.experiments: ExperimentRouter | None = None
 
@@ -175,6 +176,44 @@ class Services:
                 rerank_dir,
                 intra_op_threads=self.settings.onnx_intra_op_threads,
             )
+
+    def _load_art_engine(self) -> ARTEngine:
+        """Load trained ART boost map from JSON if `CSEARCH_ART_RULES_PATH` is set."""
+        import json
+
+        raw_path = (self.settings.art_rules_path or "").strip()
+        if not raw_path:
+            return ARTEngine()
+        path = pathlib.Path(raw_path)
+        if not path.is_file():
+            return ARTEngine()
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        rules_map = {
+            str(q): [(str(pair[0]), float(pair[1])) for pair in pairs]
+            for q, pairs in loaded.items()
+            if isinstance(pairs, list)
+        }
+        return ARTEngine(rules=rules_map)
+
+    def experiment_router_for(self, tenant_id: str) -> ExperimentRouter | None:
+        """Build a tenant-scoped `ExperimentRouter` if `experiments` or `experiment_spec` is set."""
+        if self.experiments is not None:
+            return self.experiments
+        spec = (self.settings.experiment_spec or "").strip()
+        if not spec:
+            return None
+        exp_id, arms, salt = parse_experiment_spec(spec)
+        variants = [
+            Variant(
+                name=arm_name,
+                pipeline=self.pipeline(PipelineKey(tenant_id, pipeline=arm_name)),
+                traffic_pct=pct,
+            )
+            for arm_name, pct in arms
+        ]
+        return ExperimentRouter(
+            experiment=Experiment(experiment_id=exp_id, variants=variants, salt=salt)
+        )
 
     def _runtime_probes(self) -> dict[str, bool]:
         """Static runtime facts, probed ONCE per process.

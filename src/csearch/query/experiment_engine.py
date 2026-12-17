@@ -70,3 +70,31 @@ class ExperimentRouter:
         ctx.diag.notes["experiment_variant"] = selected.name
 
         return selected.pipeline.run(ctx)
+
+
+def parse_experiment_spec(raw: str) -> tuple[str, list[tuple[str, int]], str]:
+    """Parse `CSEARCH_EXPERIMENT_SPEC` (`<exp_id>:<pipelineA>=<pct>,<pipelineB>=<pct>[:<salt>]`).
+
+    Example:
+      `"hybrid_ab_v1:default=50,treatment=50:q4_salt"`
+    """
+    parts = [p.strip() for p in raw.split(":")]
+    if len(parts) not in (2, 3) or not parts[0] or not parts[1]:
+        raise ValueError(
+            "experiment spec must look like '<exp_id>:<pipeline>=<pct>,<pipeline>=<pct>[:<salt>]'"
+        )
+    exp_id = parts[0]
+    salt = parts[2] if len(parts) == 3 else ""
+    arms: list[tuple[str, int]] = []
+    for item in parts[1].split(","):
+        if "=" not in item:
+            raise ValueError(f"invalid variant arm {item!r}; expected '<pipeline>=<pct>'")
+        name, pct_raw = item.split("=", 1)
+        name = name.strip()
+        pct = int(pct_raw.strip())
+        if not name or pct < 0 or pct > 100:
+            raise ValueError(f"invalid variant arm {item!r}")
+        arms.append((name, pct))
+    if not arms or sum(p for _, p in arms) != 100:
+        raise ValueError("experiment variant percentages must sum to 100")
+    return exp_id, arms, salt

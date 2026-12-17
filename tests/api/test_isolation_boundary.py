@@ -56,6 +56,8 @@ ISOLATION_TESTED = {
     ("GET", "/pages/resolve"): "test_page_resolution_is_isolated",
     ("GET", "/rules"): "test_rules_are_isolated",
     ("GET", "/rules/{rule_id}"): "test_a_rule_by_id_is_isolated",
+    ("GET", "/rules/{rule_id}/history"): "test_a_rule_history_is_isolated",
+    ("POST", "/rules/{rule_id}/rollback"): "test_a_rule_rollback_is_isolated",
     ("PUT", "/rules/{rule_id}"): "test_a_rule_write_lands_in_the_CALLERS_tenant",
     ("DELETE", "/rules/{rule_id}"): "test_a_rule_cannot_be_disabled_across_tenants",
     ("GET", "/synonyms"): "test_synonyms_are_isolated",
@@ -203,6 +205,22 @@ def test_a_rule_cannot_be_disabled_across_tenants(client, rival_client, db):
     client.put("/rules/live-campaign", json=_rule())
     assert rival_client.delete("/rules/live-campaign").status_code == 404
     assert client.get("/rules").json() != [], "the rival disabled our rule"
+
+
+def test_a_rule_history_is_isolated(client, rival_client, db):
+    """Audit trail entries for a rule must never be readable across tenants."""
+    client.put("/rules/audited-campaign", json=_rule())
+    assert len(client.get("/rules/audited-campaign/history").json()) >= 1
+    assert rival_client.get("/rules/audited-campaign/history").status_code == 404
+
+
+def test_a_rule_rollback_is_isolated(client, rival_client, db):
+    """A rival tenant must never be able to roll back another tenant's rule."""
+    client.put("/rules/rollback-campaign", json=_rule())
+    updated = {**_rule(), "priority": 42}
+    client.put("/rules/rollback-campaign", json=updated)
+    assert rival_client.post("/rules/rollback-campaign/rollback").status_code == 404
+    assert client.get("/rules/rollback-campaign").json()["priority"] == 42
 
 
 def test_synonyms_are_isolated(client, rival_client, db):
