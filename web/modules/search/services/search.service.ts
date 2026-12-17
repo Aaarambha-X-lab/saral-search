@@ -170,7 +170,11 @@ export function resolveCatalogPreviewImage(
   hit: SearchProductHitDto,
   index = 0,
 ): { readonly webp: string; readonly jpg: string } {
-  if (hit.image) {
+  if (
+    hit.image &&
+    !hit.image.startsWith("data:image/svg+xml") &&
+    !hit.image.includes("placeholder")
+  ) {
     return { webp: hit.image, jpg: hit.image };
   }
   const hay = `${hit.title ?? ""} ${hit.brand ?? ""}`.toLowerCase();
