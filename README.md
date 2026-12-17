@@ -136,6 +136,9 @@ make sbom                       # CycloneDX 1.6 runtime SBOM + pip-audit CVE sca
 
 ## Documentation Hub
 
+- **[docs/QUERY_PIPELINES.md](docs/QUERY_PIPELINES.md)** — Exact specification of all 6 retrieval & ranking pipelines (Normal Lexical vs. 2-Branch Hybrid RRF vs. Cross-Encoder Neural Rerank vs. Typeahead `/suggest` vs. Category Browse vs. Agentic MCP & Structural Recommendations).
+- **[docs/INDEXING_PIPELINES.md](docs/INDEXING_PIPELINES.md)** — Exact specification of all 4 indexing lanes (Lane A 12-step multi-source fragment assembly, Lane B in-place `docValues` fast-lane partial updates, Lane C zero-boundary bundle updates, and Lane D blue/green quarantined reindexing).
+- **[docs/ROADMAP.md](docs/ROADMAP.md)** — Official v1.1 → v2.0 engineering roadmap: Storefront multi-select faceting, Kafka 3-lane partial indexing (Solr 10 + OpenSearch 3), dual-engine `OpenSearch3Adapter`, Coveo-class Automatic Relevance Tuning (ART v2 + DNE + ITD), and complete Merchandiser Workbench solutioning.
 - **[docs/OVERVIEW.md](docs/OVERVIEW.md)** — Complete engineering overview: architecture, measured benchmarks, capabilities, and trade-offs.
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Module boundaries, AST-enforced hexagonal layering, and the 11-stage query lifecycle.
 - **[docs/SECURITY.md](docs/SECURITY.md)** — Scoped API credentials (`sk_live_...`), atomic audit log, CycloneDX SBOM, and threat model.
