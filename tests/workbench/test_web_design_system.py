@@ -252,3 +252,28 @@ def test_given_web_sources_when_scanned_for_external_urls_then_zero_outbound_cdn
                 continue
             violations.append(f"{rel}: external URL `{url}`")
     assert not violations, "Outbound URL violations:\n  " + "\n  ".join(violations)
+
+
+@spec_assertion(
+    requirement="D-WEB-6",
+    assertion=(
+        "Zero legacy raw SVG diagrams or stripe backdrops remain in docs or web/public"
+    ),
+)
+def test_given_product_diagrams_and_web_assets_when_scanned_then_nano_banana_assets_replace_svgs():
+    svg_leftovers = [
+        *sorted((REPO_ROOT / "docs" / "product" / "diagrams").rglob("*.svg")),
+        *sorted((WEB_DIR / "public").rglob("*.svg")),
+    ]
+    assert not svg_leftovers, f"Found unmigrated SVG files: {svg_leftovers}"
+    for slug in (
+        "01-architecture",
+        "02-migration-map",
+        "03-pipeline",
+        "04-resolution",
+        "05-ingestion",
+        "06-measured",
+    ):
+        webp = WEB_DIR / "public" / "images" / "diagrams" / f"{slug}-1408w.webp"
+        assert webp.exists()
+        assert (REPO_ROOT / "docs" / "product" / "diagrams" / f"{slug}.jpg").exists()

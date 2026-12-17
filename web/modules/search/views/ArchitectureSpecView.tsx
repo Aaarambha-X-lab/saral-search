@@ -6,6 +6,7 @@ import {
   INGESTION_3_LANES,
   PIPELINE_11_SKELETON,
 } from "@/modules/search/models/architecture.data";
+import { ArchitectureBlueprintsView } from "@/modules/search/views/ArchitectureBlueprintsView";
 import { ArchitectureLiveProbeView } from "@/modules/search/views/ArchitectureLiveProbeView";
 
 export interface ArchitectureSpecViewProps {
@@ -21,8 +22,8 @@ export function ArchitectureSpecView({
     PIPELINE_11_SKELETON[0];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-12 px-4 pt-28 pb-16 sm:px-6 md:pt-36 md:pb-24">
-      <header className="max-w-3xl space-y-2.5">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 pt-20 pb-16 sm:px-6 md:pt-24 md:pb-24">
+      <header className="max-w-3xl space-y-2">
         <div className="anvi-eyebrow">
           PostgreSQL 17 Source of Truth · Apache Solr 10 · Local ONNX Runtime
         </div>
@@ -33,6 +34,8 @@ export function ArchitectureSpecView({
           10.0.0 — with zero external cloud dependencies.
         </p>
       </header>
+
+      <ArchitectureBlueprintsView />
 
       <ArchitectureLiveProbeView />
 

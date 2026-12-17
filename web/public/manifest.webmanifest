@@ -1,7 +1,7 @@
 {
-  "name": "Anvi Search — Enterprise In-VPC Commerce Search Platform",
+  "name": "Anvi Search — Sovereign In-VPC Hybrid Commerce Search",
   "short_name": "Anvi Search",
-  "description": "Endeca migration instrument & cross-lingual hybrid commerce search on Apache Solr 10, PostgreSQL 17, and ONNX Runtime.",
+  "description": "In-VPC hybrid BM25 + 384-d ONNX commerce search, cross-lingual retrieval, and explainable Wagtail merchandising on Apache Solr 10 and PostgreSQL 17.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#faf7f0",

@@ -42,9 +42,9 @@ const dmMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Anvi Search · Enterprise In-VPC Commerce Search & Endeca Migration Platform",
+  title: "Anvi Search · Sovereign In-VPC Hybrid Commerce Search & Merchandising",
   description:
-    "Human-crafted enterprise commerce search, cross-lingual retrieval, and self-explaining merchandising built on Apache Solr 10, PostgreSQL 17, and local ONNX Runtime.",
+    "Explainable In-VPC hybrid commerce search, cross-lingual 384-d ONNX retrieval, Smart Snippets, and Wagtail merchandising built on Apache Solr 10 and PostgreSQL 17.",
   manifest: "/manifest.webmanifest",
 };
 

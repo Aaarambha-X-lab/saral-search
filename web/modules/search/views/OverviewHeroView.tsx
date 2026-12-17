@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { DEMO_SHOWCASE_QUERIES } from "@/modules/search/models/architecture.data";
+import { HERO_TOP_FEATURES } from "@/modules/search/models/overview.data";
 import { EditorialPhotoFigure } from "@/modules/search/views/EditorialPhotoFigure";
 import { OverviewChaptersView } from "@/modules/search/views/OverviewChaptersView";
 import { OverviewStoriesSectionView } from "@/modules/search/views/OverviewStoriesSectionView";
@@ -16,135 +18,122 @@ export function OverviewHeroView({
   onOpenConsole,
   onOpenArchitecture,
 }: OverviewHeroViewProps) {
+  const [heroQuery, setHeroQuery] = useState<string>("ceiling fan");
+
   return (
     <div>
-      <section className="relative pt-24 pb-14 md:pt-28 md:pb-20">
+      {/* 1. COMPACT ABOVE-THE-FOLD FIRST VIEWPORT: Headline + Live Search + Top 4 Features + Visual Proof */}
+      <section className="relative pt-18 pb-8 md:pt-20 md:pb-10">
         <div
-          className="pointer-events-none absolute top-0 left-1/2 -z-10 -translate-x-1/2"
+          className="anvi-hero-drafting-backdrop pointer-events-none absolute top-0 left-1/2 -z-10 h-96 w-full max-w-5xl -translate-x-1/2"
           aria-hidden="true"
-        >
-          <img
-            src="/images/stripes.svg"
-            width={768}
-            height={432}
-            alt=""
-            className="max-w-none opacity-80"
-          />
-        </div>
+        />
         <div
           className="pointer-events-none absolute -top-24 left-1/2 -z-10 ml-96 -translate-x-1/2"
           aria-hidden="true"
         >
-          <div className="anvi-ambient-orb h-72 w-72 rounded-full" />
+          <div className="anvi-ambient-orb h-64 w-64 rounded-full" />
         </div>
 
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mx-auto max-w-4xl pb-9 text-center md:pb-11">
-            <div className="anvi-hairline-y mb-4 flex flex-wrap items-center justify-center gap-3 py-2">
-              <div className="flex -space-x-2.5">
-                {["01", "02", "03", "04", "05", "06"].map((num) => (
-                  <img
-                    key={num}
-                    src={`/images/avatar-${num}.jpg`}
-                    width={28}
-                    height={28}
-                    alt=""
-                    className="box-content h-7 w-7 rounded-full border-2 border-canvas object-cover"
-                  />
+        <div className="mx-auto max-w-6xl space-y-5 px-4 sm:px-6">
+          {/* Split 2-Column Hero so Text + Live Search + Photography fit cleanly in the 1st Viewport */}
+          <div className="grid items-center gap-6 lg:grid-cols-12">
+            <div className="space-y-3.5 lg:col-span-7">
+              <div className="anvi-eyebrow">
+                Sovereign In-VPC Hybrid Commerce Search &amp; Merchandising
+              </div>
+
+              <h1 className="anvi-hero-h1">
+                Hybrid commerce search that understands intent and explains
+                every rank.
+              </h1>
+
+              <p className="anvi-lead max-w-xl">
+                Fuse lexical precision, cross-lingual 384-d vectors, Smart QA
+                snippets, and full merchandiser control — running 100% inside
+                your VPC with zero per-query cloud fees.
+              </p>
+
+              {/* Inline Try-Right-Now Search Bar directly in First Viewport */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (heroQuery.trim()) onLaunchQuery(heroQuery.trim());
+                }}
+                className="flex flex-col gap-2 sm:flex-row"
+              >
+                <input
+                  type="search"
+                  value={heroQuery}
+                  onChange={(e) => setHeroQuery(e.target.value)}
+                  placeholder="Try a live query (e.g. ceiling fan, ventilador de techo, B07DK4XR2J)..."
+                  aria-label="Try live catalog search"
+                  className="anvi-input min-h-11 flex-1 px-3.5 text-sm font-medium"
+                />
+                <button
+                  type="submit"
+                  className="anvi-btn-primary min-h-11 shrink-0 cursor-pointer px-5"
+                >
+                  <span>Search Live</span>
+                  <span>→</span>
+                </button>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="anvi-mono text-ink-muted">Instant:</span>
+                {DEMO_SHOWCASE_QUERIES.slice(0, 4).map((q) => (
+                  <button
+                    key={q.query}
+                    type="button"
+                    onClick={() => onLaunchQuery(q.query)}
+                    className="cursor-pointer rounded-full border border-line-strong bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
+                  >
+                    {q.query}
+                  </button>
                 ))}
               </div>
-              <span className="text-xs font-medium text-ink-secondary sm:text-sm">
-                Built for Enterprise Retail CTOs, Search Architects &amp;
-                Merchandising Teams
-              </span>
             </div>
 
-            <h1 className="anvi-hero-h1 anvi-hairline-y mb-4 py-3">
-              Move off legacy Endeca. Run explainable commerce search inside
-              your own VPC.
-            </h1>
-
-            <p className="anvi-lead mx-auto mb-6 max-w-2xl">
-              Rented search clouds leak shopper intent and charge per query;
-              legacy Endeca traps teams in brittle keyword rules. Anvi pairs
-              Apache Solr 10 hybrid vector retrieval with a self-explaining
-              merchandiser workbench — backed by PostgreSQL 17 as your single
-              source of truth.
-            </p>
-
-            <div className="anvi-hairline-y flex flex-col items-center justify-center gap-3 py-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={onOpenConsole}
-                className="anvi-btn-primary min-h-12 w-full cursor-pointer px-6 py-3 sm:w-auto"
-              >
-                <span>Explore Live Search Showroom</span>
-                <span>→</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenArchitecture}
-                className="anvi-btn-secondary min-h-12 w-full cursor-pointer px-6 py-3 sm:w-auto"
-              >
-                <span>Inspect 11-Stage Architecture</span>
-              </button>
-              <a
-                href="/workbench/"
-                className="anvi-btn-secondary min-h-12 w-full px-5 py-3 sm:w-auto"
-              >
-                <span>Merchandiser Workbench ↗</span>
-              </a>
-            </div>
-          </div>
-
-          <div className="mx-auto max-w-5xl">
-            <div className="anvi-crosshair-frame">
+            <div className="lg:col-span-5">
               <EditorialPhotoFigure
                 slug="hero-commerce-studio"
-                alt="Retail merchandising director and principal search engineer reviewing a live commerce storefront and fabric swatches at a sunlit walnut table"
+                alt="Merchandising lead and search architect reviewing live commerce catalog rankings"
                 width={1280}
                 height={720}
                 priority={true}
-                aspectClass="aspect-[16/9]"
-                sizes="(max-width: 1024px) 100vw, 1024px"
-                caption="Anvi Commerce Search Studio — Merchandising and platform teams validating hybrid BM25 + 384-d vector rankings, campaign pins, and seasonal facet rules against the live 4,998-product ESCI catalog."
+                aspectClass="aspect-[16/10]"
+                sizes="(max-width: 1024px) 100vw, 480px"
+                caption="Live In-VPC Commerce Studio — Hybrid BM25 + 384-d ONNX retrieval paired with Wagtail merchandising rules over 4,998 products."
               />
             </div>
+          </div>
 
-            <div className="anvi-surface-card mt-10 grid grid-cols-2 gap-4 p-5 tabular-nums md:grid-cols-4">
-              <div>
-                <div className="font-display text-2xl font-bold text-ink">
-                  +0.035 nDCG
+          {/* Top 4 Platform Features Visible Immediately Above the Fold! */}
+          <div className="grid gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-4">
+            {HERO_TOP_FEATURES.map((feat) => (
+              <button
+                key={feat.title}
+                type="button"
+                onClick={() => onLaunchQuery(feat.sampleQuery)}
+                className="anvi-surface-card group flex cursor-pointer flex-col justify-between gap-2.5 p-3.5 text-left transition-colors hover:border-line-strong"
+              >
+                <div className="space-y-1">
+                  <div className="anvi-eyebrow">{feat.eyebrow}</div>
+                  <div className="anvi-card-title">{feat.title}</div>
+                  <p className="text-xs leading-snug text-ink-secondary">
+                    {feat.summary}
+                  </p>
                 </div>
-                <div className="mt-0.5 text-xs text-ink-muted">
-                  Measured ESCI Gain (0.527 → 0.569)
+                <div className="flex items-center justify-between border-t border-line pt-2">
+                  <span className="anvi-badge-hit px-2 py-0.5 anvi-mono font-semibold">
+                    {feat.metric}
+                  </span>
+                  <span className="anvi-mono font-semibold text-accent group-hover:underline">
+                    Try live →
+                  </span>
                 </div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-bold text-ink">
-                  100% In-VPC
-                </div>
-                <div className="mt-0.5 text-xs text-ink-muted">
-                  Zero External API or Font Egress
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-bold text-ink">
-                  11 Stages
-                </div>
-                <div className="mt-0.5 text-xs text-ink-muted">
-                  Explainable Per-Query Waterfall
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-bold text-ink">
-                  PG17 → Solr 10
-                </div>
-                <div className="mt-0.5 text-xs text-ink-muted">
-                  Blue/Green Verify-Before-Swap
-                </div>
-              </div>
-            </div>
+              </button>
+            ))}
           </div>
         </div>
       </section>

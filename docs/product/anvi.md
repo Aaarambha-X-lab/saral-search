@@ -1,7 +1,7 @@
 %%PAGE class=lead
 ## Anvi in one page
 
-<div class="v"><img src="diagrams/06-measured.svg" alt="Measured relevance"></div>
+<div class="v"><img src="diagrams/06-measured.jpg" alt="Measured Amazon ESCI relevance benchmark"></div>
 
 <div class="cols">
 
@@ -31,7 +31,7 @@ It runs entirely inside the customer's own infrastructure.
 %%PAGE class=split
 ## What happens to the configuration you already own
 
-<div class="v"><img src="diagrams/02-endeca-map.svg" alt="Endeca to Anvi mapping"></div>
+<div class="v"><img src="diagrams/02-migration-map.jpg" alt="Portable merchandising migration map to Anvi In-VPC"></div>
 
 <div class="cols">
 
@@ -64,7 +64,7 @@ explicit about what that means and what is not yet built.
 %%PAGE class=split
 ## Every stage of the request, and what it costs
 
-<div class="v"><img src="diagrams/03-pipeline.svg" alt="The ten-stage pipeline"></div>
+<div class="v"><img src="diagrams/03-pipeline.jpg" alt="The eleven-stage deterministic pipeline"></div>
 
 <div class="cols">
 
@@ -100,7 +100,7 @@ per request rather than a global setting.
 %%PAGE class=split
 ## The walk, and why the verdicts are separate
 
-<div class="v"><img src="diagrams/04-resolution.svg" alt="Resolution walk"></div>
+<div class="v"><img src="diagrams/04-resolution.jpg" alt="Deterministic page resolution walk"></div>
 
 <div class="cols">
 
@@ -212,7 +212,7 @@ across time are the one thing the tree cannot show.
 %%PAGE class=split
 ## Hybrid retrieval, and why the fusion is not in Solr
 
-<div class="v"><img src="diagrams/01-architecture.svg" alt="Master architecture"></div>
+<div class="v"><img src="diagrams/01-architecture.jpg" alt="In-VPC master architecture"></div>
 
 <div class="cols">
 
@@ -246,7 +246,7 @@ or reranking — not to the results afterwards.
 %%PAGE class=split
 ## Several systems each know part of the truth
 
-<div class="v"><img src="diagrams/05-ingestion.svg" alt="Ingestion"></div>
+<div class="v"><img src="diagrams/05-ingestion.jpg" alt="Multi-source claims ingestion and blue/green reindex"></div>
 
 <div class="cols">
 
@@ -404,7 +404,7 @@ cross-lingual search a shopper would enjoy.
 %%PAGE class=split
 ## Deployment, and the gap that matters most
 
-<div class="v short"><img src="diagrams/01-architecture.svg" alt="Deployment"></div>
+<div class="v short"><img src="diagrams/01-architecture.jpg" alt="In-VPC deployment boundary"></div>
 
 <div class="cols">
 
@@ -442,7 +442,7 @@ behind a load balancer, each rebuilt from Postgres — no ZooKeeper ensemble.
 %%PAGE class=split
 ## The name, and how to read the numbers
 
-<div class="v"><img src="diagrams/06-measured.svg" alt="Measured relevance"></div>
+<div class="v"><img src="diagrams/06-measured.jpg" alt="Measured Amazon ESCI relevance benchmark"></div>
 
 <div class="cols">
 

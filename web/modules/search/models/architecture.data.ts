@@ -172,6 +172,72 @@ export const ESCI_MEASURED_BENCHMARKS: ReadonlyArray<EsciBenchmarkRow> = [
   { configuration: "Hybrid RRF + MiniLM-L6 Cross-Encoder", ndcg10: "0.569", recall50: "0.645", verdict: "+0.035 nDCG@10 (opt-in rerank=true)" },
 ];
 
+export interface ArchitectureBlueprintSpec {
+  readonly id: string;
+  readonly slug: string;
+  readonly tabLabel: string;
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly caption: string;
+}
+
+export const ARCHITECTURE_BLUEPRINTS: ReadonlyArray<ArchitectureBlueprintSpec> = [
+  {
+    id: "vpc-topology",
+    slug: "01-architecture",
+    tabLabel: "01 · In-VPC Topology",
+    eyebrow: "Zero-Egress Customer VPC Boundary",
+    title: "End-to-End In-VPC System Topology & Security Boundary",
+    caption:
+      "Every upstream feed, PostgreSQL 17 record, ONNX 384-d vector, Solr 10 shard, and Wagtail rule executes inside your VPC boundary.",
+  },
+  {
+    id: "pipeline-11",
+    slug: "03-pipeline",
+    tabLabel: "02 · 11-Stage Pipeline",
+    eyebrow: "Deterministic Request Lifecycle (~51 ms p50)",
+    title: "One Search Request, End to End — All 11 Ordered Stages",
+    caption:
+      "Synonyms expand before rules, pages resolve before rules layer overrides, and pins lock before opt-in ONNX cross-encoder reranking.",
+  },
+  {
+    id: "ingestion-reindex",
+    slug: "05-ingestion",
+    tabLabel: "03 · Claims & Blue/Green",
+    eyebrow: "PostgreSQL 17 Source of Truth → Disposable Solr 10",
+    title: "Multi-Source Claims Ingestion & Verify-Before-Swap Reindex",
+    caption:
+      "PIM, ERP, WMS, and DAM submit versioned claims; hash-gated ONNX embeds only changed text and swaps the live alias atomically.",
+  },
+  {
+    id: "migration-map",
+    slug: "02-migration-map",
+    tabLabel: "04 · Platform Migration Map",
+    eyebrow: "Endeca, Coveo & Algolia → Anvi In-VPC",
+    title: "Portable Merchandising Vocabulary Without Vendor Lock-In",
+    caption:
+      "Maps legacy Experience Manager cartridges, SaaS boost/pin rules, facet hierarchies, and B2B filters directly onto Anvi equivalents.",
+  },
+  {
+    id: "resolution-walk",
+    slug: "04-resolution",
+    tabLabel: "05 · Page Resolution Walk",
+    eyebrow: "Actionable Merchandiser Diagnostics",
+    title: "Deterministic Depth-Before-Breadth Page Resolution Walk",
+    caption:
+      "Separates 'absent (create one)' from 'draft (publish it)' and 'renders (live)' so merchandisers never debug blind.",
+  },
+  {
+    id: "esci-measured",
+    slug: "06-measured",
+    tabLabel: "06 · ESCI Benchmark",
+    eyebrow: "4,998 Products · 5,482 Human Relevance Judgements",
+    title: "Measured Amazon ESCI nDCG@10 Relevance Gains",
+    caption:
+      "Hybrid RRF fusion (0.537) beats lexical (0.527) and vector alone (0.492); opt-in CPU cross-encoder reranking reaches 0.569 nDCG@10.",
+  },
+];
+
 export const DEMO_SHOWCASE_QUERIES = [
   { query: "ceiling fan", badge: "85 Hits · Hybrid", desc: "Indoor/outdoor bronze & brushed nickel fans with promotional banner." },
   { query: "ventilador de techo", badge: "Cross-Lingual ES→EN", desc: "Spanish query retrieving English WhisperCeiling fans via 384-d e5-small." },

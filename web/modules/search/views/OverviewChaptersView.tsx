@@ -19,9 +19,9 @@ export function OverviewChaptersView({
 }: OverviewChaptersViewProps) {
   return (
     <>
-      <section className="anvi-contrast-band relative overflow-hidden py-20 md:py-24">
+      <section className="anvi-contrast-band relative overflow-hidden py-18 md:py-22">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mx-auto max-w-3xl space-y-4 pb-10 text-center">
+          <div className="mx-auto max-w-3xl space-y-3 pb-10 text-center">
             <div className="anvi-contrast-kicker anvi-mono uppercase tracking-widest">
               Live 4,998-Product ESCI Showroom · Try In One Click
             </div>
@@ -34,17 +34,6 @@ export function OverviewChaptersView({
               in-process ONNX vector runtime — returning real catalog products,
               disjunctive facets, Smart Snippets, and an 11-stage timing trace.
             </p>
-          </div>
-
-          <div className="pb-10 text-center">
-            <img
-              src="/images/planet.png"
-              width={200}
-              height={200}
-              loading="lazy"
-              alt="Anvi Hybrid Retrieval Core"
-              className="anvi-contrast-card mx-auto rounded-full border"
-            />
           </div>
 
           <div className="anvi-contrast-card grid divide-y overflow-hidden rounded-2xl border sm:grid-cols-2 lg:grid-cols-3">
@@ -75,13 +64,13 @@ export function OverviewChaptersView({
         </div>
       </section>
 
-      <section className="bg-canvas py-16 md:py-24">
+      <section className="bg-canvas py-16 md:py-22">
         <div className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
           <div className="mx-auto max-w-3xl space-y-3 text-center">
-            <div className="anvi-eyebrow">Honest Architectural Comparison</div>
+            <div className="anvi-eyebrow">Side-By-Side Platform Comparison</div>
             <h2>
-              Why engineering and retail leaders move from Oracle Endeca and
-              rented search SaaS to Anvi.
+              How Anvi compares against rented search clouds (Algolia, Coveo,
+              Constructor) and legacy on-prem engines.
             </h2>
           </div>
 
@@ -90,13 +79,13 @@ export function OverviewChaptersView({
               <thead>
                 <tr className="border-b border-line bg-elevated">
                   <th className="py-4 px-5 font-display font-bold text-ink">
-                    Architectural Reality
+                    Capability &amp; Ownership
                   </th>
                   <th className="py-4 px-5 font-semibold text-ink-muted">
-                    Legacy Oracle Endeca
+                    Legacy On-Prem (Endeca / DIY Solr)
                   </th>
                   <th className="py-4 px-5 font-semibold text-ink-muted">
-                    Rented Cloud Search SaaS
+                    Rented Search SaaS (Coveo / Algolia)
                   </th>
                   <th className="bg-accent-soft py-4 px-5 font-display font-bold text-ink">
                     Anvi In-VPC Search
@@ -113,7 +102,7 @@ export function OverviewChaptersView({
                       {row.criterion}
                     </th>
                     <td className="py-4 px-5 text-ink-secondary">
-                      {row.endeca}
+                      {row.legacyOnPrem}
                     </td>
                     <td className="py-4 px-5 text-ink-secondary">
                       {row.rentedSaas}
@@ -129,15 +118,15 @@ export function OverviewChaptersView({
         </div>
       </section>
 
-      <section className="border-t border-line bg-surface py-16 md:py-24">
+      <section className="border-t border-line bg-surface py-16 md:py-22">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-col items-center gap-12 lg:flex-row lg:gap-16">
             <div className="w-full space-y-7 lg:basis-7/12">
               <div className="space-y-2">
-                <div className="anvi-eyebrow">Measured Migration Path</div>
+                <div className="anvi-eyebrow">Rollout &amp; Migration Path</div>
                 <h2>
-                  From legacy catalog feeds to verified hybrid production — in
-                  four clear steps.
+                  From catalog feeds or existing search rules to verified hybrid
+                  production — in four clear steps.
                 </h2>
               </div>
               <ol className="space-y-5">
@@ -176,13 +165,9 @@ export function OverviewChaptersView({
       <section className="bg-canvas py-16 md:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="anvi-contrast-band relative overflow-hidden rounded-3xl px-6 py-14 text-center md:px-14 md:py-20">
-            <img
-              src="/images/stripes-dark.svg"
-              width={768}
-              height={432}
-              alt=""
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-1/2 max-w-none -translate-x-1/2 opacity-35"
+              className="anvi-contrast-drafting-backdrop pointer-events-none absolute top-0 left-1/2 h-80 w-full max-w-4xl -translate-x-1/2"
             />
             <div className="relative z-10 mx-auto max-w-2xl space-y-6">
               <h2>

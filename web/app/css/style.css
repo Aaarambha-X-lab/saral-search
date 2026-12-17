@@ -373,6 +373,25 @@
     border-image: linear-gradient(to bottom, transparent, var(--hairline-fade), transparent) 1;
   }
 
+  .anvi-hero-drafting-backdrop {
+    background-image: url("/images/drafting-columns-light.webp");
+    background-size: cover;
+    background-position: top center;
+    opacity: 0.72;
+  }
+
+  [data-theme="dark"] .anvi-hero-drafting-backdrop {
+    background-image: url("/images/drafting-columns-dark.webp");
+    opacity: 0.45;
+  }
+
+  .anvi-contrast-drafting-backdrop {
+    background-image: url("/images/drafting-columns-dark.webp");
+    background-size: cover;
+    background-position: top center;
+    opacity: 0.35;
+  }
+
   .anvi-ambient-orb {
     background-color: var(--ambient-glow);
     filter: blur(120px);

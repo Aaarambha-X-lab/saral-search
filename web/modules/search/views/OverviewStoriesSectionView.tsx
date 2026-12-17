@@ -14,13 +14,13 @@ export function OverviewStoriesSectionView({
   onOpenArchitecture,
 }: OverviewStoriesSectionViewProps) {
   return (
-    <section className="border-y border-line bg-surface py-16 md:py-24">
-      <div className="mx-auto max-w-6xl space-y-20 px-4 sm:px-6 md:space-y-28">
-        <div className="mx-auto max-w-3xl space-y-3 text-center">
-          <div className="anvi-eyebrow">Built Around Real Commerce Teams</div>
+    <section className="border-y border-line bg-surface py-16 md:py-22">
+      <div className="mx-auto max-w-6xl space-y-18 px-4 sm:px-6 md:space-y-24">
+        <div className="mx-auto max-w-3xl space-y-2.5 text-center">
+          <div className="anvi-eyebrow">Built For Every Commerce Search Stack</div>
           <h2>
-            Two places where legacy search and black-box SaaS fail — and how
-            Anvi solves both.
+            Power new storefronts or replace rented search SaaS and legacy
+            engines — on one unified architecture.
           </h2>
         </div>
 

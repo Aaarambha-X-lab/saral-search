@@ -31,8 +31,9 @@ export function AnviFooterView({
               </span>
             </div>
             <p className="text-xs leading-relaxed text-ink-muted">
-              From Sanskrit अन्वेषण (anveshana): commerce search and Endeca
-              migration instrument running 100% inside your cloud VPC.
+              From Sanskrit अन्वेषण (anveshana): sovereign In-VPC hybrid
+              commerce search, cross-lingual retrieval, and explainable
+              merchandising — replacing rented search clouds and legacy engines.
             </p>
           </div>
 
